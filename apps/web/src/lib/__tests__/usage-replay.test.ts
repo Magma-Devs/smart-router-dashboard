@@ -67,7 +67,7 @@ function withHashLink(): unknown[] {
         texts: [],
         removes: [],
         adds: [{ parentId: 1, nextId: null, node: hashLink() }],
-        attributes: [{ id: 99, attributes: { title: `Customer - the project-id header the caller sent: ${ADDRESS}`, href: `/metrics?tab=errors&request=${TYPED}`, "data-x": null } }],
+        attributes: [{ id: 99, attributes: { title: `Customer - the customer-id header the caller sent: ${ADDRESS}`, href: `/metrics?tab=errors&request=${TYPED}`, "data-x": null } }],
       },
     },
   ];
@@ -78,7 +78,7 @@ describe("a replay's events", () => {
     const raw = JSON.stringify(withHashLink());
     for (const secret of [TYPED, ADDRESS, HASH, GUID]) expect(raw, secret).toContain(secret);
     const out = JSON.stringify(scrubReplayEvents(withHashLink(), ORIGIN));
-    for (const secret of [TYPED, ADDRESS, HASH, GUID, "on the chain's explorer", "project-id header"]) expect(out, secret).not.toContain(secret);
+    for (const secret of [TYPED, ADDRESS, HASH, GUID, "on the chain's explorer", "customer-id header"]) expect(out, secret).not.toContain(secret);
   });
 
   it("keep the page's route, our own ids, links by route and the styles' fixed-set data, node for node", () => {
