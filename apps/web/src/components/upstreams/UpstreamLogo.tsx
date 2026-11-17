@@ -35,7 +35,7 @@ export function UpstreamLogo({ id, size = 28 }: { id?: string | null; size?: num
     <img
       src={`/providers/${id}.svg`}
       width={size} height={size}
-      alt={id ?? "upstream"}
+      alt={id ?? "provider"}
       onError={() => setFailed(true)}
       style={{ flexShrink: 0, display: "block" }}
     />
