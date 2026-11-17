@@ -30,6 +30,7 @@ import { auditTokenRoutes } from "./routes/audit-tokens.js";
 import { askRoutes } from "./routes/ask.js";
 import { askInternalRoutes } from "./routes/ask-internal.js";
 import { installAskRuntime } from "./services/ask/runtime.js";
+import { crossValidationRecordRoutes } from "./routes/cross-validation-records.js";
 
 /**
  * `TRUST_PROXY` as a hop count, in the shape Fastify's types accept.
@@ -118,6 +119,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     const askRuntime = installAskRuntime(app);
     await app.register(askRoutes, askRuntime);
     await app.register(askInternalRoutes);
+    // Read from the router's logs, not Postgres, but here for the same reason:
+    // it is read with a session or an audit token, and both need accounts.
+    await app.register(crossValidationRecordRoutes);
 
     // Once the database is up, mint + log the first-run token if this install
     // still needs one. Not awaited: `dbReady` retries forever by design, and
