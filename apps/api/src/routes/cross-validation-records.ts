@@ -96,7 +96,7 @@ export async function crossValidationRecordRoutes(app: FastifyInstance) {
             method: { ...VALUE, description: "The record's method, e.g. eth_getBlockByNumber, or a REST path with or without its leading slash" },
             status: { type: "string" as const, enum: [...RECORD_STATUSES], description: "success or failed" },
             reason: { ...VALUE, description: "The record's failureReason, e.g. no-agreement" },
-            request_id: { ...VALUE, description: "One request: the Lava-Guid the caller got back" },
+            request_id: { ...VALUE, description: "One request: the Router-Guid the caller got back" },
             order: {
               type: "string" as const,
               enum: ["asc", "desc"],

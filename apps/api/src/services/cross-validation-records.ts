@@ -69,7 +69,7 @@ export interface CvRecordFilter {
   status?: RecordStatus;
   /** The record's `failureReason`, e.g. no-agreement. */
   reason?: string;
-  /** The record's `requestId`: the Lava-Guid the caller got back. */
+  /** The record's `requestId`: the Router-Guid the caller got back. */
   requestId?: string;
 }
 

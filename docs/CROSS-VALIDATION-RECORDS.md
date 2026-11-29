@@ -42,7 +42,7 @@ not exist. Without `LOKI_URL` it answers **503**.
 | `method`           | The record's `method`, e.g. `eth_getBlockByNumber`. A REST path matches with or without its leading slash (below) |
 | `status`           | `success` or `failed` |
 | `reason`           | The record's `failureReason`, e.g. `no-agreement`, `insufficient-capacity` |
-| `request_id`       | One request: the `Lava-Guid` the caller got back |
+| `request_id`       | One request: the `Router-Guid` the caller got back |
 | `order`            | `asc` (default: oldest first, resumable) or `desc` (newest first) |
 | `per_page`         | At most this many records per page. Default 100, max 1000 |
 | `after`            | The `cursor` from the previous response |
