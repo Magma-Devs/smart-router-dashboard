@@ -851,9 +851,9 @@ export class MetricsDetailService {
 
     // Classified errors — smartrouter_errors_total carries {chain_id (NOT
     // spec), error_category ∈ internal|external, error_name, retryable,
-    // source}. When present it powers the code / category / retryability
-    // pivots the design asked for, over the clients' own attempts
-    // (qClassifiedErrorsBy).
+    // apiInterface, source}. When present it powers the code / category /
+    // retryability pivots the design asked for, over the clients' own
+    // attempts (qClassifiedErrorsBy).
     const classifiedPresent = await this.familyPresent(
       OPTIONAL_METRICS.errorsClassifiedTotal,
     );
