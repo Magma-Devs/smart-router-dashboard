@@ -1432,7 +1432,9 @@
     "name": "Koii",
     "family": "solana",
     "icon": "koii",
-    "interfaces": [],
+    "interfaces": [
+      "jsonrpc"
+    ],
     "mainnet": true
   },
   "KOIIT": {
