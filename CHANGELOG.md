@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.93.5]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-5889).** lava-specs
+  #203 (MAG-5070) gave Koii (KOII) its own `jsonrpc` collection, with a
+  chain-id check that accepts any genesis hash. The chain map lists `jsonrpc`
+  as KOII's interface. No other chain, method list, explorer or Try-it
+  default changes.
+
+  298 chains, 254 with an explorer, 207 primaries linking a height.
+
 ## [0.93.4]
 
 ### Fixed
