@@ -20,6 +20,8 @@ import dynamic from "next/dynamic";
 import { ReportIncidentButton } from "@/components/incidents/ReportIncident";
 import { pageOf, startUsage, tabOf, usageSignOut, viewOpened } from "@/lib/usage";
 import { UsageConsentBar } from "./UsageConsent";
+import { ClientBrand, hasNarrowBrand } from "./ClientBrand";
+import type { Branding } from "@/lib/branding";
 import { roleBadgeLabel } from "./role-badge";
 import { roleChipStyle } from "@/components/team/bits";
 
@@ -265,7 +267,12 @@ export function SidebarUser() {
   );
 }
 
-function Topbar({ here, sub, incidentsEnabled }: { here: string; sub: string | null; incidentsEnabled: boolean }) {
+function Topbar({ here, sub, incidentsEnabled, branding }: {
+  here: string;
+  sub: string | null;
+  incidentsEnabled: boolean;
+  branding?: Branding | null;
+}) {
   // The router's status describes the selected router across every chain it
   // serves; on a chain's page the provider counts and the list follow the
   // chain (`topbarFigures`).
@@ -274,9 +281,9 @@ function Topbar({ here, sub, incidentsEnabled }: { here: string; sub: string | n
   return (
     <header className="gw-top">
       <div className="gw-top__crumbs">
-        <span className="gw-top__root" style={{ color: "var(--text-3)" }}>Smart Router</span>
+        <ClientBrand branding={branding} />
         <svg
-          className="gw-top__root"
+          className={hasNarrowBrand(branding) ? undefined : "gw-top__root"}
           width="12"
           height="12"
           viewBox="0 0 24 24"
@@ -323,12 +330,14 @@ export function Shell({
   grafanaCustomerUsageDashboardUrl,
   incidentsEnabled = false,
   askEnabled = false,
+  branding,
 }: {
   children: React.ReactNode;
   grafanaDashboardUrl?: string | null;
   grafanaCustomerUsageDashboardUrl?: string | null;
   incidentsEnabled?: boolean;
   askEnabled?: boolean;
+  branding?: Branding | null;
 }) {
   // Unenrolled sessions never mount the chrome or personal chat state.
   return (
@@ -339,6 +348,7 @@ export function Shell({
             grafanaDashboardUrl={grafanaDashboardUrl}
             grafanaCustomerUsageDashboardUrl={grafanaCustomerUsageDashboardUrl}
             incidentsEnabled={incidentsEnabled}
+            branding={branding}
           >
             {children}
           </ShellChrome>
@@ -352,11 +362,13 @@ function ShellChrome({
   grafanaDashboardUrl,
   grafanaCustomerUsageDashboardUrl,
   incidentsEnabled,
+  branding,
 }: {
   children: React.ReactNode;
   grafanaDashboardUrl?: string | null;
   grafanaCustomerUsageDashboardUrl?: string | null;
   incidentsEnabled: boolean;
+  branding?: Branding | null;
 }) {
   const pathname = usePathname();
   const { chain } = useFilters();
@@ -381,7 +393,7 @@ function ShellChrome({
         />
         <ChainDrawerSlot />
         <div className="gw-main">
-          <Topbar here={here} sub={sub} incidentsEnabled={incidentsEnabled} />
+          <Topbar here={here} sub={sub} incidentsEnabled={incidentsEnabled} branding={branding} />
           <div className="fade-in" key={pathname}>
             {children}
           </div>

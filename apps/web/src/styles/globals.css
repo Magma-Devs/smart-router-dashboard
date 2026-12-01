@@ -216,8 +216,18 @@ a.gw-side__brand:hover { opacity: 0.82; }
 .gw-top__right > [role="status"].pill, .gw-top__right button.pill { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .gw-top__right > [role="status"].pill > span:first-child, .gw-top__right button.pill > span:first-child { display: inline-block; vertical-align: middle; margin-right: 6px; }
 .gw-top__right button.pill > svg { margin-left: 6px; vertical-align: middle; }
+/* The first crumb: the client's logo (one per theme), its name, or the product's. */
+.gw-brand__light, .gw-brand__dark { overflow: hidden; text-overflow: ellipsis; color: var(--text-3); max-width: 160px; }
+.gw-brand__logo { display: block; height: 22px; width: auto; max-width: 140px; object-fit: contain; object-position: left center; }
+.gw-brand__icon { display: none; height: 22px; width: 22px; object-fit: contain; }
+[data-theme="dark"] .gw-brand__light, [data-theme="light"] .gw-brand__dark { display: none; }
+.gw-brand__text { display: none; overflow: hidden; text-overflow: ellipsis; color: var(--text-3); max-width: 110px; }
+.gw-top__crumbs > .gw-brand { flex-shrink: 0; }
 @container gw-top (max-width: 860px) {
   .gw-top__root, .gw-top__label { display: none; }
+  .gw-brand > .gw-brand__light, .gw-brand > .gw-brand__dark { display: none; }
+  .gw-brand:not(.gw-brand--kept) { display: none; }
+  .gw-brand > .gw-brand__icon, .gw-brand > .gw-brand__text { display: block; }
 }
 
 /* ── Main ── */

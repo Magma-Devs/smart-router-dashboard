@@ -5,6 +5,19 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.96.0]
+
+### Added
+
+- **The top bar shows the client's logo.** A deployment's logo replaces
+  "Smart Router" at the start of the top bar, one file per theme, with a square
+  icon on a narrow bar. A theme without a logo shows the client's name, and
+  with neither the bar reads "Smart Router" as before. The web reads the name
+  from `CUSTOMER_NAME` and the files from the folder `BRANDING_DIR` names
+  (`/app/branding`), on each page load; nothing client-specific is in the
+  image. A deployment that sets neither looks the same as before. See
+  [`docs/BRANDING.md`](docs/BRANDING.md).
+
 ## [0.95.4]
 
 ### Changed
