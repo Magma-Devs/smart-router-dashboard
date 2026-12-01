@@ -55,9 +55,6 @@ export const RECORDS_PAGE_MAX = 1000;
  */
 const RECORDS_RATE_LIMIT = { max: 30, timeWindow: "1 minute", keyGenerator: auditReadRateLimitKey };
 
-/** Longer than any cursor this endpoint issues, short enough to refuse a pasted blob before decoding it. */
-const CURSOR_MAX_LENGTH = 512;
-
 /** A filter value: spliced into a backtick-quoted LogQL string, so never a backtick. */
 const VALUE = { type: "string" as const, pattern: "^[^`]{1,128}$" };
 
@@ -110,7 +107,9 @@ export async function crossValidationRecordRoutes(app: FastifyInstance) {
             },
             after: {
               type: "string" as const,
-              maxLength: CURSOR_MAX_LENGTH,
+              // A cursor grows with the lines already served at one timestamp.
+              // Validate its structure in decodeCursor rather than imposing a
+              // shorter limit than the service's own cursors can meet.
               description: "Opaque `cursor` from a previous response: the page after it",
             },
           },

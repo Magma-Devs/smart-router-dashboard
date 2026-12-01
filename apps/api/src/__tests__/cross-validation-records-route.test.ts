@@ -178,6 +178,47 @@ describe("who may read the records", () => {
 });
 
 describe("never an empty page that means something else", () => {
+  it.each(["asc", "desc"])("resumes a cursor over 512 characters without losing or repeating tied records (%s)", async (order) => {
+    const now = Date.now();
+    const ns = (BigInt(now - 120_000) * 1_000_000n).toString();
+    const records = Array.from({ length: 45 }, (_, i) => ({ ...RECORD, seq: i + 1, requestId: `tied-${i}` }));
+    const lines = records.map((record, i): LokiLine => ({
+      ns,
+      tsMs: now - 120_000,
+      line: JSON.stringify({ crossValidationRecord: record }),
+      labels: { service_name: "test-eth", pod: `router-${i % 3}` },
+    }));
+    const loki = {
+      async queryRangeNs(_query: string, start: string, end: string, limit: number) {
+        return BigInt(ns) >= BigInt(start) && BigInt(ns) < BigInt(end) ? lines.slice(0, limit) : [];
+      },
+      async volume() {
+        return 0;
+      },
+    } as unknown as LokiClient;
+    app = await buildAuthedApp({ loki });
+    const { secret } = await mint();
+    const params = new URLSearchParams({
+      from: new Date(now - 180_000).toISOString(),
+      to: new Date(now - 90_000).toISOString(),
+      per_page: "20",
+      order,
+    });
+    const received: string[] = [];
+    for (let page = 0; page < 3; page++) {
+      const res = await app.inject({ method: "GET", url: `${URL_}?${params}`, headers: auth(secret) });
+      expect(res.statusCode, res.body).toBe(200);
+      const body = res.json();
+      received.push(...body.items.map((item: { record: { requestId: string } }) => item.record.requestId));
+      expect(body.has_more).toBe(page < 2);
+      if (body.has_more) {
+        expect(body.cursor.length).toBeGreaterThan(512);
+        params.set("after", body.cursor);
+      }
+    }
+    expect(received.sort()).toEqual(records.map((record) => record.requestId).sort());
+  });
+
   it("503 when this dashboard does not read the router's logs", async () => {
     app = await buildAuthedApp({ loki: null });
     const { secret } = await mint();
