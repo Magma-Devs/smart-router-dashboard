@@ -21,7 +21,7 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   out before the row is written, under the first-run setup lock, so a refused
   send records nothing and the next boot retries, and several backends send
   one invitation per address. Each is recorded as `member.invited` with the
-  system actor `SEED_ADMIN_INVITES`. The invitation email without an inviter
+  system actor "Dashboard setup". The invitation email without an inviter
   reads "You're invited to the Smart Router dashboard for {customer}".
   docs/AUTH.md → Admin invitations at boot.
 

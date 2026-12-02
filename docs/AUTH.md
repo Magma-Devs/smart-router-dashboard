@@ -206,8 +206,8 @@ accounts like any other.
 - **An invitation that expires unused is sent again on the next boot**, while
   the deployment is still unclaimed. After that, an admin resends it from the
   Team page.
-- **The audit log records each one** as `member.invited`, actor
-  `SEED_ADMIN_INVITES` (a system actor), note `as Admin, expires …; emailed`.
+- **The audit log records each one** as `member.invited`, system actor
+  **Dashboard setup**, note `as Admin, expires …; emailed`.
 - **The email has no inviter to name.** Its subject is *"You're invited to the
   Smart Router dashboard for {customer}"* and its body says the role was given
   when the dashboard was set up.

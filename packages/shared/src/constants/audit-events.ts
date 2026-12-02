@@ -214,7 +214,7 @@ export const AUDIT_EVENTS = {
   "member.invited": {
     group: "people",
     description:
-      "An admin invited an email address at a chosen role, or the SEED_ADMIN_INVITES seed invited a listed address as an admin at boot.",
+      "An admin invited an email address at a chosen role, or the dashboard invited Magma staff as admins when it was set up.",
     carriesChanges: false,
     carriesAccessContext: false,
     origin: "MAG-2729",

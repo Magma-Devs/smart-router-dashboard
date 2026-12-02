@@ -35,8 +35,9 @@ import { countActiveUsers, SETUP_LOCK_KEY } from "./setup.js";
  * the next boot replaces.
  */
 
-/** The actor label `member.invited` records for an invitation the seed sent. */
-export const SEED_ACTOR_LABEL = "SEED_ADMIN_INVITES";
+/** The actor `member.invited` names for an invitation the seed sent: plain
+ *  words, since the audit log is read by people who never see the setting. */
+export const SEED_ACTOR_LABEL = "Dashboard setup";
 
 const EMAIL_SHAPE = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
