@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.96.1]
+
+### Fixed
+
+- **The lockfile takes ws 8.23.1 and glob 14.0.7 (MAG-5968).** ws 8.21.0,
+  through wrangler's miniflare under the auth proxy's dev dependencies, has a
+  high advisory (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0). glob 14.0.3, through
+  `@fastify/static` under `@fastify/swagger-ui` in the api, has a medium one
+  (GHSA-qxr8-q827-836c, fixed in 14.0.6). `pnpm-workspace.yaml`'s overrides
+  force both to the newest release of their line; nothing else in the
+  lockfile moves.
+
 ## [0.96.0]
 
 ### Added
