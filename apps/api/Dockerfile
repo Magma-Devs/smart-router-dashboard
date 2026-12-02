@@ -56,7 +56,9 @@ ARG TARGETARCH
 COPY --from=runtime-alpine / /runtime/
 RUN case "$TARGETARCH" in amd64) apk_arch=x86_64 ;; arm64) apk_arch=aarch64 ;; *) exit 1 ;; esac && \
     apk --root /runtime --arch "$apk_arch" --no-scripts add --no-cache \
-      libgcc=15.2.0-r5 libstdc++=15.2.0-r5 libatomic=15.2.0-r5 zlib=1.4-r0 && \
+      libgcc=15.2.0-r5 libstdc++=15.2.0-r5 libatomic=15.2.0-r5 zlib=1.4-r0 \
+      busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 \
+      libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 && \
     mkdir -p /runtime/home/node && chown 1000:1000 /runtime/home/node
 
 FROM scratch AS runtime-base
