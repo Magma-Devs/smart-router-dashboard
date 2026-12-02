@@ -5,6 +5,22 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.97.0]
+
+### Added
+
+- **Try it: a Solidity request type** (MAG-5970). TRON's spec puts its
+  confirmed-state api, `/walletsolidity/*` (34 methods), in a `solidity`
+  add-on collection, inherited by TRXT and TRXN. The drawer offers them as a
+  **Solidity** request type on a TRX REST endpoint whose upstreams declare
+  `addons: ["solidity"]`, and nowhere else: a router without one answers
+  every `/walletsolidity/*` call "No Providers For Addon". The tier opens on
+  `POST /walletsolidity/getnowblock`, the latest confirmed block.
+- **Blockbook and solidity chips** (MAG-5970). The Upstreams lists tag a url
+  that declares the `blockbook` or `solidity` add-on, as they tag archive,
+  debug and trace. Those lists dropped both add-ons; only the endpoint's
+  detail sheet named them.
+
 ## [0.96.2]
 
 ### Changed
