@@ -5,6 +5,23 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.96.2]
+
+### Changed
+
+- **pnpm 12.23.0 → 12.26.0** (#480): the Dockerfiles' pnpm image and
+  `packageManager`. The lockfile's first document records 12.26.0's binaries;
+  no other package in the lockfile changes.
+- **postgres.js 3.4.9 → 4.1.1** (#466): the driver under `packages/db`. Every
+  timestamp column is `timestamptz`, so v4's server-typed parameters read and
+  write the same values.
+- **The compose files' Postgres is 19.0** (#470). The image keeps its data
+  under `/var/lib/postgresql/19/docker`, so a local stack that ran 18 starts
+  on an empty database; 18's data stays in the volume under `18/docker`.
+- **Dependency updates:** `vitest` 5.1.2 (#471), `@fastify/cors` 11.4.3
+  (#467), `@modelcontextprotocol/client` 2.4.0 (#465) and `typescript-eslint`
+  8.74.0 (#468).
+
 ## [0.96.1]
 
 ### Fixed
