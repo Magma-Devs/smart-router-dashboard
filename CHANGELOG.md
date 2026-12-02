@@ -5,6 +5,25 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.93.6]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-5954).** Three
+  lava-specs changes, each in its own spec file:
+  - #225 (MAG-3808) disables geth's node-operator methods in Ethereum
+    Classic's base collection: ETC's method list loses 36 `admin_*`,
+    `miner_*` and `personal_*` methods.
+  - #226 (MAG-3808) disables Zcash's block-generation methods: ZCASH's method
+    list loses `generate` and `setgenerate`.
+  - #230 (MAG-5081) identifies Concordium's REST endpoints: the chain map
+    lists `rest` beside `grpc` for Concordium Testnet (CONCORDIUMT).
+
+  None of the removed methods had a Try-it default, and no hint names one. No
+  chain arrives or leaves, and no explorer or icon changes.
+
+  298 chains, 254 with an explorer, 207 primaries linking a height.
+
 ## [0.93.5]
 
 ### Fixed
