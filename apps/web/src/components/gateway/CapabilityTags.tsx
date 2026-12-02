@@ -1,10 +1,10 @@
 /**
  * Capability chips for an upstream / endpoint: the addons + extensions the
- * mounted config declares (archive, debug, trace) plus a derived WS tag when
- * a websocket transport is available. Honest-data: renders nothing when there
- * is no capability to show — never invents them.
+ * mounted config declares (archive, debug, trace, blockbook, solidity) plus a
+ * derived WS tag when a websocket transport is available. Honest-data: renders
+ * nothing when there is no capability to show — never invents them.
  *
- * The lists keep to the four chips below; an add-on outside them (the
+ * The lists keep to the six chips below; an add-on outside them (the
  * config's addons list also carries tokens like `pruning`) is dropped there.
  * A detail view that owes the reader everything passes `includeUnknown`, and
  * those render neutral under the config's own name.
@@ -21,11 +21,13 @@ const CAP_META: Record<string, { label: string; color: string; title: string }> 
   archive: { label: "archive", color: "#a78bfa", title: "Serves historical/archive state" },
   debug: { label: "debug", color: "#f472b6", title: "debug_* namespace enabled" },
   trace: { label: "trace", color: "#fbbf24", title: "trace_* namespace enabled" },
+  blockbook: { label: "blockbook", color: "#a3e635", title: "Serves the Blockbook bb_* methods" },
+  solidity: { label: "solidity", color: "#2dd4bf", title: "Serves TRON's /walletsolidity/* api (confirmed state)" },
   ws: { label: "ws", color: "#34d399", title: "WebSocket transport available (subscriptions)" },
 };
 
 /** Order chips consistently regardless of config order. */
-const CAP_ORDER = ["archive", "debug", "trace", "ws"];
+const CAP_ORDER = ["archive", "debug", "trace", "blockbook", "solidity", "ws"];
 
 /** Derive the capability set from a row's addons + whether a ws transport is
  *  available on it. `includeUnknown` keeps every other add-on too, after the

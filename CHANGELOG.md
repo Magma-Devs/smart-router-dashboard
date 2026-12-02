@@ -16,6 +16,10 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   `addons: ["solidity"]`, and nowhere else: a router without one answers
   every `/walletsolidity/*` call "No Providers For Addon". The tier opens on
   `POST /walletsolidity/getnowblock`, the latest confirmed block.
+- **Blockbook and solidity chips** (MAG-5970). The Upstreams lists tag a url
+  that declares the `blockbook` or `solidity` add-on, as they tag archive,
+  debug and trace. Those lists dropped both add-ons; only the endpoint's
+  detail sheet named them.
 
 ## [0.96.2]
 

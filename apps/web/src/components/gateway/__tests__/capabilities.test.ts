@@ -11,6 +11,12 @@ describe("capabilitiesOf", () => {
     ]);
   });
 
+  it("keeps the blockbook and solidity add-ons, after trace and before ws", () => {
+    expect(capabilitiesOf({ addons: ["solidity", "archive"], hasWs: true })).toEqual(["archive", "solidity", "ws"]);
+    expect(capabilitiesOf({ addons: ["Blockbook", "pruning"] })).toEqual(["blockbook"]);
+    expect(capabilitiesOf({ addons: ["solidity", "blockbook", "trace"] })).toEqual(["trace", "blockbook", "solidity"]);
+  });
+
   it("drops unknown addons (e.g. skip-verification tokens)", () => {
     expect(capabilitiesOf({ addons: ["archive", "pruning", "tokens-owner-indexed"] })).toEqual([
       "archive",
