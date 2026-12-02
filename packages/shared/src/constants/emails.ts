@@ -37,10 +37,12 @@ export const EMAIL_SUBJECTS: Record<
   Exclude<EmailType, "invitation">,
   (customer: string) => string
 > & {
-  invitation: (customer: string, inviter: string) => string;
+  invitation: (customer: string, inviter: string | null) => string;
 } = {
   invitation: (customer, inviter) =>
-    `${inviter} invited you to the Smart Router dashboard for ${customer}`,
+    inviter
+      ? `${inviter} invited you to the Smart Router dashboard for ${customer}`
+      : `You're invited to the Smart Router dashboard for ${customer}`,
   password_reset: () => "Reset your Smart Router password",
   password_changed: () => "Your Smart Router password was changed",
   two_factor_reset: () => "Your Smart Router 2FA was reset",

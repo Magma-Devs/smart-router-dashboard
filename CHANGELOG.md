@@ -5,6 +5,26 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.94.0]
+
+### Added
+
+- **`SEED_ADMIN_INVITES` emails admin invitations to Magma staff while a
+  managed deployment is unclaimed (MAG-5950).** The variable lists addresses,
+  comma- or space-separated. Once the database is up, and on each boot while
+  the deployment has no active account, every listed address without a live
+  invitation is emailed an invitation at the admin role. The account it creates
+  is a Magma account (`invitations.magma_account`, migration `0016`, which also
+  lets `invitations.created_by` be null: the seed has no admin behind it). It
+  runs only with `DEPLOYMENT_MODE=managed`, a mail transport and
+  `PUBLIC_WEB_ORIGIN`, and does nothing once anybody is active. The email goes
+  out before the row is written, under the first-run setup lock, so a refused
+  send records nothing and the next boot retries, and several backends send
+  one invitation per address. Each is recorded as `member.invited` with the
+  system actor `SEED_ADMIN_INVITES`. The invitation email without an inviter
+  reads "You're invited to the Smart Router dashboard for {customer}".
+  docs/AUTH.md → Admin invitations at boot.
+
 ## [0.93.8]
 
 ### Fixed

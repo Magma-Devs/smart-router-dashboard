@@ -41,10 +41,11 @@ function everyEmail(): Array<[string, RenderedEmail]> {
         for (const invitedBy of [
           { name: "Victoria Admin", email: "victoria@example.com" },
           { name: null, email: "victoria@example.com" },
+          null,
         ]) {
           for (const expiresInDays of [1, 7]) {
             out.push([
-              `invitation (${role}, ${invitedBy.name ?? "no name"}, ${expiresInDays}d)`,
+              `invitation (${role}, ${invitedBy ? (invitedBy.name ?? "no name") : "seed"}, ${expiresInDays}d)`,
               renderInvitationEmail({
                 to: "dana@example.com",
                 inviteUrl: "https://dash.example.com/invite/tok3n",

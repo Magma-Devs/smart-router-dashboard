@@ -248,9 +248,9 @@ export const invitations = pgTable(
     role: userRoleEnum("role").notNull(),
     /** SHA-256 of the raw token. */
     tokenHash: text("token_hash").notNull(),
-    createdBy: uuid("created_by")
-      .notNull()
-      .references(() => users.id),
+    /** The admin who sent it. Null for an invitation `SEED_ADMIN_INVITES`
+     *  sent at boot, before the deployment had anyone to send it. */
+    createdBy: uuid("created_by").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** Managed 7 days · on-prem 24 hours, where the link travels over a channel
      *  we don't control. */
@@ -263,6 +263,9 @@ export const invitations = pgTable(
      *  fires exactly once without needing a sweeper to notice. */
     expiredNotedAt: timestamp("expired_noted_at", { withTimezone: true }),
     resendCount: integer("resend_count").notNull().default(0),
+    /** The account it creates is a Magma account (`users.is_magma_account`).
+     *  Set only by the `SEED_ADMIN_INVITES` seed, which invites Magma staff. */
+    magmaAccount: boolean("magma_account").notNull().default(false),
   },
   (table) => [
     uniqueIndex("invitations_token_hash_idx").on(table.tokenHash),

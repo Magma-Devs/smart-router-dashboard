@@ -11,8 +11,9 @@ import { INVITE_TTL_MS, type Role } from "@sr/shared";
 import { hashPassword } from "./password.js";
 
 /**
- * Invitations — after first-run setup, the only way an account comes into
- * existence.
+ * Invitations — beside first-run setup, the only way an account comes into
+ * existence. An admin sends them; on a deployment nobody has claimed yet, the
+ * `SEED_ADMIN_INVITES` seed sends them at boot (`seed-invites.ts`).
  *
  * Two properties carry the security of the whole flow:
  *
@@ -29,6 +30,11 @@ import { hashPassword } from "./password.js";
  */
 
 const TOKEN_BYTES = 32;
+
+/** A fresh raw invitation token. The row stores only its {@link hashToken}. */
+export function newInviteToken(): string {
+  return randomBytes(TOKEN_BYTES).toString("base64url");
+}
 
 /** Defined in `@sr/shared`, where the web reads it for its copy. */
 export { INVITE_TTL_MS };
@@ -78,7 +84,7 @@ export async function createInvitation(
     return { ok: false, reason: "already_invited" };
   }
 
-  const rawToken = randomBytes(TOKEN_BYTES).toString("base64url");
+  const rawToken = newInviteToken();
   const rows = await db
     .insert(invitations)
     .values({
@@ -275,6 +281,7 @@ export async function redeemInvitation(
         name: input.name ?? null,
         role: invitation.role,
         status: "active",
+        isMagmaAccount: invitation.magmaAccount,
         passwordHash,
         passwordUpdatedAt: passwordHash ? new Date() : null,
         ...(input.provider ? { [input.provider.column]: input.provider.id } : {}),
@@ -300,7 +307,7 @@ export async function resendInvitation(
   id: string,
   mode: DeploymentMode,
 ): Promise<CreatedInvitation | null> {
-  const rawToken = randomBytes(TOKEN_BYTES).toString("base64url");
+  const rawToken = newInviteToken();
   const rows = await db
     .update(invitations)
     .set({
