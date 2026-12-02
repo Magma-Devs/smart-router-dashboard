@@ -704,7 +704,8 @@
     "family": "concordium",
     "icon": "concordium",
     "interfaces": [
-      "grpc"
+      "grpc",
+      "rest"
     ],
     "mainnet": false
   },
