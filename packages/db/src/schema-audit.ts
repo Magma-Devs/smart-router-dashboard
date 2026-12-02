@@ -238,7 +238,9 @@ export const auditTokens = pgTable(
     revokedBy: uuid("revoked_by"),
     revokedByName: text("revoked_by_name"),
 
-    /** Refused from this moment on, as if revoked. Null: until revoked. MAG-2788. */
+    /** Unused: nothing writes or reads it, and a token stays valid until it is
+     *  revoked. Migration 0017 added it; the column stays so that no database
+     *  that ran 0017 has to unwind it. MAG-2788. */
     expiresAt: timestamp("expires_at", { withTimezone: true }),
   },
   (table) => [index("audit_tokens_created_at_idx").on(table.createdAt.desc())],

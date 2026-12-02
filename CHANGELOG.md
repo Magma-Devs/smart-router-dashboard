@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.95.1]
+
+### Removed
+
+- **The cross-validation records API and audit-token expiry are withdrawn
+  (MAG-2788, on hold).** This reverts 0.95.0: `GET
+  /api/audit/cross-validation-records` and its docs are gone, an audit token
+  reads the audit log alone again, and `POST /api/audit/tokens` takes no
+  `expiresAt`. Migration `0017_audit_token_expiry` stays, and so does its
+  column, `audit_tokens.expires_at`: nothing reads or writes it, and keeping
+  it means no database that ran 0.95.0 has a migration to unwind.
+
 ## [0.95.0]
 
 ### Added
