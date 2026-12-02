@@ -5,6 +5,14 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.95.2]
+
+### Fixed
+
+- Authenticator enrolments show `Magma - <CUSTOMER_NAME>`, for example
+  `Magma - Ledger`. An explicit `TOTP_ISSUER` overrides the label. Existing
+  authenticator entries keep their saved names and continue working (MAG-5946).
+
 ## [0.95.1]
 
 ### Fixed

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { SignJWT } from "jose";
+import { toString as qrToString } from "qrcode";
 import { eq, sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@sr/db/testing";
 import { auditEvents, loginAttempts, sessions, twoFactorChallenges, users, type User } from "@sr/db";
@@ -10,7 +11,7 @@ import { SESSION_JWT_AUDIENCE, SESSION_JWT_ISSUER } from "../plugins/auth.js";
 import { createSession } from "../services/sessions.js";
 import { hashPassword } from "../services/password.js";
 import { resetSetupTokenForTests } from "../services/setup.js";
-import { totpCodeAtStep, totpStepAt } from "../services/totp.js";
+import { otpauthUri, totpCodeAtStep, totpStepAt } from "../services/totp.js";
 import {
   beginEnrolment,
   clearEnrolment,
@@ -24,6 +25,7 @@ import {
   resetTotpKeyForTests,
   seal,
   twoFactorStatus,
+  totpIssuer,
 } from "../services/two-factor.js";
 
 /**
@@ -56,7 +58,7 @@ function setEnv(vars: Record<string, string | undefined>): void {
 beforeEach(async () => {
   t = await createTestDb();
   resetTotpKeyForTests();
-  setEnv({ TOTP_ENCRYPTION_KEY: KEY });
+  setEnv({ TOTP_ENCRYPTION_KEY: KEY, TOTP_ISSUER: undefined, CUSTOMER_NAME: undefined });
 });
 
 afterEach(async () => {
@@ -235,6 +237,58 @@ describe("enrolment", () => {
     // secret beside them.
     expect(offer.qrSvg).not.toContain("otpauth://");
     expect(offer.secret).toMatch(/^[A-Z2-7]{32}$/);
+  });
+
+  it.each(["Ledger", "GK8", "Example Co & Sons", "Example: EU / Ops"])(
+    "brands the actual enrolment QR for %s",
+    async (customer) => {
+      setEnv({ CUSTOMER_NAME: customer });
+      const user = await seedUser();
+      const offer = (await beginEnrolment(t.db, user))!;
+      expect(offer.issuer).toBe(`Magma - ${customer}`);
+      expect(offer.qrSvg).toBe(await qrToString(otpauthUri({
+        secret: offer.secret,
+        account: user.email,
+        issuer: `Magma - ${customer}`,
+      }), { type: "svg", margin: 1, errorCorrectionLevel: "M" }));
+    },
+  );
+
+  it("keeps an enrolled authenticator usable when the display name changes", async () => {
+    setEnv({ TOTP_ISSUER: "Smart Router" });
+    const user = await seedUser();
+    const offer = (await beginEnrolment(t.db, user))!;
+    const step = totpStepAt();
+    expect((await confirmEnrolment(t.db, await reload(user.id), totpCodeAtStep(offer.secret, step)!)).ok).toBe(true);
+    const enrolled = await reload(user.id);
+
+    setEnv({ TOTP_ISSUER: undefined, CUSTOMER_NAME: "Ledger" });
+    expect(totpIssuer()).toBe("Magma - Ledger");
+    expect(await beginEnrolment(t.db, enrolled)).toBeNull();
+    expect((await reload(user.id)).totpSecret).toBe(enrolled.totpSecret);
+    expect(await consumeCode(t.db, enrolled, totpCodeAtStep(offer.secret, step + 1)!)).toMatchObject({ ok: true });
+  });
+});
+
+describe("authenticator issuer", () => {
+  it("trims the configured customer name", () => {
+    setEnv({ CUSTOMER_NAME: "  Ledger  " });
+    expect(totpIssuer()).toBe("Magma - Ledger");
+  });
+
+  it("keeps an explicit deployment issuer", () => {
+    setEnv({ CUSTOMER_NAME: "Ledger", TOTP_ISSUER: "  Custom issuer  " });
+    expect(totpIssuer()).toBe("Custom issuer");
+  });
+
+  it.each(["", "   "])("uses the customer name for a blank override (%j)", (override) => {
+    setEnv({ CUSTOMER_NAME: "Ledger", TOTP_ISSUER: override });
+    expect(totpIssuer()).toBe("Magma - Ledger");
+  });
+
+  it.each([undefined, "", "   "])("has a label without a configured customer (%j)", (customer) => {
+    setEnv({ CUSTOMER_NAME: customer });
+    expect(totpIssuer()).toBe("Magma - Smart Router");
   });
 });
 
@@ -1140,6 +1194,7 @@ describe("the gate", () => {
   });
 
   it("leaves exactly the enrolment path open", async () => {
+    setEnv({ CUSTOMER_NAME: "Ledger" });
     app = await buildAuthApp();
     const user = await seedUser();
     const auth = { authorization: `Bearer ${await tokenFor(user)}` };
@@ -1154,6 +1209,7 @@ describe("the gate", () => {
       headers: auth,
     });
     expect(begin.statusCode).toBe(200);
+    expect(begin.json().issuer).toBe("Magma - Ledger");
 
     const confirm = await app.inject({
       method: "POST",

@@ -350,9 +350,17 @@ suspended.
 | Variable | Default | Notes |
 |---|---|---|
 | `TOTP_ENCRYPTION_KEY` | — | 32 bytes, base64 or hex. **Required** when `AUTH_MODE=enabled`; the api refuses to boot without it |
-| `TOTP_ISSUER` | `Smart Router` | What the authenticator app shows as the issuer. Override it so somebody administering two dashboards can tell the entries apart |
+| `TOTP_ISSUER` | `Magma - <CUSTOMER_NAME>` | The issuer in both the QR label and its issuer parameter. A nonblank explicit value overrides it; surrounding whitespace is trimmed |
+| `CUSTOMER_NAME` | `Smart Router` | The customer display name, preserving its spelling and case. `Ledger` produces `Magma - Ledger` |
 
 ---
+
+New enrolments use the configured customer name, so two customer dashboards
+produce distinct authenticator entries. With no customer name the label is
+`Magma - Smart Router`. Existing entries keep the name saved in the authenticator
+app; changing the dashboard configuration does not rename them remotely or
+invalidate their codes. A member can rename an existing entry in their app
+without resetting two-factor authentication.
 
 ## Checking it by hand
 

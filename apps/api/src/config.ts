@@ -240,9 +240,8 @@ export const config = {
      * `services/two-factor.ts` throws with the `openssl` line to generate one.
      */
     totpEncryptionKey: env("TOTP_ENCRYPTION_KEY"),
-    /** What an authenticator app shows as the issuer. Overridable so somebody
-     *  administering two dashboards can tell the two entries apart; defaults to
-     *  `TOTP_DEFAULT_ISSUER` in `@sr/shared`. */
+    /** What an authenticator app shows as the issuer. Defaults to
+     *  `Magma - <CUSTOMER_NAME>`; an explicit value overrides that label. */
     totpIssuer: env("TOTP_ISSUER"),
   },
 

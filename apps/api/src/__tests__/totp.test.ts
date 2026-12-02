@@ -169,11 +169,11 @@ describe("otpauthUri", () => {
     const uri = otpauthUri({
       secret: RFC_SECRET,
       account: "dana@example.com",
-      issuer: "Smart Router",
+      issuer: "Magma - Ledger",
     });
     // Google Authenticator reads the label prefix; most others read the param.
-    expect(uri).toContain("otpauth://totp/Smart%20Router:dana%40example.com?");
-    expect(uri).toContain("issuer=Smart%20Router");
+    expect(uri).toContain("otpauth://totp/Magma%20-%20Ledger:dana%40example.com?");
+    expect(uri).toContain("issuer=Magma%20-%20Ledger");
     expect(uri).toContain(`secret=${RFC_SECRET}`);
   });
 

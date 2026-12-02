@@ -455,7 +455,7 @@ names both people.
 | `EMAIL_REPLY_TO` | A monitored inbox, so a reply to a reset reaches somebody |
 | `EMAIL_CONFIGURATION_SET` | Keeps each environment's bounce reputation separate on a shared SES identity |
 | `SES_ENDPOINT` | Points at a local SES mock for development |
-| `CUSTOMER_NAME` | Names the dashboard in every email, and in the invitation's subject ("{inviter} invited you to the Smart Router dashboard for {customer}"): an invite lands somewhere that has never heard of us, and the customer's own name is what stops it reading as spam. The fleet sets it to the tenant's name |
+| `CUSTOMER_NAME` | Names the authenticator entry (`Magma - <CUSTOMER_NAME>`) and the dashboard in every email, and in the invitation's subject ("{inviter} invited you to the Smart Router dashboard for {customer}"): an invite lands somewhere that has never heard of us, and the customer's own name is what stops it reading as spam. The fleet sets it to the tenant's name |
 
 ### Seeing the mail in development
 

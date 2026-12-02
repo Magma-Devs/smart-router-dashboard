@@ -36,6 +36,5 @@ export const TOTP_DIGITS = 6;
  */
 export const TOTP_WINDOW_STEPS = 1;
 
-/** What an authenticator app shows as the issuer, when the deployment does not
- *  override it with `TOTP_ISSUER`. */
-export const TOTP_DEFAULT_ISSUER = "Smart Router";
+/** Brand prefix for the customer-specific issuer, unless `TOTP_ISSUER` is set. */
+export const TOTP_DEFAULT_ISSUER = "Magma";
