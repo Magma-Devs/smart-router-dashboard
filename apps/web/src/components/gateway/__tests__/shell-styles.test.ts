@@ -92,7 +92,8 @@ describe("the top bar", () => {
 
   it("marks what the fold hides", () => {
     const shell = read("../Shell.tsx");
-    expect(shell.match(/className="gw-top__root"/g)?.length).toBe(2);
+    expect(shell).toContain('hasNarrowBrand(branding) ? undefined : "gw-top__root"');
+    expect(query![2] + css).toMatch(/\.gw-brand:not\(\.gw-brand--kept\)\s*\{\s*display:\s*none;/);
     const report = read("../../incidents/ReportIncident.tsx");
     expect(report).toMatch(/<span className="gw-top__label">Report incident<\/span>/);
     expect(report).toMatch(/aria-label="Report incident"/);

@@ -3,6 +3,7 @@ import { FiltersProvider } from "@/components/gateway/FiltersProvider";
 import { AuthModeProvider } from "@/components/gateway/auth-mode";
 import { Shell } from "@/components/gateway/Shell";
 import { readEnrolmentVerdict } from "@/lib/enrolment-verdict";
+import { readBranding } from "@/lib/branding";
 import { normalizeGrafanaDashboardUrl } from "@/lib/grafana-dashboard-url";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -17,6 +18,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // INCIDENTS_ENABLED and refuses reports while it is off.
   const askEnabled = authEnabled && process.env.DEPLOYMENT_MODE === "managed" && process.env.ASK_DATA_ENABLED === "true";
   const incidentsEnabled = process.env.INCIDENTS_ENABLED?.trim().toLowerCase() === "true";
+  // The client this deployment belongs to, from this container as the rest.
+  const branding = await readBranding();
   // Before anything is drawn: the Shell's two-factor gate needs to know whether
   // to show the enrolment screen instead of the dashboard on its first render,
   // not after the browser has asked. See `lib/enrolment-verdict.ts`.
@@ -25,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <AuthModeProvider enabled={authEnabled}>
       <EnrolmentVerdictProvider verdict={verdict}>
         <FiltersProvider>
-          <Shell askEnabled={askEnabled} grafanaDashboardUrl={grafanaDashboardUrl} grafanaCustomerUsageDashboardUrl={grafanaCustomerUsageDashboardUrl} incidentsEnabled={incidentsEnabled}>{children}</Shell>
+          <Shell branding={branding} askEnabled={askEnabled} grafanaDashboardUrl={grafanaDashboardUrl} grafanaCustomerUsageDashboardUrl={grafanaCustomerUsageDashboardUrl} incidentsEnabled={incidentsEnabled}>{children}</Shell>
         </FiltersProvider>
       </EnrolmentVerdictProvider>
     </AuthModeProvider>

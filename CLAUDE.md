@@ -1216,6 +1216,8 @@ Web — build-time vs. **runtime**:
 | `DASHBOARD_GRAFANA_DASHBOARD_URL` | (unset) | Exact customer reports URL for **Advanced → Logs & Metrics**, read per request; invalid or unset hides the link. See [`docs/GRAFANA-LINK.md`](docs/GRAFANA-LINK.md) |
 | `DASHBOARD_GRAFANA_CUSTOMER_USAGE_DASHBOARD_URL` | (unset) | Exact customer usage URL for **Advanced → Customer Usage**, independent of the reports link; invalid or unset hides the link |
 | `INCIDENTS_ENABLED` | (unset) | `true` (any case) shows the top bar's **Report incident** button. Read per request by the `(app)` layout, not asked of the api, so the button still shows when the api is down. Set it with the api's |
+| `CUSTOMER_NAME` | (unset) | the client's name as they write it: the top bar's text where there is no logo, and the logo's alt text. Unset reads "Smart Router". The web's own; the api's `CUSTOMER_NAME` names the dashboard in emails. See [`docs/BRANDING.md`](docs/BRANDING.md) |
+| `BRANDING_DIR` | `/app/branding` | the folder holding the client's `logo-light`, `logo-dark` and `icon` (`.svg` or `.png`, 256 KB each at most). Read on each page load, so a changed file needs no restart |
 | `AUTH_MODE` / `AUTH_SECRET` | `disabled` / (unset) | must match the api; `enabled` renders the login page + edge gate |
 | `DEPLOYMENT_MODE` | `onprem` | must match the api. Surfaced to the browser by `GET /api/config`, so one image serves both shapes |
 | `INTERNAL_AUTH_SECRET` | (unset) | must match the api (which requires it under `AUTH_MODE=enabled`); lets the web forward the browser's real IP / User-Agent on sign-in and on the server-rendered previews, and vouch for the layouts' enrolment read so it spends the reader's allowance, not the web pod's |
