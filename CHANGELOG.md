@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.93.8]
+
+### Fixed
+
+- **The api ships cross-spawn 7.1.2 and minimatch 11.0.10 (MAG-5957).**
+  cross-spawn 7.0.6, through `@modelcontextprotocol/client`, has a critical
+  advisory (GHSA-ghv9-86vm-4v8m, fixed in 7.1.0). minimatch 11.0.4, through
+  glob under `@fastify/swagger-ui`, has a high one (GHSA-cf2h-pxjq-68xw) and
+  two medium ones on every release up to 11.0.7. `pnpm-workspace.yaml`'s
+  overrides force both to the newest release of their line; nothing else in
+  the lockfile moves. The node half of the backend image scan is clean.
+
 ## [0.93.7]
 
 ### Fixed
