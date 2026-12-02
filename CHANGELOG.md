@@ -5,6 +5,23 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.95.3]
+
+### Fixed
+
+- **Providers show their own logos again (MAG-4269).** The Upstreams page asked
+  Clearbit's free logo service for each provider's logo. That service shut down
+  on 1 Dec 2025, so every provider has worn the generic server icon since. Ten
+  providers now have a logo vendored in `apps/web/public/providers/` and served
+  by the dashboard itself: Alchemy, Ankr, Blockdaemon, Chainstack, dRPC,
+  GetBlock, Infura, NodeReal, QuickNode and Tatum. Each is drawn in the chain
+  icons' house style from the provider's own brand asset, and that folder's
+  README records the source, colour and trademark status of each.
+  QuickNode's brand rules forbid its mark inside a rounded container, so its
+  icon is its own app icon's square tile rather than a circle. No logo service
+  is asked at runtime. BlockPI, and any provider without a file, keep the server
+  icon.
+
 ## [0.95.2]
 
 ### Fixed

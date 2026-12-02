@@ -1,19 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { UPSTREAM_COLORS, UPSTREAM_DOMAINS } from "@/components/upstreams/catalog";
+import { PROVIDER_LOGOS, UPSTREAM_COLORS } from "@/components/upstreams/catalog";
 
-/* Ported verbatim from the design prototype (page-providers.jsx UpstreamLogo):
- * Clearbit favicon with an SVG server-icon fallback. Deliberately a plain
- * <img> with onError fallback — NOT next/image (external host, no loader). */
+/* A provider's logo, vendored in public/providers/ (sources and licences in its
+ * README) and served by the dashboard itself: no logo service is asked at
+ * runtime. A provider with no vendored logo, or a file that fails to load, gets
+ * the generic server icon. A plain <img>, as ChainBadge uses for the chain
+ * icons: the SVGs are local and already drawn for small sizes. */
 
 export function UpstreamLogo({ id, size = 28 }: { id?: string | null; size?: number }) {
   const [failed, setFailed] = useState(false);
-  const domain = id ? UPSTREAM_DOMAINS[id] : undefined;
+  const vendored = !!id && PROVIDER_LOGOS.has(id);
   const color = id ? UPSTREAM_COLORS[id] : undefined;
   const r = Math.round(size * 0.28);
 
-  if (!domain || failed) {
+  if (!vendored || failed) {
     /* Generic server icon */
     return (
       <div style={{ width: size, height: size, borderRadius: r, background: color || "var(--surface-2)",
@@ -31,12 +33,11 @@ export function UpstreamLogo({ id, size = 28 }: { id?: string | null; size?: num
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`https://logo.clearbit.com/${domain}`}
+      src={`/providers/${id}.svg`}
       width={size} height={size}
       alt={id ?? "upstream"}
       onError={() => setFailed(true)}
-      style={{ borderRadius: r, flexShrink: 0, display: "block", objectFit: "cover",
-        background: "var(--surface-2)" }}
+      style={{ flexShrink: 0, display: "block" }}
     />
   );
 }
