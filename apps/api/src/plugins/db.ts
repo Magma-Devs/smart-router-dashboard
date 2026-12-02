@@ -24,7 +24,9 @@ declare module "fastify" {
  *
  * Both paths open on the same condition — no active users — so leaving it
  * enabled means the room has two doors and only one of them is locked. In
- * production the setup token is the only way in.
+ * production the way in is the setup token, or an invitation the
+ * `SEED_ADMIN_INVITES` seed emailed to a named address (`seed-invites.ts`),
+ * which sets no password and is good for one use.
  *
  * It stays for development because `make dev-auth` would otherwise need someone
  * to walk through /setup on every `down -v`; `make accounts` is the target that

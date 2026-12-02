@@ -172,14 +172,55 @@ not absence. So `POST /auth/setup` stamps `users.is_magma_account` when
   case. If you find yourself adding one, that is the requirement inverted;
 - on-prem no account ever carries it, because nothing else writes the column.
 
-An invitation never sets it, including one sent by the operator: the label
-means *this account is Magma's*, not *Magma created it*. The distinction is
-what keeps it useful after the customer's admin has invited their own team.
+An invitation an admin sends never sets it, including one sent by the
+operator: the label means *this account is Magma's*, not *Magma created it*.
+The distinction is what keeps it useful after the customer's admin has
+invited their own team. The one invitation that does set it is the boot
+seed's below, which goes only to the Magma staff the fleet lists.
+
+### Admin invitations at boot (`SEED_ADMIN_INVITES`, managed only)
+
+`SEED_ADMIN_INVITES` lists the addresses of the Magma staff who run a managed
+deployment, separated by commas or whitespace. Once the database is up, and
+on every boot after, while the deployment has **no active account**, every
+listed address without a live invitation is emailed an invitation at the
+**admin** role. The account it creates carries `is_magma_account`
+(`invitations.magma_account`), so the member list tags it **Magma Devs** like
+the operator account above. Once anybody is active the seed does nothing: it
+never adds an admin to a deployment in use, and a customer admin removes these
+accounts like any other.
+
+- **It runs only where it can email:** `DEPLOYMENT_MODE=managed`, a mail
+  transport (`AWS_REGION`) and `PUBLIC_WEB_ORIGIN`. There is no admin to hand
+  a link to, so elsewhere it logs why and sends nothing. First-run setup with
+  the setup token stays open either way.
+- **The link reaches the inbox and nowhere else.** Each address is one
+  transaction under the setup lock: the email goes out first and the row is
+  written only after SES accepted it. A refused send records nothing and the
+  next boot tries again; a row that fails to commit leaves a dead link in an
+  inbox, which the next boot replaces. Neither the link nor the token is
+  logged.
+- **Several backends booting at once send one invitation per address**: the
+  lock is the one first-run setup takes, and the transaction re-reads the
+  active accounts and the live invitations under it.
+- **An invitation that expires unused is sent again on the next boot**, while
+  the deployment is still unclaimed. After that, an admin resends it from the
+  Team page.
+- **The audit log records each one** as `member.invited`, system actor
+  **Dashboard setup**, note `as Admin, expires …; emailed`.
+- **The email has no inviter to name.** Its subject is *"You're invited to the
+  Smart Router dashboard for {customer}"* and its body says the role was given
+  when the dashboard was set up.
+
+The fleet sets the list through the chart's `dashboard.auth.seedAdminInvites`.
+The tests are `apps/api/src/__tests__/seed-invites.test.ts`.
 
 ## Invitations
 
-After first-run setup, the **only** way an account comes into existence. Two
-properties carry the security of the flow:
+Beside first-run setup, the **only** way an account comes into existence: an
+admin sends them, and on an unclaimed managed deployment the
+[boot seed](#admin-invitations-at-boot-seed_admin_invites-managed-only) sends
+them to Magma staff. Two properties carry the security of the flow:
 
 - **The account is created with the invitation's address, never the submitted
   one.** That makes "redeemable only by the address it was sent to" structural
@@ -786,6 +827,7 @@ exercising the real flow.
 | `TRUST_PROXY_HOPS` | web | How many proxies sit in front of the web (default `1`; the compose files, which publish the web directly, set `0`). Picks the browser's entry out of `X-Forwarded-For`, counting from the right. `0` forwards no address at all |
 | `DEPLOYMENT_MODE` | api + web | `onprem` (default) / `managed` — forks invite and reset delivery |
 | `SETUP_TOKEN` | api | First-run token. Unset ⇒ generated once at boot and logged |
+| `SEED_ADMIN_INVITES` | api | Addresses, comma- or space-separated, emailed an admin invitation at boot while the deployment has no active account; the accounts are Magma accounts. Managed with a mail transport only ([Admin invitations at boot](#admin-invitations-at-boot-seed_admin_invites-managed-only)) |
 | `SETUP_TOKEN_FILE` | api | Where to write a generated token (mode 0600) so an init container can surface it |
 | `PASSWORD_BREACH_CHECK` | api | `hibp` (default) / `off` — turn the breach check off deliberately on an air-gapped site |
 | `PUBLIC_WEB_ORIGIN` | api | Browser-facing origin of the web app; invitation and reset links are built from it. **No default in the api** — guessing a host would produce links that look right and go nowhere, so `POST /api/team/invites` answers 500 without it. The compose files default it to the web's `AUTH_URL`, which is the same origin by definition |

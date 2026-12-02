@@ -23,6 +23,7 @@ import { authRoutes } from "./routes/auth.js";
 import { teamRoutes, teamPasswordRoutes, teamMemberRoutes } from "./routes/team.js";
 import { accountRoutes } from "./routes/account.js";
 import { announceSetupToken } from "./services/setup.js";
+import { seedAdminInvitesAtBoot } from "./services/seed-invites.js";
 import { clientRateLimitKey } from "./services/forwarded-client.js";
 import { auditRoutes } from "./routes/audit.js";
 import { auditTokenRoutes } from "./routes/audit-tokens.js";
@@ -135,6 +136,12 @@ export async function buildApp(): Promise<FastifyInstance> {
       .catch((err: unknown) => {
         if (closing) return;
         app.log.error({ err }, "could not resolve the first-run setup token");
+      });
+    void app.dbReady
+      .then(() => (app.db && !closing ? seedAdminInvitesAtBoot(app.db, app.log) : undefined))
+      .catch((err: unknown) => {
+        if (closing) return;
+        app.log.error({ err }, "the SEED_ADMIN_INVITES seed failed; the next start tries again");
       });
   }
 

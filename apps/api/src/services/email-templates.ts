@@ -123,8 +123,9 @@ export interface InvitationEmailInput {
   to: string;
   inviteUrl: string;
   expiresInDays: number;
-  /** The admin sending this link: the one who invited, or who resent it. */
-  invitedBy: NamedPerson;
+  /** The admin sending this link: the one who invited, or who resent it.
+   *  Null for the `SEED_ADMIN_INVITES` seed, which has no admin behind it. */
+  invitedBy: NamedPerson | null;
   /** The role the account is created with. */
   role: Role;
 }
@@ -133,15 +134,21 @@ export interface InvitationEmailInput {
  * Invitation.
  *
  * It names who sent it, in the subject and again with their address and the
- * role in the body, so the recipient can tell a colleague's invitation from a
+ * role in the body (the boot seed has nobody to name and says the dashboard
+ * was being set up), so the recipient can tell a colleague's invitation from a
  * stranger's and knows what they are being given. The last line says the link
  * creates the account for this one address, so it is not forwarded.
  */
 export function renderInvitationEmail(opts: InvitationEmailInput): RenderedEmail {
   const customer = customerName();
-  const subject = EMAIL_SUBJECTS.invitation(customer, personName(opts.invitedBy));
+  const subject = EMAIL_SUBJECTS.invitation(
+    customer,
+    opts.invitedBy ? personName(opts.invitedBy) : null,
+  );
   const days = opts.expiresInDays === 1 ? "1 day" : `${opts.expiresInDays} days`;
-  const invitedBy = `Invited by ${personLabel(opts.invitedBy)} as ${ROLE_LABELS[opts.role]}.`;
+  const invitedBy = opts.invitedBy
+    ? `Invited by ${personLabel(opts.invitedBy)} as ${ROLE_LABELS[opts.role]}.`
+    : `Invited as ${ROLE_LABELS[opts.role]} when this dashboard was set up.`;
   const forOnly = (to: string) => `It sets up the account for ${to}, so do not forward it.`;
 
   const text =

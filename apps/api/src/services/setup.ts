@@ -39,8 +39,9 @@ const MIN_CONFIGURED_TOKEN_LENGTH = 16;
 /**
  * Postgres advisory-lock key for the setup transaction. Any constant works; it
  * only has to be the same one in every process racing to create the first admin.
+ * The `SEED_ADMIN_INVITES` seed takes it too, so the two never interleave.
  */
-const SETUP_LOCK_KEY = 2729_0001;
+export const SETUP_LOCK_KEY = 2729_0001;
 
 let cachedToken: string | null = null;
 
@@ -143,11 +144,13 @@ export type SetupOutcome =
  * The caller is responsible for having validated the password and the token —
  * this function is the state change, not the policy.
  *
- * `isMagmaAccount` is the one place that flag is ever written. On a managed
- * deployment first-run is run by a Magma operator and that account stays after
- * handover, so the member list has to show it as ours; on-prem the same page
- * creates the customer's own admin and there is no Magma account to mark. It
- * defaults false, so a caller that has no opinion cannot accidentally mint one.
+ * `isMagmaAccount` is one of the two places that flag is written; the other is
+ * redeeming an invitation the `SEED_ADMIN_INVITES` seed sent, which carries it
+ * on the invitation row. On a managed deployment first-run is run by a Magma
+ * operator and that account stays after handover, so the member list has to
+ * show it as ours; on-prem the same page creates the customer's own admin and
+ * there is no Magma account to mark. It defaults false, so a caller that has
+ * no opinion cannot accidentally mint one.
  *
  * `createdBySetup` is likewise written only here, and unconditionally — it says
  * "this is the deployment's first admin", which is true of every account this
