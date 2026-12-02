@@ -5,8 +5,8 @@
  *
  *  1. `chain-methods.generated.json` — full lava-specs coverage, produced by
  *     `scripts/generate-try-me-catalog.mjs` from the spec proposals in
- *     `lava-specs/` (imports resolved transitively, debug/trace/blockbook
- *     add-on collections mapped to tiers, archive synthesised from the collection
+ *     `lava-specs/` (imports resolved transitively, debug/trace/blockbook/
+ *     solidity add-on collections mapped to tiers, archive synthesised from the collection
  *     `archive` extension + curated hints). Keyed by exact spec index
  *     (`ETH1`, `COSMOSHUB`, …); a string value is an alias to an identical
  *     entry (testnets mostly alias their mainnet).
@@ -64,7 +64,7 @@ export interface AddonCommand {
   ambiguous?: boolean;
 }
 
-export type Tier = "regular" | "archive" | "debug" | "trace" | "blockbook";
+export type Tier = "regular" | "archive" | "debug" | "trace" | "blockbook" | "solidity";
 
 export interface InterfaceConfig {
   regular: AddonCommand[];
@@ -73,6 +73,8 @@ export interface InterfaceConfig {
   trace: AddonCommand[] | null;
   /** BTC-family `bb_*` methods, from the spec's `blockbook` add-on. */
   blockbook: AddonCommand[] | null;
+  /** TRON's `/walletsolidity/*` REST methods, from the spec's `solidity` add-on. */
+  solidity: AddonCommand[] | null;
 }
 
 /**
@@ -261,6 +263,7 @@ function generatedInterfaceConfig(
       debug: expandTier(tiers.debug, key),
       trace: expandTier(tiers.trace, key),
       blockbook: expandTier(tiers.blockbook, key),
+      solidity: expandTier(tiers.solidity, key),
     };
     EXPANDED_CACHE.set(cacheKey, cfg);
   }
@@ -338,6 +341,7 @@ const EVM_JSONRPC: InterfaceConfig = {
   debug: null,
   trace: null,
   blockbook: null,
+  solidity: null,
 };
 
 const SOLANA_JSONRPC: InterfaceConfig = {
@@ -370,6 +374,7 @@ const SOLANA_JSONRPC: InterfaceConfig = {
   debug: null,
   trace: null,
   blockbook: null,
+  solidity: null,
 };
 
 const NEAR_JSONRPC: InterfaceConfig = {
@@ -389,6 +394,7 @@ const NEAR_JSONRPC: InterfaceConfig = {
   debug: null,
   trace: null,
   blockbook: null,
+  solidity: null,
 };
 
 const STARKNET_JSONRPC: InterfaceConfig = {
@@ -413,6 +419,7 @@ const STARKNET_JSONRPC: InterfaceConfig = {
   debug: null,
   trace: null,
   blockbook: null,
+  solidity: null,
 };
 
 const COSMOS_TENDERMINT: InterfaceConfig = {
@@ -425,6 +432,7 @@ const COSMOS_TENDERMINT: InterfaceConfig = {
   debug: null,
   trace: null,
   blockbook: null,
+  solidity: null,
 };
 
 const COSMOS_REST: InterfaceConfig = {
@@ -464,6 +472,7 @@ const COSMOS_REST: InterfaceConfig = {
   debug: null,
   trace: null,
   blockbook: null,
+  solidity: null,
 };
 
 const BITCOIN_JSONRPC: InterfaceConfig = {
@@ -478,6 +487,7 @@ const BITCOIN_JSONRPC: InterfaceConfig = {
   debug: null,
   trace: null,
   blockbook: null,
+  solidity: null,
 };
 
 /**
@@ -503,6 +513,7 @@ function classify(cfg: InterfaceConfig): InterfaceConfig {
     debug: mark(cfg.debug),
     trace: mark(cfg.trace),
     blockbook: mark(cfg.blockbook),
+    solidity: mark(cfg.solidity),
   };
 }
 
@@ -625,6 +636,7 @@ const GRPC_NO_CATALOG: InterfaceConfig = {
   debug: null,
   trace: null,
   blockbook: null,
+  solidity: null,
 };
 
 /** Identity-stable add-on-stripped variants, so React memos keyed on the
@@ -643,8 +655,9 @@ function withAddons(cfg: InterfaceConfig, addons: readonly string[]): InterfaceC
     debug: has("debug"),
     trace: has("trace"),
     blockbook: has("blockbook"),
+    solidity: has("solidity"),
   };
-  const drops = (["archive", "debug", "trace", "blockbook"] as const).filter(
+  const drops = (["archive", "debug", "trace", "blockbook", "solidity"] as const).filter(
     (tier) => cfg[tier] !== null && !wanted[tier],
   );
   if (drops.length === 0) return cfg;
@@ -701,7 +714,7 @@ export function getInterfaceConfig(
   return withAddons(cfg, addons);
 }
 
-export const TIER_ORDER: Tier[] = ["regular", "archive", "debug", "trace", "blockbook"];
+export const TIER_ORDER: Tier[] = ["regular", "archive", "debug", "trace", "blockbook", "solidity"];
 
 /** How many commands the dropdown opens on before "Show all". A chain can
  *  have hundreds of runnable paths (a Cosmos LCD has ~100); past a dozen it

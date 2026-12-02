@@ -14,7 +14,7 @@
  *       string                               // alias — identical to that index
  *     | { [iface in jsonrpc|rest|tendermintrpc|grpc|graphql]?: {
  *          regular?: Cmd[]; archive?: Cmd[]; debug?: Cmd[]; trace?: Cmd[];
- *          blockbook?: Cmd[] } } }
+ *          blockbook?: Cmd[]; solidity?: Cmd[] } } }
  *
  *   Cmd = { m: string; v?: string; l?: string; p?: string; d?: string;
  *           ip?: string; a?: 1 }
@@ -40,6 +40,9 @@
  *   - collection_data.add_on "blockbook" → blockbook (BTC's bb_* methods,
  *     inherited by every spec that imports BTC; a node url declares it with
  *     `addons: ["blockbook"]`)
+ *   - collection_data.add_on "solidity" → solidity (TRON's /walletsolidity/*
+ *     confirmed-state REST api, inherited by TRXT and TRXN; a node url
+ *     declares it with `addons: ["solidity"]`)
  *   - other add_ons (bundler, warp, blockdaemon, indexer, admin,
  *     compound-v3, aave-v3) have no tier in the drawer → skipped
  *   - archive is NOT a method list in the specs: it's a collection-level
@@ -106,7 +109,7 @@ const OUT_PATH =
 /**
  * Committed roll-call of the method lists with NO command that can be sent
  * as-is: `INDEX/iface` for a regular tier, `INDEX/iface/tier` for an add-on
- * tier (archive, debug, trace, blockbook). The drawer opens each tier on its first
+ * tier (archive, debug, trace, blockbook, solidity). The drawer opens each tier on its first
  * runnable command, so every line here is a tier it opens on one that needs
  * typing into first. It exists to be diffed: a chain family nobody has
  * curated hints for lands as a line in this file, which the drift check turns
@@ -556,6 +559,11 @@ const REST_HINTS = [
   // Tron
   { m: "/wallet/getnowblock", v: "POST", d: "Returns the latest block." },
   { m: "/wallet/getnodeinfo", d: "Returns node runtime info." },
+  // Tron solidity add-on (`/walletsolidity/*`, the `solidity` tier): the
+  // node's api over solidified (confirmed) blocks only. Its getnowblock is
+  // declared as GET and as POST, as /wallet's is.
+  { m: "/walletsolidity/getnowblock", v: "POST", d: "Returns the latest confirmed block." },
+  { m: "/walletsolidity/getnodeinfo", d: "Returns node runtime info." },
   // Hedera mirror node
   { m: "/api/v1/accounts/{idOrAliasOrEvmAddress}", p: "/api/v1/accounts/0.0.1", d: "Returns info for the given account." },
   { m: "/api/v1/transactions", d: "Lists recent transactions." },
@@ -717,8 +725,8 @@ const ARCHIVE_HINTS = {
 /* ── Spec loading ────────────────────────────────────────────────────────── */
 
 const INTERFACES = ["jsonrpc", "rest", "tendermintrpc", "grpc", "graphql"];
-const TIER_BY_ADDON = { "": "regular", debug: "debug", trace: "trace", arbtrace: "trace", blockbook: "blockbook" };
-const TIERS = ["regular", "archive", "debug", "trace", "blockbook"];
+const TIER_BY_ADDON = { "": "regular", debug: "debug", trace: "trace", arbtrace: "trace", blockbook: "blockbook", solidity: "solidity" };
+const TIERS = ["regular", "archive", "debug", "trace", "blockbook", "solidity"];
 
 const skipped = []; // { index?, file, reason }
 const specsByIndex = new Map(); // index → { spec, file }
@@ -1148,7 +1156,7 @@ function buildSpecEntry(index) {
     const ifaceEntry = {};
     let regularNames = new Set();
     let regularByName = new Map();
-    for (const tier of ["regular", "debug", "trace", "blockbook"]) {
+    for (const tier of ["regular", "debug", "trace", "blockbook", "solidity"]) {
       const tierColls = ifaceColls.filter(
         (c) => TIER_BY_ADDON[c.cd.add_on ?? ""] === tier,
       );
@@ -1194,7 +1202,7 @@ function buildSpecEntry(index) {
 const out = {};
 const aliasOf = new Map(); // canonical JSON → first index
 let aliased = 0;
-const tierTotals = { regular: 0, archive: 0, debug: 0, trace: 0, blockbook: 0 };
+const tierTotals = { regular: 0, archive: 0, debug: 0, trace: 0, blockbook: 0, solidity: 0 };
 let ifaceEntries = 0;
 const emptySpecs = [];
 
@@ -1259,7 +1267,7 @@ console.log(`specs dir        ${SPECS_DIR}`);
 console.log(`specs indexed    ${specsByIndex.size}`);
 console.log(`specs emitted    ${Object.keys(out).length} (${aliased} aliased to an identical entry)`);
 console.log(`iface entries    ${ifaceEntries} (canonical, aliases excluded)`);
-console.log(`methods by tier  regular=${tierTotals.regular} archive=${tierTotals.archive} debug=${tierTotals.debug} trace=${tierTotals.trace} blockbook=${tierTotals.blockbook}`);
+console.log(`methods by tier  regular=${tierTotals.regular} archive=${tierTotals.archive} debug=${tierTotals.debug} trace=${tierTotals.trace} blockbook=${tierTotals.blockbook} solidity=${tierTotals.solidity}`);
 console.log(`runnable         ${readyTotal} commands can be sent as-is`);
 console.log(`output           ${OUT_PATH} (${kb(Buffer.byteLength(json))})`);
 console.log(`no runnable      ${noRunnable.length} method lists → ${NO_RUNNABLE_PATH}`);

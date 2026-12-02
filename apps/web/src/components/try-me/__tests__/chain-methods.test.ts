@@ -652,6 +652,39 @@ describe("generated lava-specs catalog", () => {
     expect(bb.filter((c) => c.needsInput)).toHaveLength(14);
   });
 
+  it("offers the Solidity tier only where an upstream declares the solidity add-on", () => {
+    const tiersFor = (spec: string, addons: string[]) => {
+      const cfg = getInterfaceConfig(spec, "rest", addons);
+      return [...new Set(listMethods(cfg!).map((m) => m.tier))];
+    };
+    // /walletsolidity/* sit in TRX's `solidity` add-on collections. A router
+    // with no node url declaring that add-on answers every one of them "No
+    // Providers For Addon", so the tier is not offered.
+    expect(tiersFor("TRX", [])).not.toContain("solidity");
+    expect(tiersFor("TRX", ["solidity"])).toContain("solidity");
+    // Inherited by the testnets that import TRX. Case-insensitive.
+    expect(tiersFor("TRXN", ["Solidity"])).toContain("solidity");
+    expect(tiersFor("TRXT", ["solidity"])).toContain("solidity");
+    // A spec with no such collection offers nothing, whatever the config says.
+    expect(tiersFor("COSMOSHUB", ["solidity"])).not.toContain("solidity");
+  });
+
+  it("keeps /walletsolidity/* in the Solidity tier and opens it on the latest confirmed block", () => {
+    // A REST command carries its path in `params` and its verb in `method`.
+    const cfg = getInterfaceConfig("TRX", "rest", ["solidity"])!;
+    const sol = cfg.solidity!;
+    expect(sol.length).toBeGreaterThan(30);
+    expect(sol.every((c) => c.params.startsWith("/walletsolidity/"))).toBe(true);
+    // The regular tier holds the /wallet api and none of the solidity one.
+    expect(cfg.regular.some((c) => c.params.startsWith("/walletsolidity/"))).toBe(false);
+    // Declared as GET and as POST, the method is one command.
+    expect(sol.filter((c) => c.params === "/walletsolidity/getnowblock")).toHaveLength(1);
+    const first = defaultCommand(sol);
+    expect(first?.params).toBe("/walletsolidity/getnowblock");
+    expect(first?.method).toBe("POST");
+    expect(first?.ready).toBe(true);
+  });
+
   it("ETH1 archive tier is synthesised from the archive extension when offered", () => {
     const cfg = getInterfaceConfig("ETH1", "jsonrpc", ["archive"]);
     expect(cfg?.archive?.length).toBeGreaterThan(0);
