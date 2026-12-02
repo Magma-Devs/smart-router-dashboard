@@ -78,7 +78,7 @@ test("the chat page keeps history, drafts, evidence, search and copy, away and b
   await page.waitForURL(/\/ask\?chat=/);
   const chatUrl = page.url();
   // The rest of the dashboard stays in use; the menu leads back to the same chat.
-  await page.getByRole("link", { name: "Metrics", exact: true }).click();
+  await page.getByRole("link", { name: "Chains", exact: true }).click();
   await page.waitForURL(/\/metrics/);
   await page.getByRole("button", { name: "Toggle theme" }).click();
   await openAsk(page);
@@ -99,7 +99,7 @@ test("the chat page keeps history, drafts, evidence, search and copy, away and b
   await expect(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Source: Metrics");
   await page.getByLabel("Ask a question").fill("Unsent follow-up draft");
-  await page.getByRole("link", { name: "Upstreams", exact: true }).click();
+  await page.getByRole("link", { name: "Setup", exact: true }).click();
   await page.waitForURL(/\/upstreams/);
   await openAsk(page);
   await page.waitForURL(chatUrl);
