@@ -5,6 +5,23 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.95.1]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-5962).** Two
+  lava-specs changes, each in its own spec file:
+  - #231 (MAG-5900) adds `tempo_simulateV1`, `consensus_getFinalization`,
+    `consensus_getLatest` and `eth_config` to Tempo's (TEMPO) method list.
+  - #235 adds `eth_hashrate`, `eth_mining` and the REST
+    `/wallet/gettransactionreceiptbyid` to Tron's (TRX).
+
+  None of the new methods has a Try-it default, and every list they join
+  already has one. No chain arrives or leaves, and no explorer or icon
+  changes.
+
+  298 chains, 254 with an explorer, 207 primaries linking a height.
+
 ## [0.95.0]
 
 ### Added
