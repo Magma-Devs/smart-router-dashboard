@@ -14,8 +14,18 @@ export const READONLY_MSG = "Config is a read-only mount on self-hosted — edit
 export const JWT_CLOUD_MSG = "JWT management is a Magma Cloud feature — no tokens exist on this self-hosted deployment";
 
 /* ─────────────────────────────────────────────
-   Upstream logos — Clearbit with SVG fallback
+   Upstream logos — vendored SVGs, server-icon fallback
 ───────────────────────────────────────────── */
+/** Providers with a logo in public/providers/<id>.svg (MAG-4269; sources and
+ *  licences in that folder's README). Any other id gets the server icon and
+ *  asks for no file. */
+export const PROVIDER_LOGOS: ReadonlySet<string> = new Set([
+  "alchemy", "ankr", "blockdaemon", "chainstack", "drpc",
+  "getblock", "infura", "nodereal", "quicknode", "tatum",
+]);
+
+/** The domain a provider's node urls live on, which `matchCatalog` reads to
+ *  tell which provider a node is. */
 export const UPSTREAM_DOMAINS: Record<string, string> = {
   alchemy:     "alchemy.com",
   infura:      "infura.io",
@@ -30,7 +40,8 @@ export const UPSTREAM_DOMAINS: Record<string, string> = {
   blockdaemon: "blockdaemon.com",
 };
 
-/* Fallback brand colors when Clearbit fails */
+/* The server icon's background for a provider with no vendored logo. Not the
+ * providers' brand colours: those are in the logos themselves. */
 export const UPSTREAM_COLORS: Record<string, string> = {
   alchemy: "#0C4EFF", infura: "#FF6B2B", quicknode: "#0070F3",
   ankr: "#2563EB", chainstack: "#16A34A", drpc: "#7C3AED",
