@@ -5,6 +5,22 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.93.6]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-5960).** lava-specs
+  #225 and #226 (MAG-3808) disabled 36 node-operator methods in Ethereum
+  Classic's base collection (the `admin_`, `miner_` and `personal_` ones) and
+  `generate` / `setgenerate` in Zcash's. The Try-it method lists drop them:
+  ETC `-36`, ZCASH `-2`. lava-specs #230 (MAG-5081) gave Concordium's testnet
+  (CONCORDIUMT) its own `rest` collection, so the chain map now lists `rest`
+  beside `grpc` for it, as it already did for Concordium mainnet. No hint
+  named a removed method. No other chain, method list, explorer or Try-it
+  default changes.
+
+  298 chains, 254 with an explorer, 207 primaries linking a height.
+
 ## [0.93.5]
 
 ### Fixed
