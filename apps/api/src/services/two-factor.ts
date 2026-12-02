@@ -126,10 +126,13 @@ export interface EnrolmentOffer {
   issuer: string;
 }
 
-/** What an authenticator app shows as the issuer. Overridable per deployment so
- *  an operator with two dashboards can tell the two entries apart. */
+/** The enrolment label belongs to the deployment; existing phone entries keep
+ *  the name they were enrolled with. An explicit issuer takes precedence. */
 export function totpIssuer(): string {
-  return (process.env.TOTP_ISSUER ?? config.auth.totpIssuer ?? TOTP_DEFAULT_ISSUER).trim();
+  const override = (process.env.TOTP_ISSUER ?? config.auth.totpIssuer)?.trim();
+  if (override) return override;
+  const customer = process.env.CUSTOMER_NAME?.trim() || config.customerName;
+  return `${TOTP_DEFAULT_ISSUER} - ${customer}`;
 }
 
 /**
