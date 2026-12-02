@@ -5,6 +5,19 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.93.7]
+
+### Fixed
+
+- **Both images ship busybox 1.37.0-r32 and OpenSSL 3.5.10 (MAG-5955).**
+  The runtime root is `alpine:3.24.4`, still the newest 3.24 image, which
+  carries busybox 1.37.0-r31 (CVE-2026-140044, in `busybox`,
+  `busybox-binsh` and `ssl_client`) and OpenSSL 3.5.9-r0 (CVE-2026-107494
+  and CVE-2026-124709, in `libcrypto3` and `libssl3`). The runtime stage now
+  installs the fixed releases from the v3.24 repository beside the packages
+  it already pins, in both Dockerfiles. The OS half of the image scan is
+  clean on both images.
+
 ## [0.93.6]
 
 ### Fixed
