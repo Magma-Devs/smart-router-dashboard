@@ -205,15 +205,6 @@
     ],
     "mainnet": true
   },
-  "ARWEAVET": {
-    "name": "Arweave Testnet",
-    "family": "arweave",
-    "icon": "arweave",
-    "interfaces": [
-      "rest"
-    ],
-    "mainnet": false
-  },
   "ASTAR": {
     "name": "Astar",
     "family": "evm",
@@ -397,15 +388,6 @@
   },
   "BERAB": {
     "name": "Berachain Bepolia Testnet",
-    "family": "evm",
-    "icon": "bera",
-    "interfaces": [
-      "jsonrpc"
-    ],
-    "mainnet": false
-  },
-  "BERAT": {
-    "name": "Berachain Artio Testnet",
     "family": "evm",
     "icon": "bera",
     "interfaces": [
@@ -1464,25 +1446,6 @@
     ],
     "mainnet": true
   },
-  "KUSAMAASSETHUBT": {
-    "name": "Westend Asset Hub Testnet",
-    "family": "polkadotassethub",
-    "icon": "polkadotassethub",
-    "interfaces": [
-      "jsonrpc",
-      "rest"
-    ],
-    "mainnet": false
-  },
-  "KUSAMAT": {
-    "name": "Westend Testnet",
-    "family": "polkadotassethub",
-    "icon": "kusama",
-    "interfaces": [
-      "jsonrpc"
-    ],
-    "mainnet": false
-  },
   "LAV1": {
     "name": "Lava Testnet",
     "family": "cosmos",
@@ -1693,15 +1656,6 @@
       "jsonrpc"
     ],
     "mainnet": true
-  },
-  "MOONRIVERT": {
-    "name": "Moonriver Testnet",
-    "family": "evm",
-    "icon": "moonriver",
-    "interfaces": [
-      "jsonrpc"
-    ],
-    "mainnet": false
   },
   "MORALIS": {
     "name": "Moralis Advanced API",
