@@ -102,9 +102,9 @@ export const OPTIONAL_METRICS = {
   // CLASSIFIED error counter — ⚠ labels {chain_id, error_category, error_name,
   // retryable, apiInterface, source}: chain_id (NOT spec), category ∈
   // {internal, external}, bounded error_name codes (e.g.
-  // PROTOCOL_CONNECTION_RESET). No provider label. apiInterface and source
-  // arrive with smart-router MAG-5598; a client-facing count reads
-  // source=~"client|" (qClassifiedErrorsBy).
+  // PROTOCOL_CONNECTION_RESET). No provider label. One count per failed
+  // attempt (smart-router MAG-6003); a client-facing count reads
+  // source="client" (qClassifiedErrorsBy), never source="request".
   errorsClassifiedTotal: "smartrouter_errors_total",
   // Cache lookups the router made and the ones a cache answered, per tier —
   // labels {spec, apiInterface, method, cache_tier}. Published by the router
