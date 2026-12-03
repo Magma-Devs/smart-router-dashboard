@@ -49,14 +49,14 @@ const LUCKY = mint(LUCKY_SEC, 4_242);
 const LUCKY_LINES = [
   at(NOW - 600_000, { GUID: LUCKY, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber"}', message: "Consumer received a new JSON-RPC request" }),
   at(NOW - 599_990, { GUID: LUCKY, chosenProviders: "node-a", stateful: "0", message: "Choosing providers" }),
-  at(NOW - 599_900, { GUID: LUCKY, served_by: "node-a", stop_reason: "Success", status: "200", has_reply: "true", error: "", message: "relay finished" }),
+  ev(NOW - 599_900, { GUID: LUCKY, method: "eth_blockNumber", chain: "ETH1", selection: "stateless", outcome: "ok", stop_reason: "Success", served_by: "node-a", status: 200, has_reply: true, latency_ms: 100 }),
 ];
 
 // A random GUID of an older router, with its second in 2087: none to read off it.
 const RANDOM = "15972212763463815960";
 const RANDOM_LINES = [
   at(NOW - 60_000, { GUID: RANDOM, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId"}', message: "Consumer received a new JSON-RPC request" }),
-  at(NOW - 59_990, { GUID: RANDOM, served_by: "node-a", stop_reason: "Success", status: "200", has_reply: "true", error: "", message: "relay finished" }),
+  ev(NOW - 59_990, { GUID: RANDOM, method: "eth_chainId", chain: "ETH1", selection: "stateless", outcome: "ok", stop_reason: "Success", served_by: "node-a", status: 200, has_reply: true, latency_ms: 10 }),
 ];
 
 // A BTC send a v1.6.1 router held 20 minutes: a hanging call adds two 10-minute blocks to its budget.

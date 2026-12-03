@@ -260,15 +260,14 @@ describe("the Errors tab from relay_end", () => {
     expect(errorRows([narrative, READ_RECOVERED])).toEqual(errorRows([READ_RECOVERED]));
   });
 
-  it("old lines and relay_end side by side - a window across an upgrade - each request once", () => {
-    const old = [
+  it("a request still in flight beside ended ones - each request once, the one without its relay_end unknown", () => {
+    const inFlight = [
       { tsMs: 1000, line: JSON.stringify({ GUID: "303", path: "/", body: '{"method":"eth_blockNumber"}', message: "Consumer received a new JSON-RPC request" }) },
       { tsMs: 1001, line: JSON.stringify({ GUID: "303", chosenProviders: "node-a", stateful: "0", message: "Choosing providers" }) },
       { tsMs: 1500, line: JSON.stringify({ GUID: "303", endpoint: "node-a", error: "connection refused", message: "direct RPC relay failed in goroutine" }) },
-      { tsMs: 1501, line: JSON.stringify({ GUID: "303", endpoint: "ETH1jsonrpc", error: "failed relay, insufficient results", message: "failed getting responses from RPC endpoints" }) },
     ];
-    expect(errorRows([...old, NO_ANSWER, READ_RECOVERED]).map((r) => [r.guid, r.result])).toEqual([
-      ["7846121", "failed"], ["7387963", "recovered"], ["303", "failed"],
+    expect(errorRows([...inFlight, NO_ANSWER, READ_RECOVERED]).map((r) => [r.guid, r.result])).toEqual([
+      ["7846121", "failed"], ["7387963", "recovered"], ["303", "unknown"],
     ]);
   });
 });
@@ -449,14 +448,13 @@ describe("ErrorRequestsService on a router that writes relay_end", () => {
     expect(r.rows.map((x) => x.guid)).toEqual(["7285711", "7846121", "7387963"]);
   });
 
-  it("the failed count adds the relay_end leg - the alert's - to the old lines", async () => {
+  it("the failed count is the relay_end leg - the alert's", async () => {
     const { loki, queries } = lokiOf([]);
     await new ErrorRequestsService(loki, SEL, cfg).failedCount("1h", "ETH1");
     expect(queries[0]).toBe(
-      "(sum(count_over_time({component=\"router\"} |~ `failed (getting|processing) responses from RPC endpoints` | json msg=\"message\", ep=\"endpoint\" | msg=~`failed (getting|processing) responses from RPC endpoints` | ep=~`ETH1(jsonrpc|rest|tendermintrpc|grpc)` [3600s])) or vector(0))" +
-        " + (sum(count_over_time({component=\"router\"} |= `\"chain\":\"ETH1\"` |= `\"event\":\"relay_end\"` |~ `\"outcome\":\"(no_answer|write_unknown|rejected_before_dispatch|router_error)\"`" +
+      "sum(count_over_time({component=\"router\"} |= `\"chain\":\"ETH1\"` |= `\"event\":\"relay_end\"` |~ `\"outcome\":\"(no_answer|write_unknown|rejected_before_dispatch|router_error)\"`" +
         " | json outcome=\"outcome\", method=\"method\", selection=\"selection\" | __error__=\"\"" +
-        " | method!=\"\" or selection!=\"\" | selection!=\"subscription\" | outcome=~`no_answer|write_unknown|rejected_before_dispatch|router_error` [3600s])) or vector(0))",
+        " | method!=\"\" or selection!=\"\" | selection!=\"subscription\" | outcome=~`no_answer|write_unknown|rejected_before_dispatch|router_error` [3600s])) or vector(0)",
     );
   });
 });

@@ -6,26 +6,18 @@
  *                                      REST path). Tendermint RPC writes none.
  *   Choosing providers                 `stateful:"1"` = the spec calls it a
  *                                      write; `chosenProviders` = where it went
- *   received node error reply from …,  one per upstream that answered with an
- *   Relay received a node error        error: `error_name`, `chain_error_message`
- *                                      (1.5.x routers write only the second)
- *   could not send relay to provider,  the router got no usable reply -
- *   failed relay, insufficient results `error_name` says why
- *   relay finished                     `served_by` = whose reply the client got;
- *                                      `error` = a failure of the router's own
- *   failed getting responses from …    nothing came back; no "relay finished"
- *   write outcome unknown              the router can't tell whether the write
- *                                      reached a node
  *
- * What each upstream answered comes from the per-try lines `triesOf` reads
+ * What each upstream did so far comes from the per-try lines `triesOf` reads
  * (router-log.ts) - the same ones the Errors tab's request list shows.
  *
- * A router on smart-router #543 or later ends each request in one `relay_end`
- * event instead (relay-end.ts): a transaction is read from it alone, and found
- * by it too - `stateful:true`, or a transaction method by name - at any log
- * level. The event also reads a Cosmos node's refusal out of its normal reply
- * (`tx_code`), and covers a transaction submitted over a WebSocket
- * subscription (Substrate's submit-and-watch), which the old lines never did.
+ * The router ends each request in one `relay_end` event (relay-end.ts): a
+ * transaction is read from it alone, and found by it too - `stateful:true`,
+ * or a transaction method by name - at any log level. The event says how it
+ * ended, reads a Cosmos node's refusal out of its normal reply (`tx_code`),
+ * and covers a transaction submitted over a WebSocket subscription
+ * (Substrate's submit-and-watch). A transaction without its event (still in
+ * flight, or its event outside the read) is read from the lines above, and
+ * its outcome is `unknown` until the event says.
  *
  * The counters can't do this job: a rejected transaction counts as a success
  * on `requests_success_total` (the router got a reply), and node errors on a
@@ -52,7 +44,6 @@ import { StreamScope } from "./stream-scope.js";
 import type { ConfigurationService } from "./configuration.js";
 import {
   chainOf,
-  END_MSG,
   escapeRe,
   inRawString,
   LABEL_TOKEN,
@@ -63,7 +54,6 @@ import {
   namesOf,
   onChain,
   ownRow,
-  providerOf,
   scrubUrls,
   str,
   TRY_MSG,
@@ -72,14 +62,11 @@ import {
   withoutGuid,
   type RouterLine,
 } from "./router-log.js";
+import { ROUTER_MSG } from "./router-messages.js";
 
 export const MSG = {
-  received: "Consumer received a new",
+  received: ROUTER_MSG.received,
   ...TRY_MSG,
-  noResults: "failed relay, insufficient results",
-  finished: "relay finished",
-  noAnswer: END_MSG.noAnswer,
-  writeUnknown: END_MSG.writeUnknown,
 } as const;
 
 /**
@@ -146,15 +133,6 @@ export function txResultOf(f: TxEndFacts): TxResult {
   return "accepted";
 }
 
-/**
- * Where a refused transaction still gets a normal reply, with the refusal as
- * a code inside it: Cosmos SDK chains (CheckTx `code`, over Tendermint RPC,
- * gRPC and this REST path). The router doesn't log replies, so without a node
- * error line the outcome can't be told.
- */
-const REPLY_DECIDES_INTERFACES: ReadonlySet<string> = new Set(["tendermintrpc", "grpc"]);
-const REPLY_DECIDES_PATH = "/cosmos/tx/v1beta1/txs";
-
 export const NOTE = {
   noEnd: "The logs show no end. It may still be in flight, or some of its log lines are missing.",
   replyNotLogged:
@@ -199,78 +177,20 @@ export function buildTxRows(lines: RouterLine[], index: UpstreamIndex): TxLogRow
     // No "Choosing providers" when no upstream could be chosen: the method alone makes it a transaction.
     if (!isTransaction(str(choosing?.f.stateful) === "1", [method])) continue;
 
-    const finished = group.find((l) => l.message === MSG.finished);
-    const noAnswer = group.find((l) => l.message === MSG.noAnswer);
-    const writeUnknown = group.some((l) => l.message === MSG.writeUnknown);
-    const nodeErrors = group.filter((l) => l.message === MSG.nodeErrorReply || l.message === MSG.nodeError);
-    const relayErrors = group.filter(
-      (l) => (l.message === MSG.sendFailed || l.message === MSG.noResults) && str(l.f.error_name),
-    );
+    // No relay_end yet: still in flight, or its event is outside the read.
     const start = (received ?? choosing)!;
-    const attempts = triesOf(group, start.tsMs, finished);
-    const sentTo = [...new Set(attempts.map((a) => a.upstream))];
-    const answeredBy = finished ? str(finished.f.served_by) || null : null;
-    const chain = chainOf(group, namesOf(group, attempts), index);
-    const chains = chain.spec ? [chain.spec] : (chain.specs ?? []);
-    const interfaces = sentTo.flatMap((u) => chains.flatMap((s) => index.info(s, u)?.interfaces ?? []));
-
-    // The client got the answering upstream's reply; with a single upstream,
-    // its error line is that reply.
-    const replyError =
-      nodeErrors.find((l) => providerOf(l.f.provider) === answeredBy) ??
-      (sentTo.length === 1 ? nodeErrors[0] : undefined);
-    const routerError = withoutGuid(str((finished ?? noAnswer)?.f.error));
-    const replyDecides = method === REPLY_DECIDES_PATH || interfaces.some((i) => REPLY_DECIDES_INTERFACES.has(i));
-
-    let outcome: TxOutcome = "accepted";
-    let error: TxLogRow["error"] = null;
-    let note: string | null = null;
-    if (writeUnknown) {
-      // The router's own verdict: it answered the client "status unclear".
-      outcome = "unknown";
-      note = NOTE.writeUnknown;
-    } else if (!finished && !noAnswer) {
-      outcome = "unknown";
-      note = NOTE.noEnd;
-    } else if (!finished || routerError || str(finished.f.has_reply) === "false") {
-      // Not sent only when no try went out; once one did, a provider may have passed it on.
-      if (attempts.some((a) => a.outcome !== "skipped")) {
-        outcome = "unknown";
-        note = NOTE.mayHaveRun;
-      } else outcome = "failed";
-      error = {
-        code: str(relayErrors[0]?.f.error_name) || "NO_REPLY",
-        message: scrubUrls(routerError || "no upstream replied"),
-      };
-    } else if (replyError) {
-      outcome = "rejected";
-      error = {
-        code: str(replyError.f.error_name) || "NODE_ERROR",
-        message: scrubUrls(str(replyError.f.chain_error_message) || str(replyError.f.error) || str(replyError.f.Error)),
-      };
-    } else if (replyDecides) {
-      outcome = "unknown";
-      note = NOTE.replyNotLogged;
-      // It replied, but not "accepted": the reply is where the verdict is.
-      const served = attempts.find((a) => a.replied && a.outcome === "ok");
-      if (served) {
-        served.outcome = "no-result";
-        served.note = "Responded; the response body isn't in the logs.";
-      }
-    }
-
-    const end = finished ?? noAnswer;
+    const attempts = triesOf(group, start.tsMs);
     rows.push({
       guid,
       time: Math.round(start.tsMs),
-      ...chain,
+      ...chainOf(group, namesOf(group, attempts), index),
       method,
       attempts,
-      answeredBy,
-      replyMs: end ? Math.round(end.tsMs - start.tsMs) : null,
-      outcome,
-      error,
-      note,
+      answeredBy: null,
+      replyMs: null,
+      outcome: "unknown",
+      error: null,
+      note: NOTE.noEnd,
     });
   }
   return rows.sort((a, b) => b.time - a.time);

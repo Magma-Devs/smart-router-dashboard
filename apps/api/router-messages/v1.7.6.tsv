@@ -1,0 +1,1304 @@
+# Written by `node apps/api/scripts/router-messages.mjs` from smart-router v1.7.6 (17c04841e77e). Do not edit by hand.
+# <level>\t<message>; {*} is a part the code computes. apps/api/scripts/router-messages.mjs says how each is read.
+error	(rpcMsg.Error.Data).(string) conversion failed
+warn	------------------------------test mode --------------------------------\n\t\t\t{*}\n\t\t\t------------------------------test mode --------------------------------\n
+warn	--chain-tracker-idle-after below the minimum; idle mode stays OFF
+warn	--chain-tracker-idle-poll-interval has no effect without --chain-tracker-idle-after
+warn	--chain-tracker-idle-poll-interval is faster than the normal poll cadence; raising it to the cadence
+warn	--chain-tracker-idle-poll-interval is negative; polling nothing while idle
+warn	--chain-tracker-poll-divisor is not a number; reverting to default
+warn	--chain-tracker-poll-divisor out of allowed range; reverting to default
+warn	--consistency-block-gap-factor out of allowed range [2,8]; reverting to default
+error	--epoch-duration must not be negative
+warn	--otel-trace-body is set but tracing is not enabled (OTEL_SDK_DISABLED=true or OTEL_TRACES_EXPORTER=none); ignored
+error	--use-static-spec is required in smart-router mode (no blockchain connection available)
+warn	API was found on a different connection type
+warn	ATTENTION: no healthy providers for endpoint — serving unavailable until one recovers
+warn	ATTENTION: no healthy static providers — serving from backup providers only
+warn	ATTENTION: the configured primaries cannot meet a cross-validation policy — the requests it governs are refused until the policy or the fleet changes
+warn	ATTENTION: the providers that passed startup verification cannot meet a cross-validation policy — the requests it governs are refused until the failed providers recover
+warn	ATTENTION: this endpoint has no configured primary, and cross-validation never draws on backup providers — the requests its cross-validation policies govern can never be met
+debug	All providers failed (regular, backup, and blocked)
+warn	AllowInsecureConnectionToProviders is set to true, this should be used only in development
+error	AnalyzeWebSocketErrorAndGetFormattedMessage unexpected behavior, failed marshalling json response
+trace	Attempted to send message to closed channel
+debug	Attempting comprehensive probe with endpoint reconnection
+warn	Attempting connection retry
+info	Auto-derived policy from static providers
+info	Backup Direct RPC Endpoint:
+info	Backup direct-rpc config found
+debug	Backup providers failed, releasing the blocked provider list
+error	Bad verification definition
+info	Blocking consumer session
+error	CA certificate file holds no PEM certificate, no server will verify until it is fixed
+info	CALCULATION RESULT
+error	CHANNEL CLOSED UNEXPECTEDLY
+info	Cache Server ctx.Done
+info	Cache Server listening
+info	Cache Server signalChan
+debug	Cache bypassed due to a node-steering directive
+debug	Cache bypassed due to a retry after a cached node error
+debug	Cache bypassed due to cross-validation requirements
+debug	Cache bypassed due to force-cache-refresh header
+debug	Cache bypassed due to {*} request
+fatal	Cache failed to shutdown
+debug	Cache lookup attempt
+debug	Cache lookup configuration
+debug	Cache lookup hash generated
+debug	Cache lookup result
+fatal	Cache server failure setting up TCP listener
+trace	Called getValidConsumerSessionsWithProvider
+debug	Chain Tracker Updated block hashes
+warn	Chain Tracker fetched previous slot after block-not-available
+debug	Chain Tracker read a block Hash, and it existed, stopping fetch
+warn	Chain has no chain family: no family's own error rows apply to its replies, and its REST replies are read by every node software's REST rows
+warn	Chain's errors section failed validation: the chain runs on the router's own error rules (reduced coverage)
+debug	ChainTracker fetched init data successfully
+info	ChainTracker first fetch waits out a rate-limit hold-off
+debug	ChainTracker initialization cancelled
+info	ChainTracker initialization complete
+warn	ChainTracker reconcile: registered endpoints that had no tracker
+warn	ChainTracker startup failed; retrying
+info	Choosing providers
+warn	Circuit breaker: all providers exhausted, stopping new attempts — relays already in flight may still answer
+debug	Cleaned up dead connections
+debug	Cleaning up dead connection
+info	Configured backup providers for endpoint
+info	Connection-prober started
+info	Connection-server started
+error	Consistency issue detected
+trace	Consumer get session
+info	Consumer received a new GraphQL request
+info	Consumer received a new JSON-RPC request
+info	Consumer received a new REST POST request
+info	Consumer received a new REST non-POST request
+trace	ConsumerOptimizerQoSClient context done
+info	ConsumerSessionManager: Epoch update triggered
+debug	Context deadline exceeded when trying to lock selection
+fatal	Could not create any connections to the node check address
+info	Created {*} connector with shared client
+info	CrossValidation parameters parsed
+fatal	CrossValidation selection requires non-nil crossValidationParams
+trace	CustomMessage
+info	Debug HTTP server started
+error	Debug HTTP server stopped
+info	Direct RPC Endpoint:
+debug	Direct RPC endpoint is not usable, skipping probe
+debug	Direct RPC endpoint probe (no health gate)
+trace	Direct RPC endpoints probe completed
+warn	DirectGRPC: approaching global subscription limit
+info	DirectGRPC: attempting to restore subscription
+debug	DirectGRPC: cleaned up stale subscriptions
+warn	DirectGRPC: client is not keeping up with its subscription, ending its stream
+debug	DirectGRPC: client joined existing subscription
+warn	DirectGRPC: client near subscription limit
+info	DirectGRPC: created new subscription
+warn	DirectGRPC: failed to create new stream
+warn	DirectGRPC: failed to get new connection
+warn	DirectGRPC: failed to marshal message
+warn	DirectGRPC: failed to reconnect
+debug	DirectGRPC: shared subscription vanished before join, creating a new one
+info	DirectGRPC: stream ended normally
+warn	DirectGRPC: stream error
+debug	DirectGRPC: stream rate-limited by upstream, holding endpoint off
+debug	DirectGRPC: subscription cleaned up
+warn	DirectGRPC: subscription keeps failing, giving it up
+info	DirectGRPC: subscription restored
+warn	DirectGRPC: upstream refused the subscription, ending it
+info	DirectGRPCSubscriptionManager starting
+info	DirectGRPCSubscriptionManager stopped
+debug	DirectWS: cleaning up subscription with cancelled context
+debug	DirectWS: cleaning up subscription with no clients
+debug	DirectWS: cleanup completed
+debug	DirectWS: cleanup goroutine stopped
+trace	DirectWS: cleared sticky session and rate limiter for a gone client
+trace	DirectWS: client disconnected
+warn	DirectWS: client holds as many XRP Ledger subscriptions as one client may
+warn	DirectWS: client is not keeping up with its subscription, dropping it
+trace	DirectWS: client joined existing subscription with unique router ID
+warn	DirectWS: client rate limit exceeded
+warn	DirectWS: client subscription limit exceeded (rejecting)
+warn	DirectWS: client subscription limit exceeded (warn only)
+warn	DirectWS: client unsubscribe rate limit exceeded
+info	DirectWS: connection restored, restoring subscription
+trace	DirectWS: creating new upstream subscription
+trace	DirectWS: creating upstream subscription
+error	DirectWS: failed to build the final frame for an ended write subscription
+warn	DirectWS: failed to create reply for existing client
+warn	DirectWS: failed to create reply for joining client
+error	DirectWS: failed to get connection after reconnect
+error	DirectWS: failed to restore subscription
+warn	DirectWS: failed to rewrite subscription ID for client
+warn	DirectWS: global subscription limit exceeded (rejecting)
+warn	DirectWS: global subscription limit exceeded (warn only)
+info	DirectWS: handling upstream disconnect
+debug	DirectWS: no upstream unsubscribe for a subscription that died with its connection
+trace	DirectWS: no upstream unsubscribe for a subscription that died with its connection
+trace	DirectWS: no upstream unsubscribe for a subscription the spec gives no unsubscribe method
+debug	DirectWS: pending subscription failed, retrying
+error	DirectWS: reconnection failed, cleaning up subscription
+trace	DirectWS: request to start subscription
+debug	DirectWS: restoration already in progress
+trace	DirectWS: sent message to client with unique router ID
+info	DirectWS: started subscription manager
+trace	DirectWS: stored sticky session
+debug	DirectWS: subscribe rate-limited by upstream, holding endpoint off
+trace	DirectWS: subscription cleaned up
+trace	DirectWS: subscription close requested
+trace	DirectWS: subscription context done
+warn	DirectWS: subscription count high, potential memory issue
+warn	DirectWS: subscription keeps failing, giving it up
+info	DirectWS: subscription manager closed
+trace	DirectWS: subscription params are not an object, forwarding unrewritten
+info	DirectWS: subscription restored successfully
+info	DirectWS: subscription started
+trace	DirectWS: subscription under this key is not the one being cleaned up, leaving it
+info	DirectWS: subscription was torn down while being restored, discarding the restored upstream subscription
+debug	DirectWS: the node refused the upstream unsubscribe on disconnect
+debug	DirectWS: the node serves as many subscribing clients as it allows, holding it off for subscriptions
+warn	DirectWS: the spec declares no unsubscribe for this subscribe method, so the node cannot be told to stop publishing when the last client goes
+trace	DirectWS: unsubscribe all request
+warn	DirectWS: unsubscribe rejected - client does not own subscription
+info	DirectWS: upstream connection marked dead, the pool will reconnect with backoff
+warn	DirectWS: upstream ended the subscription with an error
+warn	DirectWS: upstream subscription error
+warn	DirectWS: upstream unsubscribe call failed
+trace	DirectWS: upstream unsubscribe on disconnect failed
+trace	DirectWS: waiting for pending subscription
+warn	DirectWS: write subscription ended instead of restored after an upstream disconnect
+trace	Dropping a push that names no subscription, with no untagged subscription to take it
+trace	Dropping invalid ethereum subscription message
+trace	Dropping invalid solana subscription message
+trace	Dropping invalid starknet pathfinder subscription message
+trace	Dropping invalid tendermint subscription message
+trace	Dropping subscription push with no matching subscription
+debug	EVM fallback: no block height for method
+error	Empty URL list for endpoint
+debug	Epoch changed between getValidConsumerSessionsWithProvider to tryGetConsumerSessionWithProviderFromBlockedProviderList getting pairing from new epoch list
+info	EpochTimer starting
+info	EpochTimer stopped
+info	EpochTimer: Epoch boundary crossed
+debug	EpochTimer: Notifying callbacks
+debug	EpochTimer: Scheduling next update
+error	Error on consumerSessionWithProvider.getConsumerSessionInstanceFromEndpoint
+warn	Error shutting down OTel usage sink
+warn	Error while getting hostname for ConsumerOptimizerQoSClient
+warn	Failed Sending First Message
+error	Failed To Connect to cache at address
+error	Failed To Connect to secondary cache at address
+debug	Failed all relays
+fatal	Failed converting cache result to int64
+error	Failed converting md.(protoreflect.MessageDescriptor)
+error	Failed converting xd.(protoreflect.ExtensionDescriptor)
+warn	Failed creating connector for ws, trying to create with /ws path
+debug	Failed fetching state from cache for this user id
+error	Failed finding the best error index in GetErrorMessageForUser
+error	Failed loading CA certificate, no server will verify until it is fixed
+trace	Failed locking selection, context is done
+trace	Failed locking selection, wait bound reached
+error	Failed marshaling DeepCopyProtoObject
+error	Failed marshalling cash hash in HashCacheRequest
+error	Failed marshalling headers on {*} message
+error	Failed marshalling params on jsonRpc message
+debug	Failed parsing block from string, assuming default value
+error	Failed parsing default value, setting to NOT_APPLICABLE
+debug	Failed parsing parseDictionaryOrOrdered
+error	Failed parsing version at metrics manager
+error	Failed setting up tls certificate from local path, continuing with dynamic certificates
+error	Failed to SendRelay
+error	Failed to build OTel resource
+warn	Failed to compress cache data, storing uncompressed
+error	Failed to construct OTLP log exporter
+error	Failed to convert response to ServerReflectionResponse_FileDescriptorResponse and is not an error
+error	Failed to create connection after max attempts
+debug	Failed to create connection, retrying
+error	Failed to create formatter
+error	Failed to decompress cache data
+error	Failed to find a reported provider in pairing list
+fatal	Failed to listen to unix socket listener
+fatal	Failed to parse unix socket, provide address in this format unix:/tmp/example.sock
+fatal	Failed to resolve unix socket address
+trace	Failed to send message to channel
+warn	Failed to set auto-derived policy
+fatal	Failed to set permissions for Unix socket
+error	Failed to unmarshal marshalJSON(msgLocal)
+error	Failed to unmarshal proto.Unmarshal(nodeMessage.Msg, msgLocal)
+error	Failed to update providers on epoch change
+error	Failed unmarshaling DeepCopyProtoObject
+warn	Failed unmarshalling error tendermintrpc
+info	Fetching spec file list from {*}
+info	Fetching specs tarball
+debug	FileDescriptorSetRegistry initialized
+info	Finished adding clients asynchronously
+trace	First time getting providerUniqueId for SingleConsumerSession
+info	Found spec files to fetch
+debug	GOROUTINES LAUNCHED - RETURNING TO LET STATE MACHINE WAIT
+trace	GetConsumerSessionInstanceFromEndpoint returning session
+warn	GetResult() Request got an error from the node
+trace	GetSessions error
+trace	GetSessions tempIgnoredProviders
+trace	Got BlockEndpointError, blocking endpoint and session
+debug	Got Cache Get
+debug	Got Cache Set
+error	Got error when setting header
+error	Got error when setting stream header
+error	GraphQL reply is neither a JSON object nor a JSON array of objects
+trace	GraphQL request completed
+debug	GraphQL response contains error
+error	HTTP/HTTPS is mandatory. It is recommended to configure both HTTP/HTTP and WS/WSS.
+debug	HasRequiredNodeResults CrossValidation quorum (count+diversity) met
+debug	HasRequiredNodeResults CrossValidation threshold not met
+debug	HasRequiredNodeResults no success, signaling false
+debug	HasRequiredNodeResults requirements met
+info	Health Check Interval Check
+error	HydrateGrpcResponseParsing: chain message is not a gRPC message
+error	HydrateGrpcResponseParsing: failed building descriptor source
+error	HydrateGrpcResponseParsing: failed building formatter
+error	HydrateGrpcResponseParsing: nil method descriptor
+warn	Identified SyncLoss in provider, allowing retry
+warn	JSON-RPC batch refused
+info	Launching background retry goroutine for failed providers
+info	Loaded specs from local directory
+info	Loaded specs from remote repository
+debug	Loading ca certificate from local path
+debug	Loading certificate from local path
+info	Loading specs from source
+error	No Providers For Addon
+info	No WebSocket endpoints configured for direct subscriptions
+debug	No backup providers configured
+info	No providers returned by the optimizer
+debug	No regular providers available, trying backup providers
+error	Not suppose to have larger endpointInfos length than cswp.Endpoints length
+warn	OTel SDK reported an error
+warn	OTel TracerProvider shutdown did not complete cleanly
+info	OTel tracing enabled
+info	OTel usage sink closed
+warn	OnSessionCancelled failed for direct RPC
+warn	OnSessionDataNotHeld failed for direct RPC
+warn	OnSessionDiscarded failed for direct RPC
+warn	OnSessionDone failed for direct RPC
+warn	OnSessionRateLimited failed for direct RPC
+warn	OnSessionUnresponsive failed for direct RPC
+warn	Optimizer already registered for chain
+production	Original Node Error
+info	Overriding spec from later source
+warn	PARSER_TYPE_DEFAULT_VALUE Did not match any rule
+debug	Pairing list empty
+error	Panic in epoch callback
+trace	ParseBlockFromParams result
+trace	ParseBlockFromReply result
+fatal	Portal failed to serve
+debug	Probed provider successfully
+info	Process Started
+error	ProcessRelaySend channel closed unexpectedly
+production	Provider Failed Sending Message
+trace	Provider score calculation breakdown
+info	Provider selected via header
+debug	Provider selection completed
+info	Provider validated successfully
+info	Providers validated for api-interface
+debug	QoS Availability report
+debug	QoS Sync report
+error	REST api container has no compiled matcher
+error	REST method not found
+trace	REST request completed
+debug	REST response contains error
+debug	RPC response contains error
+info	RPCConsumer Test started
+info	RPCSmartRouter Listening
+info	RPCSmartRouter done setting up all endpoints, ready for requests
+info	RPCSmartRouter identifier: {*}
+info	RPCSmartRouter setting up endpoints
+info	RPCSmartRouter started:
+info	RPCSmartRouter: Registered epoch timer callback for all session managers
+info	RPCSmartRouter: graceful shutdown complete
+info	RPCSmartRouter: shutdown signal received, draining
+info	RPCSmartRouter: using default epoch duration for standalone mode
+info	RPCSmartRouter: using time-based epochs (standalone mode)
+debug	Re-blocked provider needs explicit probe
+debug	Re-blocked provider still unhealthy after comprehensive probe, keeping blocked
+info	Re-blocked provider's comprehensive probe succeeded, immediately unblocking
+info	Re-blocked provider's probe succeeded, immediately unblocking
+debug	Reached RequiredResults
+error	Reached maximum number of parallel connections attempts, consider decreasing number of connections
+info	Received a new Block
+warn	Received invalid status code
+info	Reconnecting provider succeeded returning provider to valid addresses list
+warn	Relay Got processingCtx timeout
+debug	Relay initiated with the following timeout schedule
+warn	Relay processing timeout expired
+info	Relay received a node error
+error	Relay result is nil over websocket normal request flow, should not happen
+error	RelayPrivateData is nil
+error	RelayProcessor.GetUsedProviders is nil, misuse detected
+error	RelayProcessor.ProcessingResult is nil, misuse detected
+error	RelayProcessor.WaitForResults is nil, misuse detected
+trace	RemoveProvider, Purging provider on callback
+trace	RemoveProvider, Reducing number of active provider subscriptions
+info	Reporting Provider for unresponsiveness
+debug	Requested block is invalid
+error	Rest reply is neither a JSON object nor a JSON array of objects
+error	Rest reply is not in JSON format
+info	Retrying failed providers
+info	Running Smart Router
+info	Running with TLS certificate
+info	Running with disabled TLS configuration
+warn	Running with disabled TLS configuration
+info	Running with self signed TLS certificate
+warn	Selected provider cannot be retried
+error	Selected provider name matches more than one provider
+error	Selected provider not available
+trace	Sending CustomMessage
+debug	Sending crafted relays
+debug	Sending direct RPC relay
+info	Sending request to node from provider
+info	Server listening
+info	Skipping Verification due to provider configuration (skip-verifications setting)
+debug	Skipping provider's endpoint as its block listed
+debug	Skipping re-blocked provider check due to epoch change
+debug	Skipping re-blocked provider check: a later pairing update carried its own set over
+warn	Some spec files failed to fetch
+warn	Some spec files failed to load from the local directory
+warn	Some spec files in the tarball failed to parse
+warn	StartSelectionStatsUpdater: invalid updateInterval, selection stats will not be reported
+warn	StartSubscription returned an error
+trace	Starting ConsumerOptimizerQoSClient reports collecting
+info	Starting OTel usage sink
+debug	Starting Rolling Logger
+warn	Sticky session provider cannot be retried
+warn	Sticky session provider cannot take this request; a sticky request is not served by another provider
+debug	Successfully got session after releasing the blocked provider list
+debug	Successfully got session from backup providers
+debug	Successfully got session from blocked providers
+info	Successfully loaded and expanded spec from aggregated sources
+debug	Successfully recovered HTTPError to node message
+error	Symbol not found
+error	Tendermint reply is neither a JSON object nor a JSON array of objects
+trace	TimeConflictingScoresError
+error	Tried to degrade availability more than answered relays
+error	URL scheme should be (http/https), got: {*}
+error	URL scheme should be websocket (ws/wss) or (http/https), got: {*}
+error	UnifiedRelayStateMachine was not initialized properly
+error	UniqueGuidResponseForError
+warn	Unsolicited RPC response
+debug	Unsubscribe attempted but no WebSocket endpoints configured
+fatal	Unsupported Error
+error	Unsupported operator
+debug	UpdateAllProviders
+debug	UpdateAllProviders called with same epoch, updating state anyway
+debug	UpdateAllProviders: Preserving blocked backup provider from previous epoch
+debug	UpdateAllProviders: Preserving blocked provider from previous epoch
+debug	UpdateAllProviders: Re-blocking backup provider from previous epoch
+debug	UpdateAllProviders: Re-blocking provider from previous epoch
+error	UsedProviders.AddUnwantedAddresses is nil, misuse detected
+error	UsedProviders.BatchNumber is nil, misuse detected
+error	UsedProviders.CurrentlyUsed is nil, misuse detected
+error	UsedProviders.CurrentlyUsedAddresses is nil, misuse detected
+error	UsedProviders.DispatchedProviders is nil, misuse detected
+error	UsedProviders.SessionsDispatched is nil, misuse detected
+error	UsedProviders.SessionsLatestBatch is nil, misuse detected
+error	UsedProviders.UnwantedAddresses is nil, misuse detected
+info	Using DirectGRPCSubscriptionManager for gRPC streaming subscriptions
+info	Using DirectWSSubscriptionManager for direct WebSocket subscriptions
+info	Using unauthenticated {*} access
+info	Using {*} token authentication
+debug	VALIDATING PROVIDERS
+info	Validating providers
+error	Verify Lock failed on session Failure, blocking session
+warn	Warning: Using Self signed certificate is not recommended, this will not allow https connections to be established
+trace	WebSocket SendRequest succeeded
+debug	WebSocket connection closed
+debug	WebSocket connection established
+warn	WebSocket subscription attempted but no WebSocket endpoints configured
+debug	Websocket connection closed by the user
+info	Working with provider selection mode: {*}
+info	Working with provider selection priority: {*}
+info	Working with selection strategy: {*}
+warn	Write methods loaded stateful although the spec did not mark them: fix the spec
+info	[+] init relay succeeded
+info	[+] making a run
+info	[+] provider re-registered successfully
+info	[+] provider recovered and passed verification
+info	[+] sending probe
+info	[+] verified successfully
+error	[-] failed sending init relay
+error	[-] failed sending init relay - nil result
+error	[-] init relay answered with an error
+warn	[-] parser returned an error
+warn	[-] verification misconfiguration
+error	[-] verify failed creating chainMessage
+warn	[-] verify failed expected and received are different
+warn	[-] verify failed expected block distance is not sufficient
+warn	[-] verify failed getting non-earliest block for chainMessage
+warn	[-] verify failed parsed result is greater than latestBlock
+warn	[-] verify failed sending chainMessage
+warn	[-] verify failed sending chainMessage, reply or reply.RelayReply are nil
+warn	[-] verify failed to parse result
+warn	[-] verify failed to parse result as number
+warn	[-] verify failed: the node answered with an error
+info	[AdaptiveNormalization] Distribution Statistics
+trace	[Archive Debug] Adding provider to valid addresses
+trace	[Archive Debug] After Swap
+trace	[Archive Debug] All extensions supported
+trace	[Archive Debug] Archive rule not triggered, returning false
+trace	[Archive Debug] ArchiveParserRule.isPassingRule called
+trace	[Archive Debug] Calling CalculateAddonValidAddresses
+trace	[Archive Debug] Calling chainParser.ParseMsg
+trace	[Archive Debug] Checking configured block threshold
+trace	[Archive Debug] Checking extensions support
+trace	[Archive Debug] Extension added
+trace	[Archive Debug] Extension already exists
+trace	[Archive Debug] Extension not found
+trace	[Archive Debug] Extension not supported
+trace	[Archive Debug] ExtensionParsing called
+trace	[Archive Debug] Extensions to send
+trace	[Archive Debug] Final provider selection
+trace	[Archive Debug] Found extension override header
+trace	[Archive Debug] GetExtensions called
+trace	[Archive Debug] GetSessions extension conversion
+trace	[Archive Debug] Latest block <= rule block, no archive needed
+trace	[Archive Debug] Latest block is 0, forcing archive
+trace	[Archive Debug] Looking for extension
+trace	[Archive Debug] Negative block check
+trace	[Archive Debug] No endpoint supports all extensions
+trace	[Archive Debug] No extension override header found
+trace	[Archive Debug] No rule configured or rule block is 0, no archive
+trace	[Archive Debug] OverrideExtensions called
+trace	[Archive Debug] OverrideExtensions completed
+trace	[Archive Debug] ParseRelay extensions
+trace	[Archive Debug] Processed extensions
+trace	[Archive Debug] Provider added to supporting list
+trace	[Archive Debug] Provider extension check
+trace	[Archive Debug] Provider filtered out
+trace	[Archive Debug] Provider filtering check
+trace	[Archive Debug] Reading block hashes from cache
+trace	[Archive Debug] RelayPrivateData extensions
+trace	[Archive Debug] Requested block >= latest block, no archive needed
+trace	[Archive Debug] TendermintChainParser.ParseMsg called
+trace	[Archive Debug] TendermintRPC ParseMsg calling ExtensionParsing
+trace	[Archive Debug] Trying to add extensions
+trace	[Archive Debug] Using AdditionalExtensions
+trace	[Archive Debug] Using AdditionalExtensions for all header extensions
+trace	[Archive Debug] Using OverrideExtensions
+trace	[Archive Debug] Using cached addonAddresses
+trace	[Archive Debug] Using extensionParsingInner
+trace	[Archive Debug] getValidAddresses called
+info	[BackupProviders] Asking optimizer to select from backup candidates
+info	[BackupProviders] No eligible backup providers after filtering (all ignored or addon mismatch)
+info	[BackupProviders] Optimizer returned no selection from backup candidates
+info	[BackupProviders] Optimizer selected backup providers
+info	[BackupProviders] Static providers exhausted — entering backup fallback
+debug	[Before Send] returned the following sessions
+error	[ChainRouter] No NodeUrls found in endpoint entry
+debug	[CrossValidation] caller cross-validation headers not consulted
+debug	[CrossValidation] per-method policy resolved
+trace	[Optimizer] QoS Excellence for provider
+warn	[Optimizer] no providers available for selection
+trace	[Optimizer] probe data update
+trace	[Optimizer] relay update
+trace	[Optimizer] returned providers
+trace	[Optimizer] weighted selector strategy updated
+error	[ParseBlockHashFromReplyAndDecode] expected parsed hashes length 1
+debug	[Processing Debug] node result
+debug	[Processing Debug] number of node results
+debug	[Processing Debug] protocol error
+debug	[Processing Debug] success result
+debug	[Processing Result] Debug Relay
+debug	[ProcessingResult]:
+trace	[RPCSmartRouterServer] ProcessRelaySend - task
+debug	[RPCSmartRouterServer] task channel loop started
+debug	[RPCSmartRouterServer] task received
+debug	[RPCSmartRouterServer] updating batch
+debug	[RelayProcessor] checkEndProcessing - CrossValidation quorum (count+diversity) met
+debug	[RelayProcessor] checkEndProcessing - RequiredResults met
+debug	[RelayProcessor] checkEndProcessing - all responses received
+trace	[SVMChainTracker] FetchBlockHashByNum found hash in cache
+trace	[SVMChainTracker] FetchBlockHashByNum succeeded
+warn	[SVMChainTracker] failed to get latest block num, getting from chain fetcher
+trace	[SVMChainTracker] fetched latest block num
+trace	[SVMChainTracker] fetching latest slot
+debug	[StateMachine] CrossValidation mode enabled
+debug	[StateMachine] CrossValidation mode enabled (policy-resolved)
+trace	[StateMachine] Waiting for results
+trace	[StateMachine] batchUpdate - send retry
+debug	[StateMachine] caller cross-validation headers ignored
+trace	[StateMachine] circuit breaker: pool still empty
+info	[StateMachine] cross-validation stopped at the attempt window: agreement reached, but the providers from the missing groups have not answered
+warn	[StateMachine] non-positive attempt window, this relay will not hedge
+debug	[StateMachine] policy.Decide
+info	[StateMachine] policy.Decide
+trace	[StateMachine] return condition triggered
+trace	[StateMachine] returnErr := <-returnCondition
+trace	[StateMachine] success := <-gotResults
+trace	[StateMachine] successfully sent message
+trace	[StateMachine] ticker triggered
+trace	[StateMachine] validating return condition
+error	[UpdateConfig] did not update provider availability score
+error	[UpdateConfig] did not update provider latency score
+error	[UpdateConfig] did not update provider sync score
+trace	[UpstreamSelector] calculated provider score
+warn	[UpstreamSelector] could not get QoS for provider
+trace	[continue] no addon or extensions
+trace	[continue] no compute units
+trace	[continue] provider already tried by this request
+debug	[debugReportedProviders] Reconnect candidates
+debug	[debugReportedProviders] Removing Report
+debug	[debugReportedProviders] Reset called
+debug	[debugReportedProviders] Trying to reconnect candidate
+debug	[debugReportedProviders] adding provider to reported providers
+warn	a basic check has no smaller part to switch off: its PartialFail acts as Fail
+warn	a caller's router-extension names an extension no node offers, serving without it
+warn	a spec names a verification severity this router does not know: it reads as the default for where its check sits
+trace	adaptive max calculator: sample time is before last update, skipping decay
+info	adding extension requirement to archive since block is 127 before lastest block
+debug	address was not found in valid addresses list
+warn	all endpoints failed consistency pre-validation
+warn	all provider scores are zero, falling back to a flat pick
+warn	all selectable providers failed consistency validation; serving from stale fallback
+error	api is disabled
+info	api is disabled
+error	api method is not supported
+debug	api not supported
+error	app.Listen(listenAddr)
+debug	auto generated internal path
+trace	availability below minimum threshold
+warn	batch request size exceeded
+debug	batched nodeUrls by services
+debug	block hashes:
+info	block-hash polling (fork detection) resolved
+debug	blockParsing - result[0].(string) - type assertion failed
+error	blockParsing - rpcInput is error
+warn	blocked provider carried no block record at the epoch boundary
+info	blocked provider list released
+warn	both resp-cache and cache-be are configured — the RESP backend takes precedence; cache-be is preserved as the rollback path (remove the resp-cache configuration to revert)
+warn	cache backend close returned error
+fatal	cache failed to serve
+debug	cache hit
+debug	cache hit passed over: the entry answers with nothing
+info	cache server flushed by FlushCache RPC
+info	cache service connected
+info	cache service connected successfully
+debug	cache service connection attempt failed
+warn	cache service connection error detected, triggering reconnection
+info	cache service reconnection loop exiting (client closed)
+info	cache service reconnection loop exiting (context cancelled)
+info	cache service reconnection loop started
+info	cache service reconnection succeeded, exiting reconnect loop
+warn	cache write failed
+debug	cache write skipped: NOT_APPLICABLE block
+debug	cache write skipped: cannot resolve LATEST_BLOCK
+debug	cache write skipped: error status code
+debug	cache write skipped: hash computation failed
+debug	cache write skipped: no answer for a block at or below the tip
+debug	cache write skipped: no relay data
+debug	cache write skipped: no reply data
+debug	cache write skipped: node error response
+debug	cache write skipped: non-2xx status code
+debug	cache write skipped: not a clean graphql answer
+debug	cache write skipped: not-found answer
+debug	cache write skipped: reply over the entry size cap
+debug	cache write skipped: served without an extension the caller asked for
+debug	cache write skipped: the answer is about a block older than the tip it would be keyed under
+debug	cache write skipped: the reply answers with nothing
+debug	cache write skipped: the request is pinned to a node
+debug	cache write skipped: unresolved block tag
+debug	cache write skipped: {*} request
+debug	cache write succeeded
+warn	cache-be does not implement FlushCache; treating as legacy pod
+warn	cache-be-key-prefix is set but the RESP backend is configured and takes precedence, so the gRPC prefix scopes nothing; the keyspace in force is resp-cache.key-prefix
+warn	cache-be-key-prefix is set but the cache server did not echo it: the server predates the field and isolates nothing, so this router reads and writes the shared keyspace (upgrade the cache server alongside the router; reported once per connection)
+warn	cache-be-key-prefix is set while cache-be is empty — dangling configuration, it scopes nothing (set cache-be or drop the prefix; the RESP backend's keyspace is resp-cache.key-prefix)
+warn	cache-timeout is zero or negative, resetting to default
+debug	calculated sync gap
+fatal	can't start chainTracker with nil chainFetcher argument
+fatal	can't start chainTracker with nil rand source
+debug	cancelled relay processor
+error	cannot ScoreStore update denominator
+error	cannot ScoreStore update numerator
+error	cannot add negative sample to adaptive max calculator
+fatal	cannot create default {*} ScoreStore
+debug	cannot decode into type
+error	cannot encode type
+info	chain awake: a client relay ended the idle period, polling every endpoint
+warn	chain fetcher error updating cache with new entry
+info	chain idle: no client relay within the idle window, dedicated polls paused
+error	chain latest block went backwards
+debug	chain tip unreadable
+info	chain tracker given no poll interval, polling once per average block time
+info	chain tracker idle mode enabled: polls pause after a quiet window and resume on the next client relay
+warn	chain tracker init: upstream rate-limited the {*}, backing off
+debug	chain tracker init: {*} failed, retrying
+trace	chainProxy supporting extensions but not supporting addon
+trace	chainProxy supporting method routing selected
+debug	chainRouter created
+debug	checking idle time
+debug	closing previous cache gRPC connection before replacing
+error	conflicting gRPC descriptor-source across a chain's node-urls
+info	connection-server active
+info	connection-server closed server
+info	connection-server ctx.Done
+fatal	connection-server failed to serve
+fatal	connection-server failed to shutdown
+info	connection-server signalChan
+warn	consistency fallback accepted stale endpoint batch
+info	consistency-relief active
+debug	consumer websocket manager started
+debug	consumer websocket manager stopped
+debug	consumerSessionWithProvider.addUsedComputeUnit
+error	convertToTendermintError json.Marshal
+error	corrupt cache entry in RESP backend, treating as miss
+error	corrupt chain-tip entry in RESP backend, treating as unknown
+error	corrupt descriptor set cache entry
+error	corrupt endpoint observation in RESP backend, treating as miss
+error	corrupt int64 entry in RESP backend, treating as miss
+error	corrupt protoset cache entry
+error	corrupt sticky pin in RESP backend
+fatal	could not create cache
+fatal	could not create {*}
+debug	could not fetchLatestBlock Hash in ChainTracker
+error	could not find the graphql api collection
+error	could not get a provider addresses
+warn	could not get block data in Chain Tracker
+fatal	could not load config file
+error	could not marshal params
+error	could not parse node url
+error	could not resolve availability score
+error	could not resolve latency score
+error	could not resolve sync score
+error	could not send parsed relay
+error	could not send relay to provider
+debug	could not set the request id on a gRPC subscription that did not start
+debug	could not set the request id on a refused gRPC call
+error	could not start subscription
+fatal	could not unmarshal endpoints
+fatal	could not unmarshal extended endpoints
+info	created ChainTracker for a url that was held as not tracked: another provider on the same url serves a collection with a head
+info	created ChainTracker for endpoint
+info	created consistency validation config
+info	created direct RPC connection
+trace	created go routine for new websocketSubMsgsChan
+info	created new config file
+error	critical -- node reported no usable latest block, chain tracker creation error
+warn	cross-pod sticky sessions: epoch duration exceeds the claim TTL ceiling; claims may expire while pods still honour them
+warn	cross-pod sticky sessions: the configured cache backend cannot hold claims; stickiness stays pod-local
+debug	cross-validation backup top-up could not fill the shortfall
+info	cross-validation failed: agreement threshold not reached
+info	cross-validation failed: group-diversity requirement not met
+error	cross-validation failed: insufficient successful responses
+info	cross-validation failed: per-group quorum not reached
+error	cross-validation failed: successful responses did not reach a diverse quorum
+warn	cross-validation group-diversity may rest on single points of failure: some provider groups are smaller than the agreement threshold and cannot corroborate a response on their own, yet can still carry the required group diversity. Each such group is also an availability single point of failure: cross-validation does not retry or use backups, so while its members are quiet every request fails diversity-unmet at the attempt window
+debug	cross-validation is never served from a blocked provider, selection ends short
+error	cross-validation min-groups policy cannot be satisfied: configured provider groups are fewer than required
+error	cross-validation minGroups exceeds available distinct candidate provider groups
+info	cross-validation outlier detected
+warn	cross-validation overrides caller provider selection / stickiness
+error	cross-validation per-group-quorum policy cannot be satisfied: too few provider groups have enough providers to each reach the agreement threshold
+info	cross-validation per-method policies loaded
+error	cross-validation policies are configured but the chain parser cannot classify stateful methods; cannot enforce the write-method guard
+error	cross-validation policies are configured but the chain parser cannot list its methods; cannot check the methods the policies name
+error	cross-validation policies name methods this endpoint's spec does not serve under that name, so no request would select them
+info	cross-validation record
+info	cross-validation straggler resolved
+debug	ctx done in time checker
+error	decreaseSessionUsingConnection, Value below 1 is stored in numberOfSessionsUsingThisConnection. it must always be above 1
+warn	default-processing-timeout is unreasonably small, resetting to default
+trace	deleting sticky session
+error	descriptor is not a ServiceDescriptor
+error	descriptor-set-path is required for descriptor-source: file
+error	descriptor-set-path is required when descriptor-source is file or hybrid
+error	descriptorSource.FindSymbol
+info	did not create new config file, if it's desired remove the config file
+warn	did not send initial relays because the spec does not contain required tag
+warn	did not use sample time in optimizer calculation
+debug	direct GraphQL response is not valid JSON
+debug	direct REST response opens as JSON but is not valid
+warn	direct RPC connection prewarm did not complete
+warn	direct RPC endpoint has no connection object
+warn	direct RPC prewarm budget elapsed, publishing endpoints anyway
+debug	direct RPC relay cancelled by client (race loser or client disconnect)
+error	direct RPC relay error
+debug	direct RPC relay failed
+debug	direct RPC relay failed in goroutine
+info	direct RPC relay failed in goroutine
+trace	direct RPC relay succeeded
+debug	direct RPC relay succeeded in goroutine
+debug	direct RPC request failed
+debug	direct RPC request returned server error
+trace	direct RPC request succeeded
+debug	direct RPC response is not valid JSON
+debug	direct gRPC request failed
+trace	direct gRPC request succeeded
+warn	disabled unhealthy endpoint
+warn	disabling provider endpoint for the duration of current epoch.
+debug	discarding stale sessions before relay dispatch
+error	does not have a methodDescriptor set in grpcMessage
+error	dropping illegal gRPC auth-header name
+warn	dropping node url: every add-on it declared was refused
+warn	dropping node url: it failed verification
+error	duration config value has no unit, and a bare number is read as nanoseconds
+warn	endpoint ChainTracker detected fork
+trace	endpoint ChainTracker detected new block
+debug	endpoint approaching the disable threshold
+debug	endpoint failed capability validation: too far behind
+trace	endpoint observation set
+debug	endpoint poll: upstream answered an error status
+info	endpoint produced no response before the budget ran out
+debug	endpoint rate limited
+debug	endpoint returned error status
+warn	endpoint selector weights do not sum to 1.0, normalizing
+warn	endpoint selector weights sum to zero/negative or contain invalid values, using default weights
+debug	endpoint within lag threshold
+error	entry in cache was not a CacheValue
+info	epoch update: cleaned up stale ChainTrackers
+info	epoch: url health not reset, the provider failed this pass's re-verify
+info	error connecting to provider
+error	error convertToTendermintError
+fatal	error fetching chainproxy.ParallelConnectionsFlag
+error	error idFromRawMessage
+trace	error reading msg from the websocket, probably websocket was closed by the user
+debug	error releasing subscriptions on websocket close
+warn	error unsubscribing from all subscription
+warn	error unsubscribing from subscription
+trace	error writing keep-alive ping to the websocket
+trace	error writing msg to the websocket
+debug	every primary is ejected and no backup or ejected primary is left for this write
+info	every primary is ejected: broadcasting the write to every backup and ejected primary
+debug	every provider has already been tried by this request, leaving the blocked list standing
+warn	every url of this provider on these internal paths has a methods list: no other method is sent to the provider there
+fatal	failed GetSelfSignedConfig
+error	failed a run
+warn	failed closing cache gRPC connection dialed after close
+error	failed converting expected value to number
+error	failed copying protocol message in sendRelayToEndpoint
+error	failed creating NewParsableRPCInput from CustomParsingMessage
+fatal	failed creating RPCSmartRouter logs
+error	failed creating chain message in rpc consumer init relays
+error	failed creating chain parser
+error	failed creating chain parser, aborting endpoint
+error	failed creating chain proxy, aborting endpoint
+error	failed creating chain tracker, aborting endpoint
+error	failed expanding spec
+error	failed fetching specs from remote repository
+fatal	failed getting a self signed certificate
+error	failed getting sessions from used Providers
+warn	failed initial relays, csm was not initialized after timeout, or pairing list is empty for that chain
+error	failed loading gRPC descriptor set
+error	failed loading optimizer
+error	failed loading spec for endpoint
+error	failed loading specs from source
+error	failed loading static spec
+error	failed marshalling jsonrpc rate limit error
+error	failed parsing block from an overwrite header
+error	failed parsing graphql function template
+debug	failed parsing the earliest block of a range, judging the request on its main block
+error	failed reading config file
+error	failed relay, insufficient results
+error	failed releasing an undispatched session
+error	failed resolving grpc descriptor source
+error	failed serving rpc requests
+warn	failed setting block hash to height
+warn	failed setting chain tip
+warn	failed setting shared-state tip
+fatal	failed setting up cache for queries
+warn	failed storing cache entry
+warn	failed to add decayed centroid
+error	failed to add sample to T-Digest
+debug	failed to cast generic parser value to string
+warn	failed to close previous cache gRPC connection
+error	failed to create ChainTracker for endpoint
+warn	failed to create ChainTracker for endpoint
+error	failed to create OTLP span exporter
+error	failed to create OTel resource
+fatal	failed to create T-Digest
+warn	failed to create direct RPC connection
+error	failed to create gRPC connector
+error	failed to create new T-Digest for decay
+error	failed to create new T-Digest for reset
+error	failed to dynamicResolve
+debug	failed to fetch all previous blocks
+error	failed to fetch all previous blocks and was necessary
+error	failed to find service descriptor
+trace	failed to format gRPC response for block parsing
+error	failed to generate TLS certificate
+fatal	failed to generate TLS certificate
+error	failed to get method descriptor
+error	failed to getApiCollection gRPC
+error	failed to getSupportedApi gRPC
+warn	failed to initialize ChainTracker
+error	failed to marshal batch
+error	failed to marshal gRPC error response
+error	failed to marshal gRPC response
+error	failed to parse FileDescriptorSet
+error	failed to parse gRPC URL
+error	failed to parse generic parser path
+error	failed to parse input message
+trace	failed to parse with generic parsers
+error	failed to read --use-static-spec flag
+error	failed to read FileDescriptorSet file
+fatal	failed to read flag
+fatal	failed to read log level flag
+fatal	failed to read metrics address flag
+fatal	failed to read pprof address flag
+fatal	failed to read pyroscope address flag
+fatal	failed to read test_mode flag
+warn	failed to register smartrouter_errors_total Prometheus counter; metric will not appear in /metrics scrapes
+warn	failed to release gRPC subscription on stream close
+warn	failed to set id in batch cache
+warn	failed to set id in json
+warn	failed to set input id in cache
+error	failed to start gRPC subscription
+error	failed to start pprof HTTP server
+error	failed to start pyroscope profiler
+error	failed to unmarshal GetParams
+error	failed to unmarshal input
+error	failed to unmarshal result
+warn	failed to update adaptive max for latency
+warn	failed to update adaptive max for sync
+warn	failed to update global latency adaptive calculator
+warn	failed to update global sync adaptive calculator
+error	failed unmarshaling JsonrpcMessage
+error	failed updating static providers
+warn	failed verification on provider startup
+error	failure setting up listener, net.Listen(protocol, addr)
+error	fetchAllPreviousBlocks didn't save enough blocks in Chain Tracker
+info	filtered endpoints by consistency
+debug	fleet gate: fetching peer observation failed, polling locally
+debug	fleet gate: publishing local observation failed
+info	fleet tracker gate enabled: borrowing peer poll observations from the cache backend
+warn	fleet tracker gate: the cache backend does not implement endpoint observations; polling locally until it is upgraded
+warn	fleet tracker gate: the configured cache backend does not implement endpoint observations; polling locally
+info	forgot endpoint that had no ChainTracker by design
+trace	found provider selection header
+trace	found stickiness header
+error	gRPC connection has no descriptor resolver
+warn	gRPC connector aborted before any connection was built
+warn	gRPC connector closed before the async fill finished
+info	gRPC descriptor cache warmed
+warn	gRPC descriptor lookup outlived the relay, continuing in background
+debug	gRPC descriptor warm-up could not list services
+debug	gRPC descriptor warm-up skipped a service
+debug	gRPC descriptor warm-up skipped, no connection
+info	gRPC direct connection initialized
+error	gRPC get connection failed
+error	gRPC get connection failed for descriptor lookup
+error	gRPC handler failed
+warn	gRPC method is server-streaming upstream but carries no SUBSCRIBE directive in the spec
+warn	gRPC node rate-limited the request
+debug	gRPC reflection lookup added nothing
+warn	gRPC reflection snapshot failed
+warn	gRPC reflection snapshot is partial
+debug	gRPC reflection snapshot left out a service
+debug	gRPC reflection snapshot not taken with the warm-up
+info	gRPC reflection snapshot taken with the warm-up
+info	gRPC reflection support enabled
+warn	gRPC reflection: no upstream snapshot yet, describing the reflection services only
+debug	gRPC response contains error
+info	gRPC server-streaming support enabled
+debug	gRPC service descriptor resolved
+debug	gRPC service list not read, looking the symbol up instead
+debug	gRPC streaming connection closed
+debug	gRPC streaming connection established
+warn	gRPC subscription reached the unary relay path
+error	g_conn == nil
+trace	generic parser path did not return the expected value
+trace	generic parser path returned an error
+error	getSupportedApi graphql failed
+debug	getting seen block cache
+debug	got error from node
+error	got to setValidResponse with nil Reply
+error	graphql parse directive has no function template
+error	graphql parse directive template does not invoke the operation it names
+debug	graphql request refused: the method is not served
+error	graphql request resolved to no api
+warn	group-diversity selection overrides caller provider selection / stickiness
+error	grpc URL scheme should be empty and it is not, endpoint definition example: 127.0.0.1:9090 -or- my-node.com/grpc
+warn	grpc could not connect to the node, retrying
+error	grpc failed to create the first connection
+error	grpc get connection failed\s
+debug	grpc in/out
+error	grpc in/out
+debug	grpc stream in/out
+error	grpc stream in/out
+info	head-stalled added
+info	head-stalled kept by never-empty
+info	head-stalled {*}
+debug	health check answered on a switched-off endpoint; it stays off until a client request or the prober brings it back
+warn	hybrid descriptor source: descriptor set unusable, falling back to reflection only
+warn	hybrid descriptor source: protoset unusable, falling back to reflection only
+debug	hybrid descriptor source: reflection ListServices failed, using protoset only
+debug	idle wake: routing before the first poll landed (wait cap reached)
+debug	ignoredProviders epoch is not the current epoch, resetting ignoredProviders
+warn	ignoring a node url add-on this spec does not define; the url serves the rest
+warn	ignoring standalone-addons: url declares no add-on collection
+info	in <<<
+info	in <<< GRPC Relay\s
+info	in <<< GRPC stream subscribe
+debug	increaseNumberOfClients, Could not connect to the node, retrying
+debug	increasing number of clients
+debug	increasing number of clients failed
+info	initializing ChainTrackers for direct RPC endpoints
+error	insecure gRPC (grpc://) not allowed without allow-insecure: true
+error	insufficient provider groups for cross-validation after consistency filter ({*})
+error	insufficient sessions for cross-validation consensus
+error	insufficient sessions for cross-validation consensus after consistency filter
+warn	invalid --bench-after, falling back to the default
+error	invalid --websocket-trusted-proxies
+error	invalid ID returned
+warn	invalid OTEL_TRACES_SAMPLER_ARG; using default
+error	invalid Verification on provider startup
+warn	invalid adaptive {*} bounds, using defaults
+error	invalid backup-direct-rpc endpoints definition
+error	invalid batch, routes are empty
+error	invalid cache backend configuration
+error	invalid cache configuration
+fatal	invalid cross-validation AgreementThreshold
+fatal	invalid cross-validation MaxParticipants
+error	invalid cross-validation configuration
+error	invalid cross-validation headers
+error	invalid decay factor > 1 in adaptive max calculator
+error	invalid direct-rpc endpoints definition
+error	invalid endpoint observation set
+warn	invalid endpoint selector weight, must be finite and >= 0
+error	invalid endpoints arguments
+error	invalid endpoints definition
+error	invalid gRPC URL
+error	invalid gRPC URL scheme
+error	invalid gRPC descriptor source
+error	invalid gRPC descriptor-source
+error	invalid grpc URL, empty
+error	invalid grpc URL, usage example: 127.0.0.1:9090 or my-node.com/grpc
+error	invalid inline endpoints
+error	invalid inline endpoints definition
+error	invalid latestBlock provided to fetch, it is older than the current state latest block
+error	invalid message type in graphql, failed to cast RPCInput from chainMessage
+error	invalid message type in grpc failed to cast RPCInput from chainMessage
+error	invalid message type in jsonrpc failed to cast JsonrpcMessage or JsonrpcBatchMessage from chainMessage
+error	invalid message type in rest, failed to cast RPCInput from chainMessage
+error	invalid message type in tendermintrpc failed to cast RPCInput from chainMessage
+warn	invalid min selection chance, must be finite and within [0, 1], using default
+fatal	invalid parsing, api is nil
+warn	invalid probe-loop-interval, falling back to default
+fatal	invalid provider address returned from csm.getValidProviderAddresses
+error	invalid provider configuration
+error	invalid relay cache set data, request block is negative
+error	invalid secondary cache configuration
+error	invalid supported to check, is neither an addon or an extension
+fatal	invalid usage of optimizer provider storage
+error	invalid usage of sync map, could not cast key into a type
+error	invalid usage of sync map, could not cast result into V type
+error	invalid usage of sync map, could not cast value into a type
+error	json.Marshal(&GrpcNodeErrorResponse Failed 1
+error	json.Marshal(&GrpcNodeErrorResponse Failed 2
+error	jsonRPC ID mismatch error
+error	jsonRPC error
+debug	jsonrpc ws msg
+error	jsonrpc ws msg
+info	last chance: nothing else can serve, lending an out-of-rotation endpoint for this request
+error	last entry in chainProxyRouter has methods routed, this means no chainProxy supports all methods
+warn	listener shutdown returned error
+trace	listening for new message from the websocket
+debug	loaded gRPC descriptor set
+error	m.formatter(msg)
+warn	malformed JSON-RPC batch response
+warn	malformed {*} response
+warn	max-caller-relay-timeout is negative, resetting to 0 (a caller's router-relay-timeout cannot extend a request's budget)
+warn	max-caller-relay-timeout is not above default-processing-timeout, so it has no effect: it only lets a caller's router-relay-timeout extend a request's budget, it never shortens one
+error	method not found in service
+error	metrics endpoint failed
+error	metrics page: a metric could not be served and was left out of the page
+warn	min-relay-timeout >= default-processing-timeout, capping to 50% of processing timeout
+warn	min-relay-timeout is zero or negative, resetting to 1s
+warn	mismatch probe response
+error	mismatching blocksQueue Index and fetch index, blockStore isn't the right block
+error	mismatching blocksQueue Index and fetch index, there aren't enough blocks
+error	missing extensions or addons in definitions
+error	misuse detected archiveStatus is nil
+error	net.Listen(tcp, address)
+info	no ChainTracker for endpoint: its served collections declare no way to read the head
+error	no backup providers configured
+error	no chain proxy supporting requested addon
+error	no chain proxy supporting requested extensions and internal path
+debug	no direct RPC endpoints to initialize ChainTrackers
+error	no direct-rpc endpoints configured for listener
+warn	no node url left serving {*}; keeping the provider for its other paths
+debug	no release can serve this pinned provider, leaving the blocked list standing
+error	no sessions available for direct RPC
+error	no spec paths provided
+error	no spec source configured; smart router requires --use-static-spec to load chain specs
+error	no specs loaded from any source
+error	no static or backup providers configured for chain
+error	no valid backup providers available
+error	no valid spec paths after expansion
+warn	no verifications for url
+warn	node url rate-limited its checks; not refusing it
+trace	normalized availability (Phase 1 rescaling)
+trace	normalized stake (square root scaling)
+error	not all requirements supported in chainRouter, missing extensions or addons in definitions
+debug	not selecting providers known to be below the requested block
+error	optimizer returned no backup provider
+fatal	optimizer selected backup provider missing from map
+info	pairing updated
+trace	parsed generic value
+error	partial batches response
+info	per-endpoint chain tracker poll cadence resolved
+error	per-group cross-validation requires maxParticipants >= minGroups * agreementThreshold
+error	per-group cross-validation: too few candidate groups have enough providers to each reach the agreement threshold
+warn	pinned provider is too far behind the chain tip; a pinned request is not served by another provider
+warn	poll cadence can outrun the staleness window when the traffic gate skips
+error	poll-now: no ChainTracker for endpoint
+debug	pool refilled before the reset ran, nothing released
+warn	pool reset recovered no providers
+info	pool reset restored providers
+error	populateCache Failed getting Hash for request
+debug	preferred provider cannot take this request, selecting normally
+warn	primary cache hit dropped: the entry is not a usable reply
+error	probe call error
+debug	probe leaves a rate-limited endpoint out of its provider's sample
+debug	probe re-enabled a url but its provider stays blocked: a state reason still holds the url out
+info	probe re-enabled recovered endpoint
+info	probe response
+error	probeProvider failed fetching unique identifier from context when it's set
+info	prober ctx.Done
+info	prober signalChan
+warn	prometheus endpoint inactive, option is disabled
+info	prometheus endpoint listening
+error	proto file not found in descriptor set or via reflection
+error	proto.Marshal(response) Failed
+warn	protobuf String() panic detected
+info	provider blocked
+warn	provider data not found, using default
+fatal	provider failure RegisterServer
+debug	provider is at its session ceiling, skipping it for this request
+error	provider node error
+debug	provider pool empty
+warn	provider pool empty
+info	provider released
+warn	provider returned 0 latest block
+trace	provider sending node message
+warn	provider validation failed — excluding from provider list
+trace	purging connection
+info	purging provider after all endpoints are disabled
+warn	rate-limit hold-off: every candidate held off, keeping the soonest to expire
+info	rate-limit hold-off: skipping held-off providers
+info	re-enabled healthy endpoint
+warn	re-verify: active {*} failed but kept — under demote threshold
+warn	re-verify: cycle exceeded single-attempt timeout — consider tuning SpecReVerifyConcurrency
+warn	re-verify: demoting active {*}
+debug	re-verify: error closing demoted direct connection
+debug	re-verify: every url of the provider held off after a rate-limit, skipping probe
+debug	re-verify: failed-init {*} still failing
+warn	re-verify: provider url rate-limited, backing off
+info	re-verify: rebuilding {*} provider, admitted services changed
+info	re-verify: the pairing was reset while the epoch pass probed, its verdicts are dropped
+info	re-verify: {*} provider recovered
+warn	re-verify: {*} rate-limited, treating as inconclusive
+info	read config file successfully
+debug	read-your-writes: preferring the upstream that accepted the write
+error	received node error reply from provider
+info	received probe
+debug	reconnect attempt
+error	reflection-timeout too long
+error	reflection-timeout too short
+error	reflectionConnection Error
+info	refused a gRPC call the router does not serve
+warn	refusing node url
+warn	refusing one service for this url, keeping the provider
+error	regex Compile api
+info	relay rate-limited by upstream, holding endpoint off
+debug	relay success validated endpoint, full health restored
+info	relay_end
+warn	released a blocked provider that carried no block record
+info	removing stale ChainTracker on epoch update
+debug	reply seen block is smaller than our expectations
+error	requested cross-validation maxParticipants exceeds available candidate endpoints
+warn	reset-chaintracker-rows: failed to re-register endpoint
+error	reset-pairing: failed to push rebuilt pairing to session manager
+info	reset-pairing: restored providers from config
+info	resp-cache backend configured
+warn	resp-cache client reported a failure
+debug	resp-cache purge: the read endpoint is a read-only replica, so the write-side purge reaches it through replication
+debug	resp-cache purge: the read endpoint reports itself a replica, so it is not scanned; the write-side purge reaches it through replication
+debug	result (reply.Data) is empty, can't be formatted for parsing
+warn	retry: failed to re-register recovered providers
+warn	retry: failed to update the pairing
+warn	retry: provider verification still failing
+debug	retrying to connect to disabled endpoint
+error	returned nil client in endpoint
+debug	returning response
+trace	returning sticky session
+debug	router keys
+debug	router-relay-timeout ignored: not a duration
+debug	router-relay-timeout ignored: not positive
+debug	router-relay-timeout set by the caller
+debug	routing to direct RPC flow (direct-only)
+debug	routing to the preferred provider
+error	rp.Next(msg) Failed
+error	rpcProviderEndpoint.NodeUrl list is empty missing node url
+error	rpcsmartrouter only supports direct RPC sessions
+info	running with unique identifier
+info	secondary cache configured
+debug	secondary cache hit
+warn	secondary cache hit dropped: failed to copy reply
+warn	secondary cache hit dropped: the entry is not a usable reply
+debug	secondary cache hit passed over: the entry answers with nothing
+debug	secondary cache lookup produced no hit
+info	secondary cache service connected
+error	sendRelayToEndpoint failed getting hash for cache request
+debug	sending direct RPC relay
+trace	sending direct RPC request
+trace	sending direct gRPC request
+warn	sending gRPC auth headers over an insecure (plaintext) connection
+error	server does not support the reflection API
+error	serviceDescriptor, ok := descriptor.(*desc.ServiceDescriptor)
+error	serviceDescriptor.FindMethodByName returned nil
+error	session misuse detected, usedProviders isn't nil, missing Free call, blocking
+error	sessionEpoch and pairingEpoch mismatch
+debug	setting latest block
+info	setting log level
+trace	setting sticky session
+debug	shared-state tip fed to chain state
+debug	skipping ConnectionRefusals increment: request context canceled (client disconnect)
+debug	skipping base-collection verification for a standalone-addons url
+debug	skipping block extraction for large response
+debug	skipping cache due to requested block being NOT_APPLICABLE
+info	skipping consistency validation because endpoint latest block is unknown
+debug	skipping disabled verification
+info	skipping endpoint due to consistency check
+debug	skipping gRPC block extraction for large response
+trace	skipping purge for provider, as its currently used in a subscription
+debug	skipping stale reconnect candidate after epoch transition
+warn	skipping static provider: all URL connections failed, no usable endpoints
+error	smart router requires direct-rpc endpoints configuration
+info	smart-router Binary Version: {*} commit {*}
+info	start pprof HTTP server
+info	started pyroscope profiler
+info	starting validation for url
+warn	startup aborted before this endpoint bound a listener: another endpoint refused its configuration
+debug	stateful delivery rejected after another upstream accepted the write, releasing without a score
+info	stateful relay broadcasting to the backup tier as well
+trace	sticky session provider no longer valid, re-selecting
+trace	sticky session: adopting a peer's claim after losing the race
+warn	sticky session: could not claim an upstream for the fleet
+warn	sticky session: could not read the fleet claim
+debug	sticky session: no primary upstream to claim, serving unpinned
+info	stopped EndpointMonitor
+info	stopped and removed ChainTracker for endpoint
+fatal	strconv.Atoi(maxSize)
+error	stuck while closing grpc connector
+trace	subscriptionMsgsChan was closed
+info	subscriptions: WebSocket endpoint tiers updated to match live pairing
+info	subscriptions: gRPC endpoint tiers updated to match live pairing
+error	symbol not found in descriptor set or via reflection
+error	symbol not found in protoset or via reflection
+trace	synthesized unsubscribe ack
+info	tearing down reflection connection, context done
+error	tendermintRPC ID mismatch error
+error	tendermintRPC error
+info	test rpcsmartrouter ctx.Done
+warn	the router will REFUSE TO START on this config — probing it anyway
+error	tried calling resultErrorParsingMethod when it is not set
+error	tried decoding a hex response in parseResponseByEncoding but failed
+error	trying to update provider list for older epoch
+error	unable to parse a graphql request selecting root fields from multiple addons
+error	unable to parse batch request with api from multiple addons
+warn	unknown OTEL_TRACES_SAMPLER value; using parentbased_always_on
+warn	unknown response-compression mode, falling back to gzip
+error	unknown selection mode
+warn	unrecognized OTEL_SDK_DISABLED value; treating as false (per OTel spec, only 'true' enables disable)
+warn	unsupported OTEL_PROPAGATORS value; ignoring
+error	unsupported apiInterface
+fatal	unsupported case for rollingLoggerSetup
+debug	upgraded TLS connection for grpc instead of insecure
+warn	upstream answered only 5xx; retiring its connection so the next request dials a new one
+info	urirpc in <<<
+warn	usage-otel-enabled but OTel sink failed to construct; falling back to no-op sink
+info	using SVMChainTracker
+trace	using direct RPC connection
+trace	using this endpoint's own latest block (site B)
+warn	validateComputeUnits
+debug	value length is below minimum hash length
+error	verification check failing
+warn	verification check failing
+info	verification check passes again
+debug	waiting for the test server to answer
+info	wake burst finished
+warn	websocket keep-alive is on with no idle limit: a quiet connection stays open for as long as its client keeps the socket, and a client that vanished is noticed only once its pings stop being acknowledged
+debug	websocket subscription ended for a reason the client must hear, closing its connection
+warn	websocket write deadline is off: a client that stops reading blocks its writer forever, and the connection's handler goroutine, read buffer and per-ip limiter slot are held for the life of the process
+trace	websocket's context cancelled
+warn	weighted selection fallback to last provider
+debug	ws in <<<
+debug	ws manager could not parse message
+debug	{*} Failed ParseMessageResponse
+debug	{*} Failed formatResponseForParsing
+debug	{*} Failed to parse Response
+error	{*} all block-not-available retries exhausted
+debug	{*} cache entry served as a node error by its contents
+debug	{*} connector shutting down
+error	{*} could not get a provider address from blocked provider list
+debug	{*} could not get a provider addresses
+debug	{*} could not get group-diverse provider addresses
+warn	{*} credential file begins with a non-printable rune that no trim removes; it is sent as part of the credential
+info	{*} credential rotation under sentinel applies on the next reconnect or failover, not in place on live connections
+info	{*} credential source readable again; refresh resumed
+warn	{*} credential source unreadable; connections keep the last credentials read until it is readable again (reported once per outage)
+warn	{*} credentials are configured without tls: they cross the network readable on every new connection to the backend (set tls.enabled: true to protect them in transit; on a loopback or private-network backend this may be intended)
+info	{*} credentials rotated; re-authenticating live connections
+error	{*} failed CraftChainMessage
+error	{*} failed CraftChainMessage on function template
+debug	{*} failed ParseBlockHashFromReplyAndDecode
+error	{*} failed creating chainMessage
+error	{*} failed creating chainMessage for parsing
+debug	{*} failed formatResponseForParsing
+debug	{*} failed sending chainMessage
+debug	{*} failed sending request
+debug	{*} failed to parse response
+error	{*} invalid negative block number
+error	{*} missing function template
+info	{*} password file contains ':' and is read as "username:password"; a password that itself contains a colon cannot be expressed in this file
+warn	{*} read-addresses under a discovering topology: the read client performs its own discovery and resolves to the master(s) of the topology those addresses front — it yields replica reads only when it points at a separate replicated deployment (e.g. a regional cluster), not at replicas of the write topology
+debug	{*} reply carries an error
+error	{*} tag function not found
+debug	{*} the node answered with an error
+warn	{*} tls.insecure-skip-verify is set: the connection is encrypted but the backend's certificate is NOT verified, so the store's identity is unchecked — a development setting that must not travel to production
+debug	{*} upstream refused the request for rate
+debug	{*} websocket closed
+debug	{*} websocket opened
+warn	{*} {*} failed consecutive operations; {*} are skipped until a health probe succeeds
+warn	{*} {*} fetch failed, falling back to {*}
+info	{*} {*} reachable again; {*} resume
+production	{*}, Reason: Network operation error
+production	{*}, Reason: Operation on closed connection
+production	{*}, Reason: Write to connected connection
+warn	{*}: WS goroutines did not finish within shutdown grace period
+info	{*}: no endpoint in rotation left, placing the subscription on one out of rotation
+debug	{*}: primary endpoints exhausted, falling back to backup
+debug	{*}: selected endpoint via optimizer
+debug	{*}: sticky endpoint out of rotation, skipping it
+debug	{*}: sticky endpoint would refuse the subscription, skipping it
+warn	{*}: subscribe failed on an endpoint, trying the next
+debug	{*}: using sticky session endpoint
+debug	{*}a restore's dial failed, retrying
+debug	{*}closed
+debug	{*}connection added
+debug	{*}dropped a dead connection
+warn	{*}every connection carries a subscription, refusing another
+warn	{*}failed to scale up, using existing connection
+debug	{*}reconnect failed, retrying
+info	{*}reconnected successfully
+debug	{*}scaled down
+info	{*}scaled up
+debug	{*}waiting before reconnect
+info	✅ [ProcessingResult] Quorum formed with success responses
+info	✅ [Quorum] CONSENSUS REACHED
+info	❌ [Quorum] FAILED - Majority count is less than required quorum size
+info	🔍 [Quorum Validation] Starting consensus check
+debug	🔍 [Quorum] New unique response hash detected
+debug	🔍 [Quorum] Nil or invalid response detected
+info	🔍 [Quorum] Nil replies reached quorum
+debug	🔍 [Quorum] Response group details
+info	🔍 [Quorum] Response groups summary
+debug	🔍 [Quorum] Response hash matches existing group
+info	🔎 CALCULATING VALID ADDRESSES
+debug	🔒 BLOCKING PROVIDER
