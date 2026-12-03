@@ -65,7 +65,6 @@ import {
   qUpstreamReadVolumeSeriesExpr,
   qUpstreamVolumeSeriesExpr,
   qClientRequestsFromBirth,
-  increaseFromBirth,
   qClientRpsSeriesExpr,
   qScoreExpr,
   rangeFor,
@@ -705,10 +704,7 @@ export class MetricsDetailService {
       }),
     );
 
-    const [nodeErrs, protoErrs] = await Promise.all([
-      this.familyPresent(OPTIONAL_METRICS.nodeErrorsTotal),
-      this.familyPresent(OPTIONAL_METRICS.protocolErrorsTotal),
-    ]);
+    const nodeErrs = await this.familyPresent(OPTIONAL_METRICS.nodeErrorsTotal);
     const nodeSeries = nodeErrs ? await this.barsOf((range, single) => qUpstreamNodeErrorSeriesExpr(ref, range, single), errStep, bars) : null;
 
     const availOver = (w: MetricWindow) => this.prom.scalar(qUpstreamAvailability(ref, w));
@@ -719,7 +715,6 @@ export class MetricsDetailService {
       last7d,
       transportErrors,
       nodeErrorCount,
-      protoErrorCount,
       nodeByMethodRows,
       cvAgree,
       cvDisagree,
@@ -731,11 +726,6 @@ export class MetricsDetailService {
       nodeErrs
         ? this.prom.scalar(
             `round(sum(increase(${OPTIONAL_METRICS.nodeErrorsTotal}${provSel}[${r}])))`,
-          )
-        : Promise.resolve(0),
-      protoErrs
-        ? this.prom.scalar(
-            `round(sum${increaseFromBirth(`${OPTIONAL_METRICS.protocolErrorsTotal}${provSel}`, r)})`,
           )
         : Promise.resolve(0),
       nodeErrs
@@ -758,15 +748,9 @@ export class MetricsDetailService {
       .slice(0, 8);
     const agree = cvAgree ?? 0;
     const disagree = cvDisagree ?? 0;
-    // A protocol error is a failed attempt too: the router books it in
-    // requests_failed_total, so it is already inside total − success. Take it
-    // out of transport so the three classes stay disjoint and add up to the
-    // upstream's errors (MAG-3847). With the family absent this is a no-op.
-    // Protocol is counted from birth: the router creates a series on its first
-    // error, so plain increase() would drop the first error of every burst on
-    // a fresh series and leave it in transport.
-    const protocol = protoErrorCount ?? 0;
-    const transport = Math.max(0, (transportErrors ?? 0) - protocol);
+    // Two disjoint classes: a node's error reply is a successful attempt, so
+    // transport (total − success) is every failed attempt, whatever its cause.
+    const transport = transportErrors ?? 0;
 
     return {
       endpointId,
@@ -790,7 +774,6 @@ export class MetricsDetailService {
       availabilityWindows: { last1h, last24h, last7d },
       errorSplit: {
         node: nodeErrorCount ?? 0,
-        protocol,
         transport,
       },
       nodeErrorsByMethod,
@@ -804,7 +787,7 @@ export class MetricsDetailService {
       // nodeErrorsByMethod above is the per-upstream breakdown.
       errorsByCode: [],
       recentErrors: [],
-      emitted: { errorsByCode: nodeErrs || protoErrs, recentErrors: false },
+      emitted: { errorsByCode: nodeErrs, recentErrors: false },
     };
   }
 
@@ -833,7 +816,6 @@ export class MetricsDetailService {
         Promise.all([
           this.familyPresent(OPTIONAL_METRICS.requestsFailedTotal),
           this.familyPresent(OPTIONAL_METRICS.nodeErrorsTotal),
-          this.familyPresent(OPTIONAL_METRICS.protocolErrorsTotal),
         ]),
       ]);
 
@@ -841,11 +823,9 @@ export class MetricsDetailService {
 
     // Real error-class breakdown. `transport` = derived relay failures
     // (total − success; node errors count as transport SUCCESS — verified
-    // empirically: a -32601 reply increments requests_success_total), less the
-    // protocol errors, which are failed attempts too (MAG-3847). node /
-    // protocol come from the labelled counters; absent family ⇒ zero events.
-    // Protocol reads from birth, as the upstream split does (see there).
-    const [nodePresent, protoPresent] = [families[1], families[2]];
+    // empirically: a -32601 reply increments requests_success_total). node
+    // comes from its labelled counter; absent family ⇒ zero events.
+    const nodePresent = families[1];
     const sel = selector({ spec });
     const rr = rangeFor(window);
 
@@ -881,15 +861,10 @@ export class MetricsDetailService {
     const retryabilityPivot = classifiedRows(byRetryable, "retryable", (v) =>
       v === "true" ? "Retryable" : "Non-retryable",
     );
-    const [nodeTotal, protoTotal, nodeByPairMethod] = await Promise.all([
+    const [nodeTotal, nodeByPairMethod] = await Promise.all([
       nodePresent
         ? this.prom.scalar(
             `round(sum(increase(${OPTIONAL_METRICS.nodeErrorsTotal}${sel}[${rr}])))`,
-          )
-        : Promise.resolve(0),
-      protoPresent
-        ? this.prom.scalar(
-            `round(sum${increaseFromBirth(`${OPTIONAL_METRICS.protocolErrorsTotal}${sel}`, rr)})`,
           )
         : Promise.resolve(0),
       nodePresent
@@ -973,19 +948,12 @@ export class MetricsDetailService {
       }),
     );
 
-    // Error classes: transport failures (derived), node errors (upstream
-    // answered with a JSON-RPC error), protocol errors. All whole numbers, and
-    // disjoint: a protocol error is also a failed attempt, so it comes out of
-    // the derived transport count rather than being counted twice (MAG-3847).
-    const protocolErrors = protoTotal ?? 0;
+    // Error classes: transport failures (derived, every failed attempt) and
+    // node errors (upstream answered with a JSON-RPC error). Whole numbers,
+    // and disjoint: a node's error reply is a successful attempt.
     const classCounts = [
       { key: "node-error", label: "Node errors (upstream JSON-RPC)", errors: nodeTotal ?? 0 },
-      { key: "protocol-error", label: "Protocol errors", errors: protocolErrors },
-      {
-        key: "transport",
-        label: "Transport / routing failures",
-        errors: Math.max(0, totalErrors - protocolErrors),
-      },
+      { key: "transport", label: "Transport / routing failures", errors: totalErrors },
     ].filter((c) => c.errors > 0);
     const classSum = classCounts.reduce((s, c) => s + c.errors, 0);
 
@@ -997,7 +965,7 @@ export class MetricsDetailService {
         chain: pivotRows(byChainRows, "spec"),
         method: pivotRows(byMethodRows, "method"),
         // Design semantics: WHO caused it (internal vs external), from the
-        // classified counter; the node/protocol/transport class split is the
+        // classified counter; the node/transport class split is the
         // honest fallback until that family fires.
         category: categoryClassified.length
           ? categoryClassified
@@ -1014,7 +982,6 @@ export class MetricsDetailService {
       families: {
         requestsFailedTotal: families[0],
         nodeErrorsTotal: families[1],
-        protocolErrorsTotal: families[2],
       },
     };
   }
