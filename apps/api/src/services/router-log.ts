@@ -1,17 +1,16 @@
 /**
- * Reading the router's own log lines (Loki). The router writes a line for each
- * step of every request, all carrying the request's GUID, and ends each
- * request in one `relay_end` event, which is an interface (relay-end.ts): a
- * request with one is read from it alone. The Transactions tab and the Errors
- * tab's request list read a request without one - still in flight, or its
- * event outside the read - from its other lines. That wording is the router's,
- * not an interface: every message matched is in ROUTER_MSG
- * (router-messages.ts), checked against the releases the fleet runs.
+ * Reading the router's own log lines (Loki). The router ends each request in
+ * one `relay_end` event, which is an interface (relay-end.ts): the request
+ * views find and read every request from it alone. The one other line they
+ * read is the cross-validation quorum line, for the rule a request failed,
+ * which the event does not carry; its wording is the router's, not an
+ * interface, so it is in ROUTER_MSG (router-messages.ts), checked against the
+ * releases the fleet runs. A request's other lines are read only by a look-up,
+ * for when the request was first seen and on which chain, never by their text.
  */
-import { guidMintedSecond, WINDOWS, type RelayAttempt, type RouterTopology } from "@sr/shared";
+import { guidMintedSecond, WINDOWS, type RouterTopology } from "@sr/shared";
 import type { LokiClient, LokiLine } from "./loki-client.js";
 import type { ReadRange } from "./read-range.js";
-import { ROUTER_MSG } from "./router-messages.js";
 
 export interface RouterLine {
   tsMs: number;
@@ -43,43 +42,6 @@ export function parseRouterLine({ tsMs, line, labels }: LokiLine): RouterLine | 
 export const parseAll = (lines: LokiLine[]): RouterLine[] =>
   lines.map(parseRouterLine).filter((l): l is RouterLine => l !== null);
 
-/** An upstream's name: node-error lines print the provider struct
- *  (`{ProviderAddress:sol-publicnode …}`), the others the bare name. */
-export function providerOf(v: unknown): string {
-  const s = str(v);
-  return /ProviderAddress:([^\s},]+)/.exec(s)?.[1] ?? s.trim();
-}
-
-/**
- * The method a request asked for: the JSON-RPC body's `method`, else the REST
- * path, else what an error line names it. The router cuts long bodies short,
- * which breaks the JSON - hence the match as a fallback. Tendermint RPC logs no
- * received line at all.
- */
-export function methodOf(received: RouterLine | undefined, others: RouterLine[] = []): string {
-  const body = received ? str(received.f.body) : "";
-  if (body) {
-    try {
-      const parsed = JSON.parse(body) as { method?: unknown };
-      if (typeof parsed.method === "string") return parsed.method;
-    } catch {
-      const m = /"method"\s*:\s*"([^"]+)"/.exec(body);
-      if (m?.[1]) return m[1];
-    }
-  }
-  const path = received ? str(received.f.path) : "";
-  let redacted = path === REDACTED;
-  if (path && path !== "/" && !redacted) return path;
-  for (const l of others) {
-    const named = str(l.f.api) || str(l.f.Request).replace(/^Default-/, "");
-    if (named === REDACTED) redacted = true;
-    else if (named) return named;
-  }
-  return redacted ? METHOD_REDACTED : "unknown";
-}
-
-/** What a log collector that masks paths leaves of one (the fleet's does). */
-const REDACTED = "/REDACTED";
 /** The method of a REST request whose path the collector masked. */
 export const METHOD_REDACTED = "(path redacted)";
 
@@ -121,11 +83,15 @@ export const LABEL_TOKEN = /^[A-Za-z0-9_-]{1,64}$/;
  *  LogQL string; one that can't is left out of the query, not spliced in. */
 export const inRawString = (s: string) => !s.includes("`");
 
+/** The event a v1.6.1 router ends every request with (relay-end.ts's isRelayEnd, which imports this file). */
+const isEnd = (l: RouterLine) => l.f.event === "relay_end";
+
 /**
  * Every line of the requests a look-up names, in a range: the request with
- * that ID, and on a router that writes them, every request whose `relay_end`
- * carries it as its transaction hash or as the caller's request id. Null when
- * Loki didn't answer.
+ * that ID, and every request whose `relay_end` carries it as its transaction
+ * hash or as the caller's request id. Only the event names a request by those
+ * two: another line carrying a `request_id` does not. Null when Loki didn't
+ * answer.
  */
 export async function linesOfRequest(
   loki: LokiClient,
@@ -144,7 +110,8 @@ export async function linesOfRequest(
   if (found === null) return null;
   const lines = parseAll(found);
   // The requests the value names: by their ID, or by a hash or caller id on their relay_end.
-  const named = new Set(lines.filter((l) => l.guid === id || str(l.f.tx_hash) === id || str(l.f.request_id) === id).map((l) => l.guid));
+  const names = (l: RouterLine) => l.guid === id || (isEnd(l) && (str(l.f.tx_hash) === id || str(l.f.request_id) === id));
+  const named = new Set(lines.filter(names).map((l) => l.guid));
   return lines.filter((l) => named.has(l.guid));
 }
 
@@ -165,9 +132,6 @@ export const MINTED_SPAN_MS = 5 * 60_000;
 
 /** The widest range a read may ask for (read-range.ts). */
 const WIDEST_MS = WINDOWS["30d"].rangeSeconds * 1000;
-
-/** The event a v1.6.1 router ends every request with (relay-end.ts's isRelayEnd, which imports this file). */
-const isEnd = (l: RouterLine) => l.f.event === "relay_end";
 
 /**
  * Every line of the requests a look-up names (`linesOfRequest`). A request
@@ -196,6 +160,21 @@ export async function linesOfLookup(
   return minted;
 }
 
+/**
+ * When a request a look-up names was first seen, for one whose `relay_end` the
+ * read did not hold: its earliest line with that ID, whatever the line says,
+ * else - no line at all, as for a request in flight whose router logs at
+ * `warn` - the second its ID was minted (v1.6.1 on), while that is at most
+ * MINTED_SPAN_MS ago and the request can still be running. `lines` are its
+ * lines, for its router's chain (`chainOf`). Null when neither says anything.
+ */
+export function firstSeen(id: string, lines: RouterLine[], nowMs: number = Date.now()): { time: number; lines: RouterLine[] } | null {
+  const own = lines.filter((l) => l.guid === id).sort((a, b) => a.tsMs - b.tsMs);
+  if (own.length) return { time: Math.round(own[0]!.tsMs), lines: own };
+  const sec = guidMintedSecond(id, nowMs / 1000);
+  return sec !== null && nowMs - sec * 1000 <= MINTED_SPAN_MS ? { time: sec * 1000, lines: [] } : null;
+}
+
 /** Array#findLast, which this repo's compile target doesn't have yet. */
 export function lastWhere<T>(items: T[], pred: (x: T) => boolean): T | undefined {
   for (let i = items.length - 1; i >= 0; i--) {
@@ -205,145 +184,8 @@ export function lastWhere<T>(items: T[], pred: (x: T) => boolean): T | undefined
   return undefined;
 }
 
-/**
- * The lines that say what one try at one upstream did:
- *
- *   Choosing providers                        tries going out: `chosenProviders`,
- *                                             every one of a broadcast at once
- *   received node error reply from provider   it answered with an error:
- *                                             `error_name`, `chain_error_message`,
- *                                             `retryable` (the router's verdict)
- *   Relay received a node error               the same error, `Error`
- *   direct RPC relay failed in goroutine      no usable answer: `endpoint`, `error`
- *   could not send relay to provider          the same failure, classified:
- *                                             `error_name`, `retryable`. A
- *                                             PROTOCOL_CONTEXT_CANCELED here is
- *                                             the router calling a try off -
- *                                             not a failure
- *   skipping endpoint due to consistency check  passed over: `lag`, `threshold`
- *   … serving from stale fallback             no one else left: `fallbackProviders`
- *                                             are reopened, lag and all
- *   consistency fallback accepted stale …     so the batch just passed over is
- *                                             sent after all
- */
-export const TRY_MSG = {
-  choosing: ROUTER_MSG.choosing,
-  nodeErrorReply: ROUTER_MSG.nodeErrorReply,
-  nodeError: ROUTER_MSG.nodeError,
-  directFailed: ROUTER_MSG.directFailed,
-  sendFailed: ROUTER_MSG.sendFailed,
-  skipped: ROUTER_MSG.skipped,
-  fallback: ROUTER_MSG.fallback,
-  staleAccepted: ROUTER_MSG.staleAccepted,
-} as const;
-
+/** A try the router called off, in the tabs' words (relay-end.ts's `attemptsOf`). */
 export const CANCELLED_NOTE = "Cancelled: another attempt had already succeeded, or the client disconnected.";
-
-/** "context canceled": the router stopped waiting on the try, it didn't fail. */
-const isCancel = (code: string, message: string) =>
-  code === "PROTOCOL_CONTEXT_CANCELED" || /\bcontext canceled\b/i.test(message);
-
-/** The router's `retryable` verdict on an error line; null when the line has none. */
-function retryableOf(l: RouterLine): boolean | null {
-  const v = str(l.f.retryable);
-  return v === "true" ? true : v === "false" ? false : null;
-}
-
-/** How far behind a passed-over upstream was, from the skip line's own fields. */
-function behindHead(l: RouterLine): string {
-  const lag = str(l.f.lag);
-  const limit = str(l.f.threshold);
-  if (!lag) return "behind the chain head this request needs";
-  return `${lag} blocks behind the chain head${limit ? ` (up to ${limit} allowed)` : ""}`;
-}
-
-/**
- * Every try of one request, in the order the router made them so far.
- * `ordered` is the request's lines in time order, `t0` its arrival. Which try's
- * reply went back is on the request's `relay_end` (relay-end.ts), not here.
- */
-export function triesOf(ordered: RouterLine[], t0: number): RelayAttempt[] {
-  const attempts: RelayAttempt[] = [];
-  const ms = (l: RouterLine) => Math.round(l.tsMs - t0);
-  // The attempts of the latest "Choosing providers" line - what a stale
-  // fallback sends - and, per passed-over try, how far behind it was.
-  let batch = -1;
-  let batchStart = 0;
-  let reopened = new Set<string>();
-  const behind = new Map<RelayAttempt, string>();
-  const latest = (upstream: string) => lastWhere(attempts, (a) => a.upstream === upstream);
-  const open = (upstream: string) => lastWhere(attempts, (a) => a.upstream === upstream && a.outcome === "no-result");
-  const fail = (a: RelayAttempt | undefined, l: RouterLine, code: string, message: string) => {
-    if (!a) return;
-    if (isCancel(code, message)) {
-      // Called off, not failed - unless it had failed already.
-      if (a.outcome === "failed") return;
-      a.outcome = "cancelled";
-      a.note = a.note ?? CANCELLED_NOTE;
-    } else {
-      // A failure proves the try went out, whatever the skip line said.
-      if (a.outcome === "skipped") a.note = `Sent as a fallback despite the lag: ${behind.get(a) ?? "behind the chain head"}.`;
-      else if (a.outcome === "cancelled") a.note = null;
-      a.outcome = "failed";
-    }
-    a.code = code || a.code;
-    a.retryable = a.retryable ?? retryableOf(l);
-    a.message = a.message ?? (message ? scrubUrls(message) : null);
-    a.endMs = a.endMs ?? ms(l);
-  };
-
-  for (const l of ordered) {
-    switch (l.message) {
-      case TRY_MSG.choosing:
-        batch += 1;
-        batchStart = attempts.length;
-        for (const upstream of str(l.f.chosenProviders).split(",").map((s) => s.trim()).filter(Boolean)) {
-          attempts.push({ upstream, batch, outcome: "no-result", replied: false, code: null, retryable: null, message: null, note: null, atMs: ms(l), endMs: null });
-        }
-        break;
-      case TRY_MSG.nodeErrorReply: {
-        const p = providerOf(l.f.provider);
-        fail(open(p) ?? latest(p), l, str(l.f.error_name), str(l.f.chain_error_message) || str(l.f.error));
-        break;
-      }
-      case TRY_MSG.nodeError: {
-        const p = providerOf(l.f.provider);
-        fail(open(p) ?? latest(p), l, "", str(l.f.Error));
-        break;
-      }
-      case TRY_MSG.directFailed:
-        fail(open(str(l.f.endpoint)), l, "", str(l.f.error));
-        break;
-      case TRY_MSG.sendFailed: {
-        const p = providerOf(l.f.provider);
-        fail(open(p) ?? latest(p), l, str(l.f.error_name), str(l.f.error));
-        break;
-      }
-      case TRY_MSG.skipped: {
-        const a = open(str(l.f.endpoint));
-        if (a) {
-          a.outcome = "skipped";
-          behind.set(a, behindHead(l));
-          a.note = `Skipped: ${behind.get(a)}.`;
-        }
-        break;
-      }
-      case TRY_MSG.fallback:
-        reopened = new Set(str(l.f.fallbackProviders).split(/[\s,[\]]+/).filter(Boolean));
-        break;
-      case TRY_MSG.staleAccepted:
-        // The skip line was written before the router reopened the batch, so
-        // these tries went out after all - lag and all.
-        for (const a of attempts.slice(batchStart)) {
-          if (a.outcome !== "skipped" || (reopened.size && !reopened.has(a.upstream))) continue;
-          a.outcome = "no-result";
-          a.note = `Sent as a fallback, no other upstream available: ${behind.get(a) ?? "behind the chain head"}.`;
-        }
-        break;
-    }
-  }
-  return attempts;
-}
 
 /** The GUID suffix the router appends to its own errors. */
 export function withoutGuid(message: string): string {
@@ -392,27 +234,12 @@ export class UpstreamIndex {
   }
 }
 
-/** Every upstream name a request's "Choosing providers" lines offered or picked, and its tries'. */
-export function namesOf(ordered: RouterLine[], attempts: RelayAttempt[]): string[] {
-  const names = new Set(attempts.map((a) => a.upstream));
-  for (const l of ordered) {
-    if (l.message !== TRY_MSG.choosing) continue;
-    for (const field of [l.f.chosenProviders, l.f.validAddresses]) {
-      for (const n of str(field).split(",")) if (n.trim()) names.add(n.trim());
-    }
-  }
-  return [...names];
-}
-
 /**
- * A request's chain: the one its lines name (`chain_id`), else its router's -
- * the `chain` label the log agent puts on a router's stream - else the only
- * chain serving every upstream it used. `specs` lists the candidates when
- * several do.
+ * A request's chain when its `relay_end` names none: its router's - the
+ * `chain` label the log agent puts on a router's stream - else the only chain
+ * serving every upstream it used. `specs` lists the candidates when several do.
  */
 export function chainOf(ordered: RouterLine[], names: string[], index: UpstreamIndex): { spec: string | null; specs?: string[] } {
-  const named = str(ordered.find((l) => str(l.f.chain_id))?.f.chain_id);
-  if (named) return { spec: named };
   // A router serves one chain, and its stream carries it: a request still in flight names it too.
   const labelled = ordered.find((l) => l.streamSpec)?.streamSpec;
   if (labelled) return { spec: labelled };

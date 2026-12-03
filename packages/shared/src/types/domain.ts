@@ -637,7 +637,7 @@ export interface RelayAttempt {
   /**
    * The router's own verdict on the error - could another upstream help? A
    * rate limit or a timeout is retryable; invalid params or a pruned state the
-   * chain itself gave are not. Null when its log line doesn't say.
+   * chain itself gave are not. Null when the event doesn't say.
    */
   retryable: boolean | null;
   /** What the upstream or the router said, word for word. */
@@ -687,17 +687,17 @@ export interface CallFacts {
   quorum?: { needed: number; answered: number; nodeErrors: number; reason: string; agreed?: number; asked?: number };
 }
 
-/** One request that hit an error - a try failed, or the router gave up - rebuilt from the router's log lines. */
+/** One request that hit an error - a try failed, or the router gave up - read from the router's `relay_end` event. */
 export interface ErrorRequestRow extends CallFacts {
   /** The router's request id (`Router-Guid`). */
   guid: string;
-  /** When the router received it, unix ms. */
+  /** When the router took it, unix ms: the event's time less its `latency_ms`. */
   time: number;
-  /** Chain: the one the logs name, else the only chain serving every upstream it used; null when neither says. */
+  /** Chain: the one the event names, else its router's, else the only chain serving every upstream it used; null when none says. */
   spec: string | null;
   /** With `spec` null: the chains it could be on, when its upstreams serve several. */
   specs?: string[];
-  /** JSON-RPC method, or the REST path; `unknown` when the logs don't say, `(path redacted)` when a log collector masked it. */
+  /** The method as the event names it, a REST api as its path; `unknown` when the logs don't say, `(path redacted)` when the router withheld it. */
   method: string;
   attempts: RelayAttempt[];
   /**
@@ -710,7 +710,9 @@ export interface ErrorRequestRow extends CallFacts {
    * - `write-unknown` - a write no upstream gave a definite answer to: the
    *                     router can't tell whether it reached a node (the
    *                     Transactions tab's `unknown` for the same request)
-   * - `unknown`       - the logs show no end
+   * - `unknown`       - the logs read show no end (no `relay_end`: still in
+   *                     flight, or its event outside the read), or an outcome
+   *                     this dashboard doesn't know
    */
   result: "ok" | "recovered" | "error-reply" | "failed" | "write-unknown" | "unknown";
   /** The upstream whose reply went back. */
@@ -718,8 +720,8 @@ export interface ErrorRequestRow extends CallFacts {
   /** The router tried another upstream: more than one batch of tries went out. */
   retried: boolean;
   /**
-   * Why the router stopped, in its own words (`stop_reason` on its "relay
-   * finished" line): Success, NonRetryableNodeError, AllProvidersExhausted,
+   * Why the router stopped, in its own words (`stop_reason` on its
+   * `relay_end`): Success, NonRetryableNodeError, AllProvidersExhausted,
    * ProcessingTimeout, Stateful, … Null when the logs show no end.
    */
   stopReason: string | null;
@@ -741,8 +743,10 @@ export type LogUnavailable = "unconfigured" | "unreachable";
 
 /**
  * One request looked up by its ID, its transaction hash or the caller's
- * request id - any request, whatever happened to it. `row` null: not in the
- * logs of the range read. `matches`: how many requests the value names (a
+ * request id - any request, whatever happened to it, read from its
+ * `relay_end`. A request whose event the read did not hold - still in flight,
+ * or its event outside the read - is a row with the result `unknown`, no
+ * method and no tries. `row` null: not in the logs of the range read. `matches`: how many requests the value names (a
  * resent transaction, a reused caller id) when more than one; `row` is the
  * newest.
  */
@@ -816,9 +820,9 @@ export type TxOutcome = "accepted" | "rejected" | "failed" | "failed-on-chain" |
 export interface TxLogRow extends CallFacts {
   /** The router's request id (`Router-Guid`); every log line of the request carries it. */
   guid: string;
-  /** When the router received it, unix ms. */
+  /** When the router took it, unix ms: the `relay_end`'s time less its `latency_ms`. */
   time: number;
-  /** Chain: the one the logs name, else the only chain serving every upstream it went to; null when neither says. */
+  /** Chain: the one the event names, else its router's, else the only chain serving every upstream it went to; null when none says. */
   spec: string | null;
   /** With `spec` null: the chains it could be on, when its upstreams serve several. */
   specs?: string[];
@@ -846,15 +850,22 @@ export interface TxLogRow extends CallFacts {
 /**
  * One transaction looked up by its request ID, its hash or the caller's
  * request id. `found` says the logs hold the request at all - with `row`
- * null, it was found but isn't a transaction. `matches`: how many requests
- * the value names when more than one (a resent transaction keeps its hash);
- * `row` is the newest.
+ * null, it was found but isn't a transaction, or, with `noEnd`, its
+ * `relay_end` is not in the logs read. `matches`: how many requests the value
+ * names when more than one (a resent transaction keeps its hash); `row` is
+ * the newest.
  */
 export interface TransactionLookup {
   available: boolean;
   reason?: LogUnavailable;
   found: boolean;
   row: TxLogRow | null;
+  /**
+   * The request has no `relay_end` in the logs read: still in flight (its ID
+   * minted under 5 minutes ago), or its event is outside the read. Whether it
+   * is a transaction is on that event.
+   */
+  noEnd?: true;
   matches?: number;
 }
 

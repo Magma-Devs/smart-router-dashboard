@@ -4,11 +4,12 @@
  *
  * A read runs the list's finders: line filters whose lines find its requests,
  * each read newest first up to its limit. It keeps the `cap` requests with the
- * newest finder lines, and reads the rest of the lines of those it found by a
- * line other than their relay_end (`linesForGuids`) - and of those whose
- * relay_end the list says is not the whole row (`needsRest`). Loki opens every chunk of
- * the selected streams a read spans, whatever its filters match, so a read
- * costs its span.
+ * newest finder lines. A request found by its relay_end is read from it
+ * alone; the list reads more of a request's lines (`follow`, through
+ * `linesForGuids`) only for one found by another line, and for one whose
+ * relay_end the list says is not the whole row (`needsRest`). Loki opens
+ * every chunk of the selected streams a read spans, whatever its filters
+ * match, so a read costs its span.
  *
  * A live list - a page window, no `before` - keeps its last read (a `Head`).
  * The next poll runs the finders only from LATE_MS before where that read
@@ -74,7 +75,8 @@ export interface FollowUp {
 
 export interface ListPlan<Row> {
   finders: Finder[];
-  follow: FollowUp;
+  /** How the rest of a request's lines are read; a list whose finders find every request by its relay_end, and that never `needsRest`, has none. */
+  follow?: FollowUp;
   /** Requests one read keeps. */
   cap: number;
   /** The rows a set of lines makes, one per request and from its lines alone - so a request's row can be kept. */
@@ -247,17 +249,18 @@ export async function readList<Row extends { guid: string; time: number }>(
   const rows = [...followed.values()].flatMap((f) => (f.row ? [f.row] : []));
 
   let unread = 0;
-  if (need.length) {
+  const follow = plan.follow;
+  if (need.length && follow) {
     const needed = new Set(need);
     const times = seen.flat().flatMap((s) => (s.guid !== null && needed.has(s.guid) ? [s.tsMs] : []));
     const got = await linesForGuids(
       loki,
       selector,
       need,
-      Math.min(...times) - plan.follow.beforeMs,
-      plan.follow.messages,
-      plan.follow.perGuid,
-      Math.min(Date.now(), Math.max(...times) + plan.follow.afterMs),
+      Math.min(...times) - follow.beforeMs,
+      follow.messages,
+      follow.perGuid,
+      Math.min(Date.now(), Math.max(...times) + follow.afterMs),
     );
     // A request with its relay_end in hand has a row without the rest: it is never unread.
     if (got === null && need.some((g) => !wantsRest.has(g))) return null;
@@ -269,7 +272,7 @@ export async function readList<Row extends { guid: string; time: number }>(
     for (const g of need) {
       if (late.has(g)) continue;
       const n = newest.get(g)!;
-      followed.set(g, { row: rowOf.get(g) ?? null, newest: n, done: n + plan.follow.afterMs <= range.endMs - LATE_MS });
+      followed.set(g, { row: rowOf.get(g) ?? null, newest: n, done: n + follow.afterMs <= range.endMs - LATE_MS });
     }
   }
   rows.push(...plan.rowsOf(ends.filter((l) => inHand.has(l.guid))));

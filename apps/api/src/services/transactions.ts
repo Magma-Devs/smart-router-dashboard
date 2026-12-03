@@ -1,23 +1,13 @@
 /**
- * Transactions tab - rebuilt from the router's own log lines (Loki), because
- * Prometheus holds totals, never one request. The lines it reads, per GUID:
- *
- *   Consumer received a new …          when, and the method (JSON-RPC body or
- *                                      REST path). Tendermint RPC writes none.
- *   Choosing providers                 `stateful:"1"` = the spec calls it a
- *                                      write; `chosenProviders` = where it went
- *
- * What each upstream did so far comes from the per-try lines `triesOf` reads
- * (router-log.ts) - the same ones the Errors tab's request list shows.
- *
- * The router ends each request in one `relay_end` event (relay-end.ts): a
- * transaction is read from it alone, and found by it too - `stateful:true`,
- * or a transaction method by name - at any log level. The event says how it
- * ended, reads a Cosmos node's refusal out of its normal reply (`tx_code`),
- * and covers a transaction submitted over a WebSocket subscription
- * (Substrate's submit-and-watch). A transaction without its event (still in
- * flight, or its event outside the read) is read from the lines above, and
- * its outcome is `unknown` until the event says.
+ * Transactions tab - each transaction read from the `relay_end` event the
+ * router ends every request with (relay-end.ts), because Prometheus holds
+ * totals, never one request. A transaction is found by its event too -
+ * `stateful:true`, or a transaction method by name - at any log level. The
+ * event says how it ended, reads a Cosmos node's refusal out of its normal
+ * reply (`tx_code`), and covers a transaction submitted over a WebSocket
+ * subscription (Substrate's submit-and-watch). A transaction is listed once
+ * its event is written: one still in flight is in no list, and a look-up
+ * says it has no end yet.
  *
  * The counters can't do this job: a rejected transaction counts as a success
  * on `requests_success_total` (the router got a reply), and node errors on a
@@ -44,35 +34,24 @@ import { StreamScope } from "./stream-scope.js";
 import type { ConfigurationService } from "./configuration.js";
 import {
   chainOf,
-  escapeRe,
-  inRawString,
+  firstSeen,
   LABEL_TOKEN,
   lastWhere,
   linesOfLookup,
   LOOKUP_ID,
-  methodOf,
-  namesOf,
   onChain,
   ownRow,
   scrubUrls,
   str,
-  TRY_MSG,
-  triesOf,
   UpstreamIndex,
   withoutGuid,
   type RouterLine,
 } from "./router-log.js";
-import { ROUTER_MSG } from "./router-messages.js";
-
-export const MSG = {
-  received: ROUTER_MSG.received,
-  ...TRY_MSG,
-} as const;
 
 /**
  * Methods that submit a transaction, found by name as well as by the spec's
  * `stateful` flag: not every spec sets it - HYPERLIQUID's
- * `eth_sendRawTransaction` logs `stateful:"0"`.
+ * `eth_sendRawTransaction` ends with `stateful: false`.
  */
 export const TX_METHODS = [
   "eth_sendRawTransaction",
@@ -134,7 +113,6 @@ export function txResultOf(f: TxEndFacts): TxResult {
 }
 
 export const NOTE = {
-  noEnd: "The logs show no end. It may still be in flight, or some of its log lines are missing.",
   replyNotLogged:
     "The node replied, but on this chain a refused transaction also gets a normal reply. The router doesn't log what the reply said, so the dashboard can't tell.",
   /** The Errors tab's `write-unknown` says the same. */
@@ -146,16 +124,11 @@ export const NOTE = {
 /** Transactions one read returns; `more` says when the range holds older ones. */
 export const TX_READ_CAP = 500;
 
-/** A transaction's reply can land this long after the line that found it. */
-const REPLY_SPAN_MS = 60_000;
-
-/** A transaction's first lines come this long at most before the line that found it. */
-const LEAD_MS = 5_000;
-
 /**
- * One row per transaction - a request the spec marks `stateful:"1"`, or one
- * calling a transaction method - newest first. `index` resolves a request's
- * chain from the mounted config when no line names it.
+ * One row per transaction - a request the spec marks a write, or one calling
+ * a transaction method - newest first, each from its `relay_end`; a request
+ * without one in `lines` is no row. `index` resolves a request's chain from
+ * the mounted config when the event names none.
  */
 export function buildTxRows(lines: RouterLine[], index: UpstreamIndex): TxLogRow[] {
   const byGuid = new Map<string, RouterLine[]>();
@@ -164,34 +137,9 @@ export function buildTxRows(lines: RouterLine[], index: UpstreamIndex): TxLogRow
   const rows: TxLogRow[] = [];
   for (const [guid, unordered] of byGuid) {
     // Time order, not arrival order: each log level can be its own stream.
-    const group = [...unordered].sort((a, b) => a.tsMs - b.tsMs);
-    const event = lastWhere(group, isRelayEnd);
-    if (event) {
-      const row = rowOfEvent(event, guid, index);
-      if (row) rows.push(row);
-      continue;
-    }
-    const choosing = group.find((l) => l.message === MSG.choosing);
-    const received = group.find((l) => l.message.startsWith(MSG.received));
-    const method = methodOf(received);
-    // No "Choosing providers" when no upstream could be chosen: the method alone makes it a transaction.
-    if (!isTransaction(str(choosing?.f.stateful) === "1", [method])) continue;
-
-    // No relay_end yet: still in flight, or its event is outside the read.
-    const start = (received ?? choosing)!;
-    const attempts = triesOf(group, start.tsMs);
-    rows.push({
-      guid,
-      time: Math.round(start.tsMs),
-      ...chainOf(group, namesOf(group, attempts), index),
-      method,
-      attempts,
-      answeredBy: null,
-      replyMs: null,
-      outcome: "unknown",
-      error: null,
-      note: NOTE.noEnd,
-    });
+    const event = lastWhere([...unordered].sort((a, b) => a.tsMs - b.tsMs), isRelayEnd);
+    const row = event ? rowOfEvent(event, guid, index) : null;
+    if (row) rows.push(row);
   }
   return rows.sort((a, b) => b.time - a.time);
 }
@@ -302,21 +250,15 @@ export class TransactionsService {
     return (this.streams ??= new StreamScope(loki, this.selector));
   }
 
-  /** Upstreams the chain / config router declares; null when neither is asked for. */
-  private upstreamsFor(spec?: string, routerId?: string): string[] | null {
-    if (!spec && !routerId) return null;
-    const routers = this.routers().filter((r) => (!spec || r.spec === spec) && (!routerId || r.id === routerId));
-    return [...new Set(routers.flatMap((r) => r.nodes.map((n) => n.name)))];
-  }
-
   /**
-   * One transaction by its request ID, its hash or the caller's request id:
-   * every line the router wrote for it, as the same row the log shows - in
-   * the ID's own minutes when it carries its second (v1.6.1 on), else in
-   * `range` (`linesOfLookup`). `found` without a row: the value names a
-   * request that isn't a transaction. A value several requests carry - a
-   * transaction sent again keeps its hash - answers with the newest and how
-   * many there are.
+   * One transaction by its request ID, its hash or the caller's request id,
+   * as the same row the log shows, from its `relay_end` - read in the ID's
+   * own minutes when it carries its second (v1.6.1 on), else in `range`
+   * (`linesOfLookup`). `found` without a row: the value names a request that
+   * isn't a transaction, or, with `noEnd`, one whose event the read did not
+   * hold (`firstSeen`), so whether it is one isn't known yet. A value several
+   * requests carry - a transaction sent again keeps its hash - answers with
+   * the newest and how many there are.
    */
   async lookup(id: string, range: ReadRange): Promise<TransactionLookup> {
     const loki = this.loki;
@@ -325,7 +267,14 @@ export class TransactionsService {
     const lines = await linesOfLookup(loki, this.selector, id, range);
     if (lines === null) return { available: false, reason: "unreachable", found: false, row: null };
     const rows = buildTxRows(lines, new UpstreamIndex(this.routers()));
-    return { available: true, found: lines.length > 0, row: rows[0] ?? null, ...(rows.length > 1 ? { matches: rows.length } : {}) };
+    const unended = lines.some(isRelayEnd) ? null : firstSeen(id, lines);
+    return {
+      available: true,
+      found: lines.length > 0 || unended !== null,
+      row: rows[0] ?? null,
+      ...(unended ? { noEnd: true } : {}),
+      ...(rows.length > 1 ? { matches: rows.length } : {}),
+    };
   }
 
   /**
@@ -345,22 +294,12 @@ export class TransactionsService {
     if (endMs <= range.startMs) return { ...emptyReport(true), range: read };
 
     return this.reads.get(range, before, [spec, routerId], async (last) => {
-      // Candidates, two ways. Writes by the spec: narrowed inside the query to
-      // the chain's upstreams (a name inside `chosenProviders`, bounded by a
-      // comma or the quote), so the cap applies to the chain asked for. And
-      // transaction methods by name - those lines name no upstream, so they
-      // are narrowed after the rows are built.
       const routers = this.routers();
-      // Where the streams carry the chain or the router as a label, read only theirs: exact, and the
-      // transaction methods' lines - which name no upstream - stop filling the cap with other chains'.
+      // Where the streams carry the chain or the router as a label, read only theirs: exact, and
+      // other chains' transactions stop filling the cap.
       const chain = routerId ? routers.find((r) => r.id === routerId)?.spec : spec;
       const scoped = await this.scope(loki).narrow(chain, routerId);
       const selector = scoped ?? this.selector;
-      const names = scoped ? undefined : this.upstreamsFor(spec, routerId);
-      const safe = names?.filter(inRawString);
-      const narrow = safe?.length
-        ? ` |~ \`"chosenProviders":"([^"]*,)?(${safe.map(escapeRe).join("|")})[,"]\``
-        : "";
       // A relay_end names its chain: a write by the spec, or a transaction
       // method by name - unlisted (`Default-`) or inside a batch (`&`) too.
       const eventNarrow = !scoped && chain && LABEL_TOKEN.test(chain) ? ` |= \`"chain":"${chain}"\`` : "";
@@ -368,16 +307,8 @@ export class TransactionsService {
       const events = await this.scope(loki).relayEnd(selector, range.startMs, endMs);
       const index = new UpstreamIndex(routers);
       const got = await readList(loki, selector, {
-        finders: [
-          { query: `${selector} |= "${MSG.choosing}" |= \`"stateful":"1"\`${narrow}`, limit: this.cap },
-          { query: `${selector} |= "${MSG.received}" |~ \`(${TX_METHODS.join("|")})\``, limit: this.cap },
-          { query: `${events} ${TX_EVENT_FILTER}${eventNarrow}`, limit: this.cap },
-        ],
-        // A transaction found by its relay_end needs nothing more. One found by
-        // its lines needs the rest of them, and its relay_end when it has one:
-        // the received line comes a few ms before the choice, and the reply can
-        // land after the range closed.
-        follow: { messages: [...Object.values(MSG), RELAY_END], perGuid: 30, beforeMs: LEAD_MS, afterMs: REPLY_SPAN_MS },
+        // Every transaction is found by its relay_end, and read from it alone.
+        finders: [{ query: `${events} ${TX_EVENT_FILTER}${eventNarrow}`, limit: this.cap }],
         cap: this.cap,
         rowsOf: (lines) => buildTxRows(lines, index),
         basis: JSON.stringify(routers),
