@@ -233,11 +233,12 @@ describe("MetricsDetailService error classes (MAG-6031)", () => {
 });
 
 
-describe("MetricsDetailService classified error pivots (MAG-5598)", () => {
-  // smartrouter_errors_total gains `source` (client, probe, boot, reverify,
-  // poll, subscription). The code, category and retryability pivots count what
-  // the customer's own requests met, so they read source="client", and "" for a
-  // router that doesn't emit the label yet.
+describe("MetricsDetailService classified error pivots (MAG-6034)", () => {
+  // smartrouter_errors_total counts each failed attempt once, by `source`
+  // (client, request, probe, boot, reverify, poll, subscription). The code,
+  // category and retryability pivots count what the customer's own attempts
+  // met, so they read source="client": a failed request's `request` count
+  // would count it twice.
   function classifiedProm(): { prom: PrometheusClient; queries: string[] } {
     const queries: string[] = [];
     const prom = {
@@ -265,7 +266,7 @@ describe("MetricsDetailService classified error pivots (MAG-5598)", () => {
     expect(pivots(queries)).toEqual(
       ["error_name", "error_category", "retryable"].map(
         (by) =>
-          `round(sum by (${by}) (increase(smartrouter_errors_total{chain_id="ETH1",source=~"client|"}[86400s])))`,
+          `round(sum by (${by}) (increase(smartrouter_errors_total{chain_id="ETH1",source="client"}[86400s])))`,
       ),
     );
   });
@@ -274,6 +275,6 @@ describe("MetricsDetailService classified error pivots (MAG-5598)", () => {
     const { prom, queries } = classifiedProm();
     await new MetricsDetailService(prom).errors("1d");
     expect(pivots(queries)).toHaveLength(3);
-    for (const q of pivots(queries)) expect(q).toContain('smartrouter_errors_total{source=~"client|"}[86400s]');
+    for (const q of pivots(queries)) expect(q).toContain('smartrouter_errors_total{source="client"}[86400s]');
   });
 });
