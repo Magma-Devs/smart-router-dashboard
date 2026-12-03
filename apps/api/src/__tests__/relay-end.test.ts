@@ -260,14 +260,14 @@ describe("the Errors tab from relay_end", () => {
     expect(errorRows([narrative, READ_RECOVERED])).toEqual(errorRows([READ_RECOVERED]));
   });
 
-  it("a request still in flight beside ended ones - each request once, the one without its relay_end unknown", () => {
+  it("a request still in flight beside ended ones - each ended request once, the one without its relay_end no row until it ends", () => {
     const inFlight = [
       { tsMs: 1000, line: JSON.stringify({ GUID: "303", path: "/", body: '{"method":"eth_blockNumber"}', message: "Consumer received a new JSON-RPC request" }) },
       { tsMs: 1001, line: JSON.stringify({ GUID: "303", chosenProviders: "node-a", stateful: "0", message: "Choosing providers" }) },
       { tsMs: 1500, line: JSON.stringify({ GUID: "303", endpoint: "node-a", error: "connection refused", message: "direct RPC relay failed in goroutine" }) },
     ];
     expect(errorRows([...inFlight, NO_ANSWER, READ_RECOVERED]).map((r) => [r.guid, r.result])).toEqual([
-      ["7846121", "failed"], ["7387963", "recovered"], ["303", "unknown"],
+      ["7846121", "failed"], ["7387963", "recovered"],
     ]);
   });
 });
@@ -392,21 +392,20 @@ describe("ErrorRequestsService on a router that writes relay_end", () => {
   it("finds a request by its relay_end and needs no second read for it", async () => {
     const { loki, queries } = lokiOf(LINES);
     const r = await new ErrorRequestsService(loki, SEL, cfg).report(RANGE);
-    expect(queries[1]).toBe(
+    expect(queries[0]).toBe(
       `${SEL} |= \`"event":"relay_end"\` != \`"selection":"subscription"\` |~ \`"outcome":"(no_answer|write_unknown|rejected_before_dispatch|router_error|node_error|rate_limited|timeout|transport_error)"\`` +
         ' | json outcome="outcome", method="method", selection="selection" | __error__="" | method!="" or selection!=""',
     );
-    expect(queries).toHaveLength(2); // nothing found by narrative lines, so no follow-up read
+    expect(queries).toHaveLength(1); // the event is the whole row: no follow-up read
     expect(r.rows.map((x) => [x.guid, x.result])).toEqual([["7285711", "error-reply"], ["7846121", "failed"], ["7387963", "recovered"]]);
   });
 
-  it("a request found by its narrative lines is read back with its relay_end", async () => {
+  it("a request whose relay_end is past the range is not in it: the range holds only its other lines", async () => {
     const narrative = { tsMs: 10_002, line: JSON.stringify({ GUID: "7387963", provider: "node-a", error: "connection refused", error_name: "PROTOCOL_CONNECTION_REFUSED", message: "could not send relay to provider" }) };
-    // Only the narrative line is in the range the finding reads see; its relay_end lands just after.
     const { loki, queries } = lokiOf([narrative, READ_RECOVERED]);
-    const r = await new ErrorRequestsService(loki, SEL, cfg).report({ startMs: 0, endMs: 10_050 });
-    expect(queries[2]).toContain('"event":"relay_end"');
-    expect(r.rows).toEqual(errorRows([READ_RECOVERED]));
+    const r = await new ErrorRequestsService(loki, SEL, cfg).report({ startMs: 0, endMs: 10_002 });
+    expect(queries).toHaveLength(1);
+    expect(r.rows).toEqual([]);
   });
 
   it("requests the router couldn't parse never take a place on the list - a flood of them hides nothing", async () => {
@@ -442,7 +441,7 @@ describe("ErrorRequestsService on a router that writes relay_end", () => {
     const { loki, queries } = lokiOf(LINES);
     const svc = new ErrorRequestsService(loki, SEL, cfg);
     await svc.report(RANGE, "ETH1");
-    expect(queries[1]).toContain(' |= `"chain":"ETH1"` | json');
+    expect(queries[0]).toContain(' |= `"chain":"ETH1"` | json');
     const r = await svc.report(RANGE, undefined, undefined, undefined, "node-a");
     expect(queries.at(-1)).toContain(' |= `"upstream":"node-a"` | json');
     expect(r.rows.map((x) => x.guid)).toEqual(["7285711", "7846121", "7387963"]);
@@ -465,10 +464,10 @@ describe("TransactionsService on a router that writes relay_end", () => {
   it("finds writes by the flag and transaction methods by name, and needs no second read for them", async () => {
     const { loki, queries } = lokiOf(LINES);
     const r = await new TransactionsService(loki, SEL, cfg).report(RANGE);
-    expect(queries[2]).toBe(
+    expect(queries[0]).toBe(
       `${SEL} |= \`"event":"relay_end"\` |~ \`"stateful":true|"method":"([^"]*[&-])?(eth_sendRawTransaction|eth_sendTransaction|sendTransaction|sendrawtransaction|broadcast_tx_sync|broadcast_tx_async|broadcast_tx_commit)[&"]\``,
     );
-    expect(queries).toHaveLength(3);
+    expect(queries).toHaveLength(1);
     expect(r).toMatchObject({ available: true, total: 6, accepted: 3, rejected: 2, failed: 0 });
     expect(r.rows.map((x) => x.guid)).toEqual(["8501", "8401", "7965367", "7043733", "7481116", "7143197"]);
   });
@@ -477,7 +476,7 @@ describe("TransactionsService on a router that writes relay_end", () => {
     const { loki, queries } = lokiOf(LINES);
     const svc = new TransactionsService(loki, SEL, cfg);
     expect((await svc.report(RANGE, "LAVA")).rows.map((x) => x.guid)).toEqual(["7965367"]);
-    expect(queries[2]).toMatch(/ \|= `"chain":"LAVA"`$/);
+    expect(queries[0]).toMatch(/ \|= `"chain":"LAVA"`$/);
     await svc.report(RANGE, undefined, "eth");
     expect(queries.at(-1)).toMatch(/ \|= `"chain":"ETH1"`$/);
   });

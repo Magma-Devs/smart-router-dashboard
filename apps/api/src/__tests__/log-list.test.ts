@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ErrorRequestsReport, TransactionsReport } from "@sr/shared";
-import { buildErrorRows, ERROR_MSG, ErrorRequestsService } from "../services/error-requests.js";
+import { buildErrorRows, ErrorRequestsService } from "../services/error-requests.js";
 import { TransactionsService } from "../services/transactions.js";
 import { FAILED_KEEP_MS, HEAD_FRESH_MS, HEADS_KEPT, keepFor, LATE_MS, LIVE_KEEP_MS, readList, SETTLED_KEEP_MS, type ListPlan } from "../services/log-list.js";
 import { LOG_READ_BUDGET_BYTES, readRange, type ReadRange } from "../services/read-range.js";
@@ -14,7 +14,9 @@ import type { ConfigurationService } from "../services/configuration.js";
    `more` and `nextBefore`. Each case reads a list at T1, polls it at T2 on
    the same service (which builds on its T1 read), and reads it whole at T2 on
    a fresh one. Loki here is a stub that applies each query's line filters,
-   range, direction and limit, and returns a line only once it holds it. */
+   range, direction and limit, and returns a line only once it holds it. The
+   requests carry the router's narrative lines beside their relay_end, as a
+   router at `info` writes them: the lists read the relay_end alone. */
 
 const SEL = '{component="router"}';
 const T0 = Date.UTC(2026, 9, 22, 12, 0, 0);
@@ -99,7 +101,7 @@ const relayEnd = (at: number, guid: string, fields: Record<string, unknown> = {}
     status: 200, has_reply: true, latency_ms: 120, attempts: TRIES, ...fields, message: "relay_end",
   }, lateMs);
 
-/** Errors list: a read eth-a refused with a 429, which the router retried at eth-b - its lines, and its relay_end unless `endAt` is null. */
+/** Errors list: a read eth-a refused with a 429, which the router retried at eth-b - its lines, and its relay_end unless `endAt` is null (still in flight). */
 function retriedAt(guid: string, t: number, endAt: number | null = t + 120, lateMs = 0): Logged[] {
   return [
     log(t, { GUID: guid, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_call"}', message: RECEIVED }, lateMs),
@@ -224,9 +226,10 @@ describe("a polled Errors list answers what a read of its whole window answers",
   it("rows, order, more and nextBefore - with the poll reading only the new stretch", async () => {
     const [first, second] = await pollEach(errorsList(), LOGS, [T1, T2]);
     expect(first!.polled).toEqual(first!.whole);
-    // What T1 shows: three requests whose ends hadn't come, and none of what came later.
+    // What T1 shows: the requests that had ended. Those still in flight (300, 400, 500), and
+    // 600, whose lines Loki held late, are not listed yet.
     const at1 = Object.fromEntries(first!.polled.rows.map((r) => [r.guid, r.result]));
-    expect(at1).toEqual({ "100": "recovered", "200": "recovered", "300": "unknown", "400": "unknown", "500": "unknown", "700": "failed", "800": "recovered", "1000": "recovered" });
+    expect(at1).toEqual({ "100": "recovered", "200": "recovered", "700": "failed", "800": "recovered", "1000": "recovered" });
 
     expect(second!.polled).toEqual(second!.whole);
     // Newest first by when each request came in: a relay_end's time less its latency.
@@ -238,11 +241,11 @@ describe("a polled Errors list answers what a read of its whole window answers",
     expect(second!.polled.rows.find((r) => r.guid === "400")?.totalMs).toBe(15_100);
     expect(second!.polled).toMatchObject({ more: false, nextBefore: null, range: { startMs: S2, endMs: T2 } });
 
-    // The poll's finders read from LATE_MS before T1, not from the window's start.
+    // The poll's finder reads from LATE_MS before T1, not from the window's start...
     const finds = second!.reads.filter((r) => !isFollowUp(r));
-    expect(finds).toHaveLength(2);
+    expect(finds).toHaveLength(1);
     for (const r of finds) expect([r.startMs, r.endMs]).toEqual([T1 - LATE_MS, T2]);
-    // ...and read the rest of none: every request whose lines could still come has its relay_end in that stretch.
+    // ...and nothing more: each request is its relay_end.
     expect(followedUp(second!.reads)).toEqual([]);
   });
 
@@ -253,7 +256,7 @@ describe("a polled Errors list answers what a read of its whole window answers",
       ...retriedAt("2", T0 - 10 * MIN),
     ];
     const [first, second] = await pollEach(errorsList(), logs, [T1, T2]);
-    expect(first!.polled.rows.map((r) => [r.guid, r.result])).toEqual([["1", "unknown"], ["2", "recovered"]]);
+    expect(first!.polled.rows.map((r) => [r.guid, r.result])).toEqual([["2", "recovered"]]);
     expect(second!.polled).toEqual(second!.whole);
     expect(second!.polled.rows.map((r) => [r.guid, r.result])).toEqual([["1", "recovered"], ["2", "recovered"]]);
     // The poll's relay_end finder reads it: nothing of the request is read again by GUID.
@@ -271,17 +274,13 @@ describe("a polled Errors list answers what a read of its whole window answers",
   });
 
   it("at the cap: the same requests kept, the same place to read on from", async () => {
-    // Six requests by their lines (three finder lines each: more than the
-    // first finder's 12-line limit holds), four by their relay_end (more than
-    // the second's 3), then one more of each after T1.
+    // Ten requests (more than the finder's limit of 3 holds), then two more after T1.
     const logs = [
       ...[25, 20, 15, 10, 5, 1.5].flatMap((m, i) => retriedAt(String(10 + i), T0 - m * MIN)),
       ...[24, 14, 4, 0.5].map((m, i) => relayEnd(T0 - m * MIN, String(20 + i))),
       ...retriedAt("30", T0 + 10_000),
       relayEnd(T0 + 20_000, "31"),
-    ].map((l) => (l.line.includes(DECIDE) ? l : l)).flatMap((l) =>
-      // a second failure line per request, so each has three finder lines
-      l.line.includes(CANT_SEND) ? [l, { ...l, tsMs: l.tsMs + 0.5, readableMs: l.readableMs + 0.5 }] : [l]);
+    ];
     const [first, second] = await pollEach(errorsList(3), logs, [T1, T2]);
     expect(first!.polled).toEqual(first!.whole);
     expect(first!.polled.rows.map((r) => r.guid)).toEqual(["23", "15", "22"]);
@@ -371,8 +370,9 @@ describe("a polled Transactions list answers what a read of its whole window ans
   it("rows, totals, more and nextBefore - with the poll reading only the new stretch", async () => {
     const [first, second] = await pollEach(txList(), LOGS, [T1, T2]);
     expect(first!.polled).toEqual(first!.whole);
+    // The transactions that had ended by T1: 300 and 400 were in flight, 600's lines held late.
     expect(Object.fromEntries(first!.polled.rows.map((r) => [r.guid, r.outcome]))).toEqual({
-      "100": "accepted", "200": "accepted", "300": "unknown", "400": "unknown", "700": "accepted", "800": "rejected", "900": "accepted",
+      "100": "accepted", "200": "accepted", "700": "accepted", "800": "rejected", "900": "accepted",
     });
 
     expect(second!.polled).toEqual(second!.whole);
@@ -383,7 +383,7 @@ describe("a polled Transactions list answers what a read of its whole window ans
     expect(second!.polled).toMatchObject({ total: 7, accepted: 6, rejected: 1, failed: 0, more: false, nextBefore: null });
 
     const finds = second!.reads.filter((r) => !isFollowUp(r));
-    expect(finds).toHaveLength(3);
+    expect(finds).toHaveLength(1);
     for (const r of finds) expect([r.startMs, r.endMs]).toEqual([T1 - LATE_MS, T2]);
     expect(followedUp(second!.reads)).toEqual([]);
   });
@@ -465,9 +465,13 @@ describe("polled every 30 seconds for six minutes over traffic of every shape", 
 
 describe("what a poll can't see", () => {
   it("a request whose rest Loki didn't return is read again by the next poll", async () => {
-    // Request 2 is still in flight: no relay_end.
-    const logs = [...retriedAt("1", T0 - 10 * MIN), ...retriedAt("2", T0 - 5000, null)];
-    let refuse = false;
+    // A failed cross-validation: its rule is on its quorum line, read after its relay_end finds it.
+    const logs = [
+      ...retriedAt("1", T0 - 10 * MIN),
+      log(T0 - 5001, { GUID: "2", failureReason: "no-agreement", successCount: "2", agreementThreshold: "2", nodeErrorCount: "0", message: "cross-validation failed: successful responses did not reach a diverse quorum" }),
+      relayEnd(T0 - 5000, "2", { selection: "cross_validation", outcome: "no_answer", stop_reason: "CrossValidation", served_by: "", has_reply: false, error_code: "PROTOCOL_HASH_CONSENSUS_ERROR", latency_ms: 90 }),
+    ];
+    let refuse = true;
     const { loki } = lokiOf(logs);
     const flaky = {
       labelValues: async () => null,
@@ -478,20 +482,15 @@ describe("what a poll can't see", () => {
     } as unknown as LokiClient;
     const svc = new ErrorRequestsService(flaky, SEL, config);
     vi.setSystemTime(T0);
-    expect((await svc.report(live())).rows.map((r) => [r.guid, r.result])).toEqual([["2", "unknown"], ["1", "recovered"]]);
-    // Request 2 can still change, so the poll reads it again - and Loki doesn't answer.
-    refuse = true;
-    vi.setSystemTime(T0 + 30_000);
-    const missing = await svc.report(live());
-    expect(missing).toMatchObject({ available: false, reason: "unreachable" });
-    // Kept FAILED_KEEP_MS; then the next poll reads it again, and answers what a whole read does.
+    // Listed from its relay_end, without the rule Loki didn't return.
+    const first = await svc.report(live());
+    expect(first.rows.map((r) => [r.guid, r.result, r.quorum])).toEqual([["2", "failed", undefined], ["1", "recovered", undefined]]);
+    // The next poll reads its quorum line again, and answers what a whole read does.
     refuse = false;
-    vi.setSystemTime(T0 + 30_000 + FAILED_KEEP_MS - 1);
-    expect(await svc.report(live())).toBe(missing);
-    vi.setSystemTime(T0 + 30_000 + FAILED_KEEP_MS);
+    vi.setSystemTime(T0 + 30_000);
     const again = await svc.report(live());
     expect(again).toEqual(await new ErrorRequestsService(lokiOf(logs).loki, SEL, config).report(live()));
-    expect(again.rows.map((r) => [r.guid, r.result])).toEqual([["2", "unknown"], ["1", "recovered"]]);
+    expect(again.rows.map((r) => [r.guid, r.quorum?.reason])).toEqual([["2", "no-agreement"], ["1", undefined]]);
   });
 
   it("a line Loki holds later than LATE_MS after its time shows from the next whole read on", async () => {
@@ -569,9 +568,8 @@ describe("when a poll reads the window whole", () => {
   });
 
   it("when the merge can't tell: lines the last read held are gone from Loki", async () => {
-    // Twelve finder lines in the last minute: the first finder's limit at cap 3.
-    const busy = [0, 1, 2, 3].flatMap((i) => retriedAt(String(50 + i), T0 - 50_000 + i * 1000)).flatMap((l) =>
-      l.line.includes(CANT_SEND) ? [l, { ...l, tsMs: l.tsMs + 0.5, readableMs: l.readableMs + 0.5 }] : [l]);
+    // Four relay_ends in the last minute: more than the finder's limit at cap 3.
+    const busy = [0, 1, 2, 3].flatMap((i) => retriedAt(String(50 + i), T0 - 50_000 + i * 1000));
     const held = [...busy, ...retriedAt("40", T0 - 10 * MIN)];
     const { loki, reads } = lokiOf(held);
     const svc = new ErrorRequestsService(loki, SEL, config, 3);
@@ -588,8 +586,7 @@ describe("when a poll reads the window whole", () => {
 
 describe("a whole read that starts later than the window - a cap on what one read scans", () => {
   const plan = (fromMs: number): ListPlan<ErrorRequestRow> => ({
-    finders: [{ query: `${SEL} |~ \`${CANT_SEND}\``, limit: 40 }],
-    follow: { messages: Object.values(ERROR_MSG), perGuid: 40, beforeMs: MIN, afterMs: MIN },
+    finders: [{ query: `${SEL} |= \`"event":"relay_end"\``, limit: 40 }],
     cap: 10,
     rowsOf: (lines) => buildErrorRows(lines, new UpstreamIndex([])),
     basis: "",
@@ -625,7 +622,7 @@ describe("a whole read that starts later than the window - a cap on what one rea
     const svc = new ErrorRequestsService(loki, SEL, config);
     vi.setSystemTime(T0);
     const whole = await svc.report(live());
-    expect(reads.filter((r) => !isFollowUp(r)).map((r) => r.startMs)).toEqual([T0 - 10 * MIN, T0 - 10 * MIN]);
+    expect(reads.filter((r) => !isFollowUp(r)).map((r) => r.startMs)).toEqual([T0 - 10 * MIN]);
     expect(whole.nextBefore).toBeCloseTo(T0 - 10 * MIN + 0.001, 6);
     const weighs = weighed.length;
     vi.setSystemTime(T0 + 30_000);
@@ -657,16 +654,16 @@ describe("one read per list on this process", () => {
     const [a, b, c] = await Promise.all([svc.report(live()), svc.report(live()), svc.report(live())]);
     expect(b).toBe(a);
     expect(c).toBe(a);
-    expect(finds(reads)).toBe(2);
+    expect(finds(reads)).toBe(1);
     vi.setSystemTime(T0 + LIVE_KEEP_MS - 1);
     expect(await svc.report(live())).toBe(a);
-    expect(finds(reads)).toBe(2);
+    expect(finds(reads)).toBe(1);
     vi.setSystemTime(T0 + LIVE_KEEP_MS);
     expect(await svc.report(live())).toEqual({ ...a, range: { startMs: T0 + LIVE_KEEP_MS - WINDOW_MS, endMs: T0 + LIVE_KEEP_MS } });
-    expect(finds(reads)).toBe(4);
+    expect(finds(reads)).toBe(2);
     // Another chain is another list.
     await svc.report(live(), "ETH1");
-    expect(finds(reads)).toBe(6);
+    expect(finds(reads)).toBe(3);
   });
 
   it("the Transactions list too", async () => {
@@ -675,7 +672,7 @@ describe("one read per list on this process", () => {
     vi.setSystemTime(T0);
     const [a, b] = await Promise.all([svc.report(live()), svc.report(live())]);
     expect(b).toBe(a);
-    expect(finds(reads)).toBe(3);
+    expect(finds(reads)).toBe(1);
   });
 
   it("a read Loki didn't answer is kept FAILED_KEEP_MS, so polls don't ask it again", async () => {
@@ -687,7 +684,7 @@ describe("one read per list on this process", () => {
     down = false;
     vi.setSystemTime(T0 + FAILED_KEEP_MS - 1);
     expect(await svc.report(live())).toMatchObject({ available: false });
-    expect(finds(reads)).toBe(2);
+    expect(finds(reads)).toBe(1);
     vi.setSystemTime(T0 + FAILED_KEEP_MS);
     expect(await svc.report(live())).toMatchObject({ available: true, rows: [{ guid: "2" }, { guid: "1" }] });
   });
@@ -700,14 +697,14 @@ describe("one read per list on this process", () => {
     const recent = { startMs: T0 - 20 * MIN, endMs: T0 - 1000 };
     await svc.report(settled);
     await svc.report(recent);
-    expect(finds(reads)).toBe(4);
+    expect(finds(reads)).toBe(2);
     vi.setSystemTime(T0 + LIVE_KEEP_MS);
     await svc.report(settled);
     await svc.report(recent);
-    expect(finds(reads)).toBe(6);
+    expect(finds(reads)).toBe(3);
     vi.setSystemTime(T0 + SETTLED_KEEP_MS);
     await svc.report(settled);
-    expect(finds(reads)).toBe(8);
+    expect(finds(reads)).toBe(4);
   });
 
   it("each read on with Load older is its own key: the range it continues, and where", async () => {
@@ -719,7 +716,7 @@ describe("one read per list on this process", () => {
     expect(older.rows.map((r) => r.guid)).toEqual(["1"]);
     expect(await svc.report(range, undefined, undefined, T0 - 6 * MIN)).toBe(older);
     expect((await svc.report(range)).rows.map((r) => r.guid)).toEqual(["2", "1"]);
-    expect(finds(reads)).toBe(4);
+    expect(finds(reads)).toBe(2);
   });
 });
 
