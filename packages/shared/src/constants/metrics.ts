@@ -98,7 +98,6 @@ export const OPTIONAL_METRICS = {
   // {spec, apiInterface, provider_address, method} — upstream returned a
   // JSON-RPC error object (counts as SUCCESS on requests_success_total).
   nodeErrorsTotal: "smartrouter_node_errors_total",
-  protocolErrorsTotal: "smartrouter_protocol_errors_total",
   // CLASSIFIED error counter — ⚠ labels {chain_id, error_category, error_name,
   // retryable, apiInterface, source}: chain_id (NOT spec), category ∈
   // {internal, external}, bounded error_name codes (e.g.

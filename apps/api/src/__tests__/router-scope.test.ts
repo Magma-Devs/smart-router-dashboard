@@ -409,7 +409,7 @@ describe("GET /api/metrics/upstream-detail", () => {
   // Vendors reuse one node name on every chain they serve. A selector keyed by
   // the name alone summed them all, so Solana's deep-dive showed Base's errors.
   it("addresses the upstream on its chain in every query that names it", async () => {
-    mockPrometheus([], ["smartrouter_node_errors_total", "smartrouter_protocol_errors_total"]);
+    mockPrometheus([], ["smartrouter_node_errors_total"]);
     app = await buildApp();
 
     const res = await app.inject({ method: "GET", url: "/api/metrics/upstream-detail?endpointId=blockdaemon&spec=SOLANA" });
