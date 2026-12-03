@@ -524,7 +524,9 @@ when:
 - a source of the api or the shared package spells a line the views read from
   `relay_end` instead (`NOT_READ`: the arrival, `Choosing providers` and its
   fields, the per-try lines, `[StateMachine] policy.Decide`, the circuit
-  breaker and give-up lines), which the router may log below `info`.
+  breaker and give-up lines), which the router may log below `info`;
+- a `NOT_READ` line is in none of the lists at any level: a release that logs
+  it at debug still lists it.
 
 A message matched outside `ROUTER_MSG` and in neither list is not seen. The
 release files are regenerated from the public smart-router repo, never

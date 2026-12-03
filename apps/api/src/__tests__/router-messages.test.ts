@@ -12,13 +12,14 @@ import { ROUTER_MSG } from "../services/router-messages.js";
    up: one `<level>\t<message>` a line, written by
    apps/api/scripts/router-messages.mjs from the smart-router repo at each tag. */
 const DIR = new URL("../../router-messages/", import.meta.url);
-const releases = readdirSync(DIR)
+const lists = readdirSync(DIR)
   .filter((f) => f.endsWith(".tsv"))
   .sort()
-  .map((f) => ({
-    tag: f.slice(0, -4),
-    messages: readList(fileURLToPath(new URL(f, DIR))).filter(([level]) => SHIPPED.has(level)).map(([, message]) => message),
-  }));
+  .map((f) => ({ tag: f.slice(0, -4), written: readList(fileURLToPath(new URL(f, DIR))) }));
+const releases = lists.map(({ tag, written }) => ({
+  tag,
+  messages: written.filter(([level]) => SHIPPED.has(level)).map(([, message]) => message),
+}));
 
 /** The releases that write `text` as a whole message, shipped. */
 const writtenBy = (text: string) => releases.filter(({ messages }) => messages.includes(text)).map(({ tag }) => tag);
@@ -105,9 +106,11 @@ describe("router lines the request views do not match", () => {
     expect(spelled(NOT_READ)).toEqual([]);
   });
 
-  it("each a line a release the fleet runs writes, or a field of one", () => {
+  // At any level: a release that logs one of them at debug still writes it,
+  // and a view that read it would go blank on that release.
+  it("each a line a release the fleet runs writes, at any level, or a field of one", () => {
     const fields = new Set(["chosenProviders", "validAddresses"]);
-    const unknown = NOT_READ.filter((m) => !fields.has(m) && !releases.some(({ messages }) => messages.some((x) => x.includes(m))));
+    const unknown = NOT_READ.filter((m) => !fields.has(m) && !lists.some(({ written }) => written.some(([, x]) => x.includes(m))));
     expect(unknown).toEqual([]);
   });
 });
