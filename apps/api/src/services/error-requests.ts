@@ -168,7 +168,7 @@ function rowOfEvent(e: RouterLine, guid: string, index: UpstreamIndex, every: bo
   if (!every && (!parsed(e) || isSubscription(e))) return null;
   const attempts = attemptsOf(e);
   const outcome = str(e.f.outcome);
-  let result: ErrorRequestRow["result"] = "unknown"; // an outcome schema 1 doesn't have
+  let result: ErrorRequestRow["result"] = "unknown"; // an outcome schema 2 does not have
   // A write no upstream settled: the Transactions tab's `unknown`. Still a
   // server error - the Failed requests card counts it, as the alert does.
   if (outcome === "write_unknown") result = "write-unknown";

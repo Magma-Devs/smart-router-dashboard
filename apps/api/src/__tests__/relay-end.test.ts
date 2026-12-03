@@ -487,7 +487,7 @@ describe("TransactionsService on a router that writes relay_end", () => {
   });
 });
 
-/* The fields the router adds to relay_end, schema 1 still: each absent when
+/* The fields the router adds to relay_end, schema 2 still: each absent when
    unknown, so an event without them reads as before. Shapes from the field
    list (smart-router's RELAY-END-EVENT.md); not goldens. */
 describe("relay_end's caller, hash and on-chain fields", () => {

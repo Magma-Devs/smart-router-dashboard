@@ -171,7 +171,7 @@ writes no `relay_end`, so its transactions are in neither the list nor the
 chart.
 
 Later routers add optional `relay_end` fields (smart-router's
-`docs/RELAY-END-EVENT.md`; schema 1 still, each absent when unknown, so an
+`docs/RELAY-END-EVENT.md`; schema 2 still, each absent when unknown, so an
 older router's events read as before): the transaction's `tx_hash`, its
 `tx_status` and `tx_error` where the send reply reports execution (Sui), the
 caller's `customer` (project id) and `request_id` / `task_id` / `tx_id`,
