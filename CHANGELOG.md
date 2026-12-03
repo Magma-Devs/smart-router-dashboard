@@ -5,6 +5,24 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.97.1]
+
+### Removed
+
+- **The protocol error class** (MAG-6031). smart-router #886 (MAG-5989)
+  removes `smartrouter_protocol_errors_total`, which no router release
+  writes. The api no longer probes or reads it:
+  - `upstream-detail.errorSplit` is `{ node, transport }`, and transport is
+    every failed attempt;
+  - the Errors tab's class fallback holds node errors and transport/routing
+    failures only;
+  - `errors.families` has no `protocolErrorsTotal`.
+
+  Both fields always read 0 and `false`, and the class never had a row. The
+  router counts a refused, reset or dropped connection, a cut-off body and a
+  timeout by name in `smartrouter_errors_total`, which the code and
+  retryability pivots already read.
+
 ## [0.97.0]
 
 ### Added
