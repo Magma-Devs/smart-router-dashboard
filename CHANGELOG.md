@@ -14,13 +14,14 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   `smartrouter_relay_errors:count1m` and
   `smartrouter_relay_first_failed_attempt:count1m{outcome="ok"}` beside the
   router's warn and error lines. Per chain it gives each final outcome, the
-  router failures among them, the requests recovered on another upstream
-  after a failed attempt, and all of them counted once; it lists them by
+  router failures among them, the requests that ended ok after an upstream
+  attempt failed, and all of them counted once; it lists them by
   error code and stop reason, and the recovered ones by their first failed
   attempt. A node error reply or a circuit-breaker stop is counted from the
   request's `relay_end` event, whatever level the router logs its own line
-  at. A series with no sample in the window reads "not recorded yet", never
-  zero. The two reads spend none of the run's eight.
+  at. A series with no sample in the window is a zero once the group has
+  recorded, and reads "not recorded yet", never zero, before it has. These
+  reads spend none of the run's eight.
 
 ## [0.98.0]
 

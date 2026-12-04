@@ -301,9 +301,10 @@ through the fleet Loki ruler's `smartrouter-relay-errors` group (devops-magmadev
   `outcome`, `error_code` and `stop_reason`.
 - `smartrouter_relay_first_failed_attempt:count1m` counts each request with a
   failed upstream attempt, once, by the first one. The summary reads it only
-  where `outcome="ok"`: the requests recovered on another upstream. A request
-  that did not end ok is in the first series already, so the two are never
-  added whole.
+  where `outcome="ok"`: the requests that ended ok after an attempt failed, a
+  retry or hedge that another upstream answered, or a write one copy of which
+  failed while another took it. A request that did not end ok is in the first
+  series already, so the two are never added whole.
 
 `requestErrors.rows` are per chain: `nodeError` (the node's error reply passed
 to the client), `noAnswer`, `writeUnknown`, `rejectedBeforeDispatch` and
@@ -318,11 +319,14 @@ error line (`received node error reply from provider`, `Circuit breaker: all
 providers exhausted…`) is counted here from its `relay_end` event, at whatever
 level the router logs that line.
 
-A series with no sample in the window is named in
+The ruler writes no sample for a minute with nothing to count, and both
+series come from one group. A series with no sample in the window is a zero
+when the other has rows there, or when neither has but the group recorded in
+the 15 days before the window: one more read, at the window's start, spending
+none of the run's eight. Otherwise it is named in
 `requestErrors.notRecordedYet` and adds no column, total or sum (`metAnError`
-needs both): the store does not record it yet, or it counted nothing, and the
-answer says it is not recorded yet, never zero. Neither carries a raw
-fallback. The two reads go beside the counts asked for and spend none of the
+needs both), and the answer says it is not recorded yet, never zero. Neither
+carries a raw fallback. The two reads go beside the counts asked for and spend none of the
 run's eight. A window longer than a day that has request errors also reads
 whether the group recorded anything in its first day; when it did not, the
 result carries `requestErrorsWarning`.
