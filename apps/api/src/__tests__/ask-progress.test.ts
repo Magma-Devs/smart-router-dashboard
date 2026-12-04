@@ -43,6 +43,26 @@ describe("readLabel", () => {
       }),
     ).toBe("Node errors per provider");
   });
+  it("names the request error counts and the recovered requests", () => {
+    expect(
+      readLabel("metrics.query", {
+        query:
+          'sum by (chain, outcome, error_code, stop_reason) (sum_over_time(smartrouter_relay_errors:count1m{chain="eth1"}[3600s]))',
+      }),
+    ).toBe("Request error counts");
+    expect(
+      readLabel("metrics.query", {
+        query:
+          'sum by (chain, attempt_outcome, attempt_error_code) (sum_over_time(smartrouter_relay_first_failed_attempt:count1m{outcome="ok"}[3600s]))',
+      }),
+    ).toBe("Recovered request counts");
+    expect(
+      readLabel("metrics.query", {
+        query:
+          "sum(count_over_time(smartrouter_relay_errors:count1m[1d]) or count_over_time(smartrouter_relay_first_failed_attempt:count1m[1d]))",
+      }),
+    ).toBe("Request error counts and recovered request counts");
+  });
   it("names the per-customer counters", () => {
     expect(
       readLabel("metrics.query", {

@@ -3,6 +3,7 @@ import {
   CUSTOMER_COUNTERS,
   MAX_COUNT_SECONDS,
   RECORDED_CUSTOMER,
+  RECORDED_RELAY_ERRORS,
   RECORDED_WARN_ERROR,
   requestSummaryInput,
   requestSummaryQueries,
@@ -65,7 +66,12 @@ describe("curated request evidence", () => {
   });
   it("reads the recorded warn and error lines by chain and level, and the most frequent messages", () => {
     const queries = requestSummaryQueries({ measure: "errors", chain: "ETH1" }, defaults)!;
-    expect(queries.counts.map((count) => count.name)).toEqual(["errors", "error_messages"]);
+    expect(queries.counts.map((count) => count.name)).toEqual([
+      "errors",
+      "error_messages",
+      "request_errors",
+      "recovered_requests",
+    ]);
     expect(queries.counts[0]!.query).toBe(
       `sum by (chain, level) (sum_over_time(${RECORDED_WARN_ERROR}{chain="eth1"}[1800s]))`,
     );
@@ -73,6 +79,40 @@ describe("curated request evidence", () => {
       `topk(30, sum by (chain, level, message) (sum_over_time(${RECORDED_WARN_ERROR}{chain="eth1"}[1800s])))`,
     );
     expect(queries.counts.every((count) => hasBoundedAskQuery(count.query))).toBe(true);
+  });
+  it("reads the requests that met an error beside the lines: every class, and only the recovered first failed attempts", () => {
+    for (const [chain, sel, okSel] of [
+      ["ETH1", '{chain="eth1"}', '{outcome="ok",chain="eth1"}'],
+      [undefined, "", '{outcome="ok"}'],
+    ] as const) {
+      const counts = requestSummaryQueries(
+        { measure: "errors", ...(chain ? { chain } : {}) },
+        defaults,
+        "acme",
+      )!.counts;
+      const errors = counts.find((count) => count.name === "request_errors")!;
+      const recovered = counts.find((count) => count.name === "recovered_requests")!;
+      // No topk: the table's totals add up every label set.
+      expect(errors.query).toBe(
+        `sum by (chain, outcome, error_code, stop_reason) (sum_over_time(${RECORDED_RELAY_ERRORS.errors}${sel}[1800s]))`,
+      );
+      // outcome="ok" only: a request that did not end ok is in the first count already.
+      expect(recovered.query).toBe(
+        `sum by (chain, attempt_outcome, attempt_error_code) (sum_over_time(${RECORDED_RELAY_ERRORS.firstFailedAttempt}${okSel}[1800s]))`,
+      );
+      // Read beside the counts asked for, with no raw fallback: an empty series is not recorded yet.
+      for (const count of [errors, recovered]) {
+        expect(count.uncounted).toBe(true);
+        expect(count.raw).toBeUndefined();
+        expect(hasBoundedAskQuery(count.query)).toBe(true);
+      }
+    }
+    for (const measure of [undefined, "transactions", "customers", "providers", "blocks"] as const)
+      expect(
+        requestSummaryQueries({ measure }, defaults)!.counts.some((count) =>
+          count.query.includes("smartrouter_relay_"),
+        ),
+      ).toBe(false);
   });
   it("gives every count the same count over the customer's raw router lines, with the recorded rule's filters", () => {
     const sel = '{service_name=~"acme-.*",component="router",chain="eth1"}';

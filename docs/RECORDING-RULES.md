@@ -110,6 +110,13 @@ missing or older than five minutes, the card counts the raw lines, for a
 window light enough to read in one go (`too-large` otherwise). They are not
 part of the policy above: no `METRICS_RECORDED_FROM` floor, and no switch.
 
+Ask's errors summary reads two more from the same ruler,
+`smartrouter_relay_errors:count1m` and
+`smartrouter_relay_first_failed_attempt:count1m`: the requests that met an
+error, by outcome, error code and stop reason, and the requests recovered
+after a failed attempt. A store without them answers "not recorded yet"
+there ([ASK-YOUR-DATA.md](ASK-YOUR-DATA.md)).
+
 ## The rules file
 
 Copy this into the store's rule configuration for each tenant org. It is
