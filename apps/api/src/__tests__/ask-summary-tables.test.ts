@@ -462,23 +462,27 @@ describe("requests that met an error", () => {
     expect(table.unavailable).toBeUndefined();
   });
 
-  it("reads the empty one as zero once the other shows the ruler group records the store", () => {
+  it("says not recorded yet, never zero, for one series with no sample beside the other's rows", () => {
     const noRecovered = summaryTable("errors", [
       { name: "request_errors", rows: requestErrors },
       { name: "recovered_requests", rows: [] },
     ]).requestErrors!;
-    expect(noRecovered.totals).toMatchObject({ failed: 7, recovered: 0, metAnError: 10 });
-    expect(noRecovered.notRecordedYet).toBeUndefined();
+    expect(noRecovered.totals).toMatchObject({ failed: 7, nodeError: 3 });
+    expect(noRecovered.totals).not.toHaveProperty("recovered");
+    expect(noRecovered.totals).not.toHaveProperty("metAnError");
+    expect(noRecovered.rows[0]).not.toHaveProperty("recovered");
+    expect(noRecovered.notRecordedYet).toEqual(["recovered_requests"]);
     const noFailures = summaryTable("errors", [
       { name: "request_errors", rows: [] },
       { name: "recovered_requests", rows: recovered },
     ]).requestErrors!;
-    expect(noFailures.totals).toMatchObject({
-      failed: 0,
-      nodeError: 0,
-      recovered: 7,
-      metAnError: 7,
-    });
+    expect(noFailures.totals).toEqual({ recovered: 7 });
+    expect(noFailures.rows).toEqual([
+      { chain: "cosmoshub", recovered: 5 },
+      { chain: "eth1", recovered: 2 },
+    ]);
+    expect(noFailures.byClass).toEqual([]);
+    expect(noFailures.notRecordedYet).toEqual(["request_errors"]);
   });
 
   it("names a failed read unavailable and adds no sum it is part of", () => {

@@ -261,25 +261,26 @@ export function summaryTable(
 }
 
 /**
- * The requests that met an error, per chain and by class. Both counts come
- * from one ruler group, so a sample of either shows the group records this
- * store: the other one's absence is then nothing counted, a zero. With no
- * sample of either, both are not recorded yet and the table carries no
- * figure. A count whose read failed is null and is in `unavailable` already.
+ * The requests that met an error, per chain and by class. Each count stands
+ * alone: one with no sample in the window is not recorded yet, never zero, and
+ * adds no column, total or sum; `metAnError` needs both. A count whose read
+ * failed is null and is in `unavailable` already.
  */
 function requestErrorsTable(
-  errors: CountRow[] | null,
-  recovered: CountRow[] | null,
+  readErrors: CountRow[] | null,
+  readRecovered: CountRow[] | null,
   maxRows: number,
 ): RequestErrors | undefined {
-  if (errors === null && recovered === null) return undefined;
-  if (!errors?.length && !recovered?.length) {
-    const notRecordedYet = [
-      ...(errors ? ["request_errors"] : []),
-      ...(recovered ? ["recovered_requests"] : []),
-    ];
-    return { rows: [], totals: {}, byClass: [], recovered: [], notRecordedYet };
-  }
+  if (readErrors === null && readRecovered === null) return undefined;
+  const notRecordedYet = [
+    ...(readErrors?.length === 0 ? ["request_errors"] : []),
+    ...(readRecovered?.length === 0 ? ["recovered_requests"] : []),
+  ];
+  const errors = readErrors?.length ? readErrors : null;
+  const recovered = readRecovered?.length ? readRecovered : null;
+  const unrecorded = notRecordedYet.length ? { notRecordedYet } : {};
+  if (!errors && !recovered)
+    return { rows: [], totals: {}, byClass: [], recovered: [], ...unrecorded };
   const by = new Map<string, TableRow>();
   const columns: string[] = [];
   const outcomes = errors ? Object.values(OUTCOME_COLUMNS) : [];
@@ -334,6 +335,7 @@ function requestErrorsTable(
     totals: totalsOf(rows, columns),
     byClass: byClass.slice(0, maxRows),
     recovered: recoveredRows.slice(0, maxRows),
+    ...unrecorded,
   };
 }
 
