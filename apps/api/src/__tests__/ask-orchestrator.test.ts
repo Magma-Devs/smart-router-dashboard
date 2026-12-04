@@ -1264,6 +1264,8 @@ describe("bounded customer tool orchestration", () => {
         ...lineReads([restatement]),
         vector([]),
         vector([]),
+        // Nothing recorded in the 15 days before the window either.
+        vector([]),
       ]);
       await f.answer();
       const result = resultOf(f);
@@ -1276,11 +1278,39 @@ describe("bounded customer tool orchestration", () => {
       });
       expect(result.table.detail[0].message).toBe(restatement);
       expect(result.requestErrorsWarning).toBeUndefined();
-      // Nothing to check in the first day: only the lines' own family is read for it.
       const reads = vi.mocked(f.hooks.recordTool).mock.calls.map(([read]) => read);
+      expect(reads[4]!.parameters).toEqual({
+        query:
+          "count(last_over_time(smartrouter_relay_errors:count1m[15d]) or last_over_time(smartrouter_relay_first_failed_attempt:count1m[15d]))",
+        time: end - 7 * 86_400,
+      });
+      // Nothing to check in the first day: only the lines' own family is read for it.
       expect(
         reads.map((read) => read.parameters.query).filter((q) => String(q).includes("[1d]")),
       ).toEqual(["sum(count_over_time(smartrouter_warn_error_lines:count1m[1d]))"]);
+    });
+
+    it("writes zero, not 'not recorded yet', when the group recorded before a window with no request errors", async () => {
+      const end = Math.floor(Date.now() / 1000) - 3600;
+      const f = summarize({ start: end - 3600, end }, [
+        ...lineReads([restatement]),
+        vector([]),
+        vector([]),
+        vector([sample({}, 3)]),
+      ]);
+      await f.answer();
+      const result = resultOf(f);
+      expect(result.table.requestErrors.notRecordedYet).toBeUndefined();
+      expect(result.table.requestErrors.totals).toMatchObject({
+        failed: 0,
+        nodeError: 0,
+        recovered: 0,
+        metAnError: 0,
+      });
+      const reads = vi.mocked(f.hooks.recordTool).mock.calls.map(([read]) => read);
+      expect(reads).toHaveLength(5);
+      expect(reads[4]!.parameters.time).toBe(end - 3600);
+      expect(JSON.stringify(result.counts)).not.toContain("Read limit reached");
     });
 
     it.each([

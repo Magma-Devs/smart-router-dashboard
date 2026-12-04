@@ -63,7 +63,7 @@ export interface RequestErrors {
   byClass: TableRow[];
   /** The recovered requests, by their first failed attempt's outcome and errorCode; most first. */
   recovered: TableRow[];
-  /** The counts with no sample in the window: not recorded yet, never zero. */
+  /** The counts with no sample in the window while their group shows no recording: not recorded yet, never zero. */
   notRecordedYet?: string[];
 }
 
@@ -165,7 +165,12 @@ export function summaryTable(
       lines: value,
     }));
     order = (a, b) => Number(b.lines) - Number(a.lines);
-    const errors = requestErrorsTable(read("request_errors"), read("recovered_requests"), maxRows);
+    const errors = requestErrorsTable(
+      read("request_errors"),
+      read("recovered_requests"),
+      read("request_errors_recorded"),
+      maxRows,
+    );
     if (errors) requestErrors = errors;
   } else if (measure === "customers") {
     for (const [name, column] of [
@@ -261,23 +266,32 @@ export function summaryTable(
 }
 
 /**
- * The requests that met an error, per chain and by class. Each count stands
- * alone: one with no sample in the window is not recorded yet, never zero, and
- * adds no column, total or sum; `metAnError` needs both. A count whose read
- * failed is null and is in `unavailable` already.
+ * The requests that met an error, per chain and by class. The two series are
+ * one ruler group, which writes no sample for a minute with nothing to count:
+ * rows in either, or a sample of either before the window (`readRecorded`),
+ * show the group recorded, and a series with no sample then counted nothing,
+ * a zero. Otherwise an empty series is not recorded yet, never zero, and adds
+ * no column, total or sum; `metAnError` needs both. A count whose read failed
+ * is null and is in `unavailable` already.
  */
 function requestErrorsTable(
   readErrors: CountRow[] | null,
   readRecovered: CountRow[] | null,
+  readRecorded: CountRow[] | null,
   maxRows: number,
 ): RequestErrors | undefined {
   if (readErrors === null && readRecovered === null) return undefined;
-  const notRecordedYet = [
-    ...(readErrors?.length === 0 ? ["request_errors"] : []),
-    ...(readRecovered?.length === 0 ? ["recovered_requests"] : []),
-  ];
-  const errors = readErrors?.length ? readErrors : null;
-  const recovered = readRecovered?.length ? readRecovered : null;
+  const recorded = Boolean(
+    readErrors?.length || readRecovered?.length || readRecorded?.some((row) => row.value > 0),
+  );
+  const notRecordedYet = recorded
+    ? []
+    : [
+        ...(readErrors?.length === 0 ? ["request_errors"] : []),
+        ...(readRecovered?.length === 0 ? ["recovered_requests"] : []),
+      ];
+  const errors = readErrors && (recorded || readErrors.length) ? readErrors : null;
+  const recovered = readRecovered && (recorded || readRecovered.length) ? readRecovered : null;
   const unrecorded = notRecordedYet.length ? { notRecordedYet } : {};
   if (!errors && !recovered)
     return { rows: [], totals: {}, byClass: [], recovered: [], ...unrecorded };

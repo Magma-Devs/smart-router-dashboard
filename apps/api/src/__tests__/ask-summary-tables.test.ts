@@ -462,27 +462,71 @@ describe("requests that met an error", () => {
     expect(table.unavailable).toBeUndefined();
   });
 
-  it("says not recorded yet, never zero, for one series with no sample beside the other's rows", () => {
+  it("writes zero for one series with no sample beside the other's rows: the group recorded", () => {
     const noRecovered = summaryTable("errors", [
       { name: "request_errors", rows: requestErrors },
       { name: "recovered_requests", rows: [] },
     ]).requestErrors!;
-    expect(noRecovered.totals).toMatchObject({ failed: 7, nodeError: 3 });
-    expect(noRecovered.totals).not.toHaveProperty("recovered");
-    expect(noRecovered.totals).not.toHaveProperty("metAnError");
-    expect(noRecovered.rows[0]).not.toHaveProperty("recovered");
-    expect(noRecovered.notRecordedYet).toEqual(["recovered_requests"]);
+    expect(noRecovered.totals).toMatchObject({
+      failed: 7,
+      nodeError: 3,
+      recovered: 0,
+      metAnError: 10,
+    });
+    expect(noRecovered.rows[0]).toMatchObject({ chain: "eth1", recovered: 0, metAnError: 10 });
+    expect(noRecovered.recovered).toEqual([]);
+    expect(noRecovered.notRecordedYet).toBeUndefined();
     const noFailures = summaryTable("errors", [
       { name: "request_errors", rows: [] },
       { name: "recovered_requests", rows: recovered },
     ]).requestErrors!;
-    expect(noFailures.totals).toEqual({ recovered: 7 });
-    expect(noFailures.rows).toEqual([
-      { chain: "cosmoshub", recovered: 5 },
-      { chain: "eth1", recovered: 2 },
+    expect(noFailures.totals).toEqual({
+      nodeError: 0,
+      noAnswer: 0,
+      writeUnknown: 0,
+      rejectedBeforeDispatch: 0,
+      routerError: 0,
+      failed: 0,
+      recovered: 7,
+      metAnError: 7,
+    });
+    expect(noFailures.rows.map((r) => [r.chain, r.failed, r.recovered])).toEqual([
+      ["cosmoshub", 0, 5],
+      ["eth1", 0, 2],
     ]);
     expect(noFailures.byClass).toEqual([]);
-    expect(noFailures.notRecordedYet).toEqual(["request_errors"]);
+    expect(noFailures.notRecordedYet).toBeUndefined();
+  });
+
+  it("writes zero for both when neither has a sample but the group recorded before the window", () => {
+    const quiet = summaryTable("errors", [
+      { name: "request_errors", rows: [] },
+      { name: "recovered_requests", rows: [] },
+      { name: "request_errors_recorded", rows: [row({}, 2)] },
+    ]).requestErrors!;
+    expect(quiet).toEqual({
+      rows: [],
+      totals: {
+        nodeError: 0,
+        noAnswer: 0,
+        writeUnknown: 0,
+        rejectedBeforeDispatch: 0,
+        routerError: 0,
+        failed: 0,
+        recovered: 0,
+        metAnError: 0,
+      },
+      byClass: [],
+      recovered: [],
+    });
+    // Nothing before the window either: not recorded yet, never zero.
+    const unrecorded = summaryTable("errors", [
+      { name: "request_errors", rows: [] },
+      { name: "recovered_requests", rows: [] },
+      { name: "request_errors_recorded", rows: [] },
+    ]).requestErrors!;
+    expect(unrecorded.notRecordedYet).toEqual(["request_errors", "recovered_requests"]);
+    expect(JSON.stringify(unrecorded)).not.toMatch(/\d/);
   });
 
   it("names a failed read unavailable and adds no sum it is part of", () => {

@@ -49,6 +49,14 @@ export const RECORDED_RELAY_ERRORS = {
 } as const;
 
 /**
+ * Whether the relay error group recorded anything in the 15 days before a
+ * window, on any chain: read at the window's start when neither series has a
+ * sample in it, it tells a window that counted nothing from one the store does
+ * not record yet.
+ */
+export const RELAY_ERRORS_RECORDED = `count(last_over_time(${RECORDED_RELAY_ERRORS.errors}[15d]) or last_over_time(${RECORDED_RELAY_ERRORS.firstFailedAttempt}[15d]))`;
+
+/**
  * The router's per-customer counters: each client request once, with its final
  * outcome, under the caller's `customer-id` header (labels spec, apiInterface,
  * customer, method). Prometheus counters, so they have no log-line fallback.
