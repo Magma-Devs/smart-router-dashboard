@@ -34,6 +34,21 @@ export const RECORDED_WARN_ERROR = "smartrouter_warn_error_lines:count1m";
 export const TOP_MESSAGES = 30;
 
 /**
+ * The fleet Loki ruler's counts of requests that met an error, from each
+ * request's `relay_end` event (devops-magmadevs: smart-router-fleet-loki,
+ * group `smartrouter-relay-errors`). `errors` counts each request that did not
+ * end ok, by `outcome`, `error_code` and `stop_reason`; `firstFailedAttempt`
+ * counts each request with a failed upstream attempt, once, by the first one
+ * (`attempt_outcome`, `attempt_error_code`) and the request's `outcome`. A
+ * request that did not end ok and had an attempt fail is in both, so the
+ * summary reads the second only where `outcome="ok"`: the recovered requests.
+ */
+export const RECORDED_RELAY_ERRORS = {
+  errors: "smartrouter_relay_errors:count1m",
+  firstFailedAttempt: "smartrouter_relay_first_failed_attempt:count1m",
+} as const;
+
+/**
  * The router's per-customer counters: each client request once, with its final
  * outcome, under the caller's `customer-id` header (labels spec, apiInterface,
  * customer, method). Prometheus counters, so they have no log-line fallback.
@@ -193,6 +208,17 @@ export function requestSummaryQueries(
                 (s) =>
                   `topk(${TOP_MESSAGES}, sum by (chain, level, message) (count_over_time(${s} | level=~"warn|error" | json message="message" | __error__="" ${range})))`,
               ),
+            },
+            // Every label set, never topk: the table's totals add up every row.
+            {
+              name: "request_errors",
+              query: `sum by (chain, outcome, error_code, stop_reason) (sum_over_time(${RECORDED_RELAY_ERRORS.errors}${selector}${range}))`,
+              uncounted: true,
+            },
+            {
+              name: "recovered_requests",
+              query: `sum by (chain, attempt_outcome, attempt_error_code) (sum_over_time(${RECORDED_RELAY_ERRORS.firstFailedAttempt}{${['outcome="ok"', ...(chain ? [`chain=${JSON.stringify(chain)}`] : [])].join(",")}}${range}))`,
+              uncounted: true,
             },
           ]
         : [

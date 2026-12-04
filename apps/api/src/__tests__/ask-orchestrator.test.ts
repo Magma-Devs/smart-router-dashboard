@@ -797,7 +797,11 @@ describe("bounded customer tool orchestration", () => {
   });
 
   it.each([
-    ["errors", { measure: "errors" }, ["errors", "error_messages"]],
+    [
+      "errors",
+      { measure: "errors" },
+      ["errors", "error_messages", "request_errors", "recovered_requests"],
+    ],
     ["requests", {}, ["requests", "failures", "probe_requests", "probe_failures"]],
   ])(
     "hands the model a count's raw fallback only where the recorded series has none (%s)",
@@ -823,8 +827,14 @@ describe("bounded customer tool orchestration", () => {
           name: string;
           fallback?: { tool: string; query: string; time: number };
         }[]) {
-          // The probe's share is read from recorded series only, with no fallback.
-          if (!empty || count.name.startsWith("probe_")) expect(count.fallback).toBeUndefined();
+          // The probe's share and the request errors are read from recorded series only,
+          // with no fallback: an empty request-error series is not recorded yet.
+          if (
+            !empty ||
+            count.name.startsWith("probe_") ||
+            ["request_errors", "recovered_requests"].includes(count.name)
+          )
+            expect(count.fallback).toBeUndefined();
           else {
             expect(count.fallback?.tool).toBe("logs_query");
             expect(count.fallback?.query).toContain('{service_name=~"acme-.*",component="router"}');
@@ -1120,6 +1130,186 @@ describe("bounded customer tool orchestration", () => {
       });
     },
   );
+
+  describe("the requests that met an error, beside the warn and error lines", () => {
+    const vector = (result: { metric: Record<string, string>; value: [number, string] }[]) => ({
+      data: { status: "success", data: { resultType: "vector", result } },
+    });
+    const at = Date.now() / 1000;
+    const sample = (metric: Record<string, string>, value: number) => ({
+      metric,
+      value: [at, String(value)] as [number, string],
+    });
+    // Each read in the order the summary makes them: lines by level, the top
+    // messages, the request errors, the recovered requests, then a long window's checks.
+    const lineReads = (messages: string[]) => [
+      vector([sample({ chain: "eth1", level: "error" }, 40)]),
+      vector(messages.map((message) => sample({ chain: "eth1", level: "error", message }, 20))),
+    ];
+    const restatement = "received node error reply from provider";
+    const requestReads = [
+      vector([
+        sample(
+          {
+            chain: "eth1",
+            outcome: "no_answer",
+            error_code: "PROTOCOL_CONNECTION_REFUSED",
+            stop_reason: "AllProvidersExhausted",
+          },
+          30,
+        ),
+        sample(
+          {
+            chain: "eth1",
+            outcome: "node_error",
+            error_code: "CHAIN_EXECUTION_REVERTED",
+            stop_reason: "NonRetryableNodeError",
+          },
+          12,
+        ),
+      ]),
+      vector([
+        sample(
+          {
+            chain: "eth1",
+            attempt_outcome: "node_error",
+            attempt_error_code: "NODE_INTERNAL_ERROR",
+          },
+          25,
+        ),
+      ]),
+    ];
+    const summarize = (input: Record<string, unknown>, envelopes: Record<string, unknown>[]) =>
+      fixture({
+        envelopes,
+        responses: [
+          provider([
+            {
+              toolUse: {
+                toolUseId: "summary",
+                name: "router_request_summary",
+                input: { measure: "errors", ...input },
+              },
+            },
+          ]),
+          final(),
+        ],
+      });
+    const resultOf = (f: ReturnType<typeof fixture>) =>
+      JSON.parse(JSON.parse(f.bodies[1]!).messages.at(-1).content[0].toolResult.content[0].text);
+
+    it("hands the model the failure picture by outcome, error code and stop reason, recovered requests included", async () => {
+      const f = summarize({}, [...lineReads([restatement]), ...requestReads]);
+      f.settings.maxToolCalls = 2;
+      await f.answer();
+      const result = resultOf(f);
+      expect(result.table.requestErrors.rows).toEqual([
+        {
+          chain: "eth1",
+          nodeError: 12,
+          noAnswer: 30,
+          writeUnknown: 0,
+          rejectedBeforeDispatch: 0,
+          routerError: 0,
+          failed: 30,
+          recovered: 25,
+          metAnError: 67,
+        },
+      ]);
+      expect(result.table.requestErrors.byClass[0]).toEqual({
+        chain: "eth1",
+        outcome: "no_answer",
+        errorCode: "PROTOCOL_CONNECTION_REFUSED",
+        stopReason: "AllProvidersExhausted",
+        requests: 30,
+      });
+      expect(result.table.requestErrors.recovered).toEqual([
+        {
+          chain: "eth1",
+          attemptOutcome: "node_error",
+          attemptErrorCode: "NODE_INTERNAL_ERROR",
+          requests: 25,
+        },
+      ]);
+      // The lines stay beside them, in their own unit.
+      expect(result.table.rows).toEqual([{ chain: "eth1", level: "error", lines: 40 }]);
+      expect(result.note).toContain("Two counts in different units");
+      expect(result.note).toContain("AllProvidersExhausted is the circuit breaker");
+      expect(result.note).toContain("not recorded yet, never zero");
+      expect(result.note).not.toContain("customerRequests");
+      // The two request-error reads spend none of the run's reads.
+      expect(JSON.stringify(result.counts)).not.toContain("Read limit reached");
+      const reads = vi.mocked(f.hooks.recordTool).mock.calls.map(([read]) => read);
+      expect(reads).toHaveLength(4);
+      expect(String(reads[3]!.parameters.query)).toContain(
+        'smartrouter_relay_first_failed_attempt:count1m{outcome="ok"}',
+      );
+    });
+
+    it("still shows the failures once the restatement lines are logged at debug", async () => {
+      const f = summarize({}, [...lineReads(["slow block poll"]), ...requestReads]);
+      await f.answer();
+      const result = resultOf(f);
+      expect(JSON.stringify(result.table.detail)).not.toContain(restatement);
+      expect(result.table.requestErrors.totals).toMatchObject({
+        nodeError: 12,
+        failed: 30,
+        recovered: 25,
+      });
+    });
+
+    it("says the request errors are not recorded yet, never zero, on a store without the series", async () => {
+      const end = Math.floor(Date.now() / 1000) - 3600;
+      const f = summarize({ start: end - 7 * 86_400, end }, [
+        ...lineReads([restatement]),
+        vector([]),
+        vector([]),
+      ]);
+      await f.answer();
+      const result = resultOf(f);
+      expect(result.table.requestErrors).toEqual({
+        rows: [],
+        totals: {},
+        byClass: [],
+        recovered: [],
+        notRecordedYet: ["request_errors", "recovered_requests"],
+      });
+      expect(result.table.detail[0].message).toBe(restatement);
+      expect(result.requestErrorsWarning).toBeUndefined();
+      // Nothing to check in the first day: only the lines' own family is read for it.
+      const reads = vi.mocked(f.hooks.recordTool).mock.calls.map(([read]) => read);
+      expect(
+        reads.map((read) => read.parameters.query).filter((q) => String(q).includes("[1d]")),
+      ).toEqual(["sum(count_over_time(smartrouter_warn_error_lines:count1m[1d]))"]);
+    });
+
+    it.each([
+      [true, undefined],
+      [false, "may cover only part of the window"],
+    ])(
+      "checks a week's first day in the request errors' own group (first day recorded: %s)",
+      async (firstDay, warning) => {
+        const end = Math.floor(Date.now() / 1000) - 3600;
+        const f = summarize({ start: end - 7 * 86_400, end }, [
+          ...lineReads([restatement]),
+          ...requestReads,
+          vector([sample({}, 1440)]),
+          vector(firstDay ? [sample({}, 1440)] : []),
+        ]);
+        await f.answer();
+        const result = resultOf(f);
+        const reads = vi.mocked(f.hooks.recordTool).mock.calls.map(([read]) => read);
+        expect(reads.at(-1)!.parameters).toEqual({
+          query:
+            "sum(count_over_time(smartrouter_relay_errors:count1m[1d]) or count_over_time(smartrouter_relay_first_failed_attempt:count1m[1d]))",
+          time: end - 6 * 86_400,
+        });
+        expect(result.recordingWarning).toBeUndefined();
+        if (warning) expect(result.requestErrorsWarning).toContain(warning);
+        else expect(result.requestErrorsWarning).toBeUndefined();
+      },
+    );
+  });
 
   it("answers block lag from the router's own block heights, not the status pages, with no recording-gap warning", async () => {
     const vector = (result: { metric: Record<string, string>; value: [number, string] }[]) => ({
@@ -2065,6 +2255,8 @@ describe("conversation, grounding and execution boundaries", () => {
       "smartrouter_final_failures:count1m",
       "smartrouter_transactions:count1m",
       "smartrouter_warn_error_lines:count1m",
+      "smartrouter_relay_errors:count1m",
+      "smartrouter_relay_first_failed_attempt:count1m",
     ])
       expect(prompt).toContain(family);
     expect(prompt).toContain("Counts come from the recorded series first");
