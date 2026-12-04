@@ -19,8 +19,8 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   error code and stop reason, and the recovered ones by their first failed
   attempt. A node error reply or a circuit-breaker stop is counted from the
   request's `relay_end` event, whatever level the router logs its own line
-  at. A store with no sample of either series in the window reads "not
-  recorded yet", never zero. The two reads spend none of the run's eight.
+  at. A series with no sample in the window reads "not recorded yet", never
+  zero. The two reads spend none of the run's eight.
 
 ## [0.97.0]
 

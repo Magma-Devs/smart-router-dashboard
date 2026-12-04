@@ -318,11 +318,10 @@ error line (`received node error reply from provider`, `Circuit breaker: all
 providers exhausted…`) is counted here from its `relay_end` event, at whatever
 level the router logs that line.
 
-Both series come from one ruler group, so a sample of either shows the store
-records them, and the other one's absence is then a zero. With no sample of
-either in the window, `requestErrors.notRecordedYet` names them and the table
-carries no figure: the store does not record them yet, or it counted nothing,
-and the answer says they are not recorded yet, never zero. They carry no raw
+A series with no sample in the window is named in
+`requestErrors.notRecordedYet` and adds no column, total or sum (`metAnError`
+needs both): the store does not record it yet, or it counted nothing, and the
+answer says it is not recorded yet, never zero. Neither carries a raw
 fallback. The two reads go beside the counts asked for and spend none of the
 run's eight. A window longer than a day that has request errors also reads
 whether the group recorded anything in its first day; when it did not, the
