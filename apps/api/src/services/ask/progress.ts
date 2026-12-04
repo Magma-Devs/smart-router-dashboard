@@ -6,6 +6,8 @@ const RECORDED: Record<string, string> = {
   "smartrouter_final_failures:count1m": "failure counts",
   "smartrouter_transactions:count1m": "transaction counts",
   "smartrouter_warn_error_lines:count1m": "warning and error counts",
+  "smartrouter_relay_errors:count1m": "request error counts",
+  "smartrouter_relay_first_failed_attempt:count1m": "recovered request counts",
   "smartrouter_log_lines:count1m": "log line counts",
   "smartrouter_log_bytes:sum1m": "log volume",
   "smartrouter_host_log_lines:count1m": "host log counts",

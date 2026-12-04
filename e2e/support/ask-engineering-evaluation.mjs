@@ -107,6 +107,8 @@ const metricNames = [
   "smartrouter_final_failures:count1m",
   "smartrouter_transactions:count1m",
   "smartrouter_warn_error_lines:count1m",
+  "smartrouter_relay_errors:count1m",
+  "smartrouter_relay_first_failed_attempt:count1m",
 ];
 const receipts = [];
 const answers = [];
@@ -324,6 +326,47 @@ function sourceData(operationId, parameters) {
       },
     };
   }
+  // Requests that met an error on ETH1: 3 failed (the recorded failures), 12
+  // node error replies and 25 recovered after a node error, 40 in all.
+  if (query.includes("smartrouter_relay_") && !operationId.endsWith("query_range"))
+    return {
+      status: "success",
+      data: {
+        resultType: "vector",
+        result: (query.includes("smartrouter_relay_errors")
+          ? [
+              [
+                {
+                  chain: "eth1",
+                  outcome: "no_answer",
+                  error_code: "PROTOCOL_CONNECTION_REFUSED",
+                  stop_reason: "AllProvidersExhausted",
+                },
+                "3",
+              ],
+              [
+                {
+                  chain: "eth1",
+                  outcome: "node_error",
+                  error_code: "NODE_RATE_LIMITED",
+                  stop_reason: "NonRetryableNodeError",
+                },
+                "12",
+              ],
+            ]
+          : [
+              [
+                {
+                  chain: "eth1",
+                  attempt_outcome: "node_error",
+                  attempt_error_code: "NODE_INTERNAL_ERROR",
+                },
+                "25",
+              ],
+            ]
+        ).map(([metric, value]) => ({ metric, value: [queriedAt, value] })),
+      },
+    };
   // Transactions over several outcome labels, so a total takes adding up: 391.
   if (query.includes("smartrouter_transactions:count1m") && !operationId.endsWith("query_range"))
     return {
