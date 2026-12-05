@@ -1,33 +1,21 @@
 /**
- * The Errors tab's request list - every request that hit an error, rebuilt
- * from the router's log lines: which upstream each try went to, what it
- * answered, whose reply went back, and why the router stopped. The counters
- * can't say any of it: they carry only {spec, apiInterface, method}, and the
- * router records a retry only once two of a request's tries have come back.
- * One it wanted to retry with no upstream left, or whose other try never
- * answered, is not in them at all.
+ * The Errors tab's request list - every request that hit an error, read from
+ * the `relay_end` event the router ends each one with (relay-end.ts): which
+ * upstream each try went to, what it answered, whose reply went back, and why
+ * the router stopped. The counters can't say any of it: they carry only
+ * {spec, apiInterface, method}, and the router records a retry only once two
+ * of a request's tries have come back. One it wanted to retry with no
+ * upstream left, or whose other try never answered, is not in them at all.
  *
- * A request is here when a try failed, when the router decided to retry it,
- * or when it gave up. A try the router called off ("context canceled") is not
- * a failure, and the router's own health and first relays are not requests:
- * no app sent them or waits on them. Lines read, besides the per-try lines
- * `triesOf` reads (router-log.ts):
- *
- *   Consumer received a new …                 when, and the method
- *   [StateMachine] policy.Decide              `action: retry`
- *   failed relay, insufficient results        the router got nothing usable
- *   Circuit breaker: all providers exhausted  it wanted another try, no upstream left
- *   [-] failed sending init relay             one of the router's own relays
- *
- * The router ends each request in one `relay_end` event (relay-end.ts), which
- * holds every try and how the request ended: a request with one is read from
- * it alone, and found by it too, at any log level. It is listed when a try or
- * the request failed - what the event read finds - so the list does not
- * change with the log level: a hedge nothing failed in is not on it. A request
- * the router couldn't parse, and a subscription request, are neither listed
- * nor counted, as the server-errors alert counts neither. A request without
- * its event (still in flight, or its event outside the read) is read from the
- * lines above, and its result is `unknown` until the event says.
+ * A request is listed when a try or the request failed - what the event read
+ * finds - so the list does not change with the router's log level. A try the
+ * router called off ("context canceled") is not a failure, and a hedge nothing
+ * failed in is not listed. A request the router couldn't parse, and a
+ * subscription request, are neither listed nor counted, as the server-errors
+ * alert counts neither. A request is listed once its event is written: one
+ * still in flight is in no list, and a look-up shows it with no end. The one
+ * other line read is the cross-validation quorum line (CV_NO_QUORUM), for the
+ * rule a request failed, which the event does not carry.
  */
 import type {
   ErrorRequestRow,
@@ -64,44 +52,21 @@ import type { ConfigurationService } from "./configuration.js";
 import { buildTxRows, isTransaction } from "./transactions.js";
 import {
   chainOf,
-  escapeRe,
+  firstSeen,
   inRawString,
   LABEL_TOKEN,
   lastWhere,
   linesOfLookup,
   LOOKUP_ID,
-  methodOf,
-  namesOf,
   onChain,
   ownRow,
   scrubUrls,
   str,
-  TRY_MSG,
-  triesOf,
   UpstreamIndex,
   withoutGuid,
   type RouterLine,
 } from "./router-log.js";
 import { ROUTER_MSG } from "./router-messages.js";
-
-export const ERROR_MSG = {
-  received: ROUTER_MSG.received,
-  ...TRY_MSG,
-  decide: ROUTER_MSG.decide,
-  noResults: ROUTER_MSG.noResults,
-  exhausted: ROUTER_MSG.exhausted,
-  initRelay: ROUTER_MSG.initRelay,
-} as const;
-
-/** The lines that put a request on the list - each one says something went wrong. */
-const FOUND_BY = [
-  ERROR_MSG.nodeErrorReply,
-  ERROR_MSG.nodeError,
-  ERROR_MSG.sendFailed,
-  ERROR_MSG.directFailed,
-  ERROR_MSG.decide,
-  ERROR_MSG.noResults,
-];
 
 /** Requests one read returns; `more` says when the range holds older ones. */
 export const ERROR_READ_CAP = 300;
@@ -110,16 +75,9 @@ const FAILED_SET: ReadonlySet<string> = new Set(FAILED_OUTCOMES);
 
 export { LOOKUP_ID } from "./router-log.js";
 
-/** A request's lines can come this long before the first one that finds it
- *  (its arrival) or after it (a try the router gave up on at its deadline). */
+/** A request's quorum line comes this long at most before its relay_end. */
 const REQUEST_SPAN_MS = 60_000;
 
-/**
- * One row per request that hit an error, newest first. `index` resolves a
- * request's chain from the mounted config when no line names it. `every`
- * keeps every request the lines hold - what a look-up by ID wants, for a
- * request that went fine as much as one that didn't.
- */
 /** The code a request the providers disagreed on ends with: the requests whose rule `CV_NO_QUORUM` carries. */
 const CV_FAILED_CODE = "PROTOCOL_HASH_CONSENSUS_ERROR";
 
@@ -154,51 +112,52 @@ function quorumOf(lines: RouterLine[]): ErrorRequestRow["quorum"] {
   };
 }
 
+/**
+ * One row per request that hit an error, newest first, each from its
+ * `relay_end`; a request without one in `lines` is no row. `index` resolves a
+ * request's chain from the mounted config when the event names none. `every`
+ * keeps every request with an event - what a look-up by ID wants, for a
+ * request that went fine as much as one that didn't.
+ */
 export function buildErrorRows(lines: RouterLine[], index: UpstreamIndex, every = false): ErrorRequestRow[] {
   const byGuid = new Map<string, RouterLine[]>();
   for (const l of lines) byGuid.set(l.guid, [...(byGuid.get(l.guid) ?? []), l]);
 
   const rows: ErrorRequestRow[] = [];
   for (const [guid, group] of byGuid) {
-    const ordered = [...group].sort((a, b) => a.tsMs - b.tsMs);
-    const event = lastWhere(ordered, isRelayEnd);
-    if (event) {
-      const row = rowOfEvent(event, guid, index, every);
-      if (row) {
-        const quorum = quorumOf(ordered);
-        rows.push(quorum ? { ...row, quorum } : row);
-      }
-      continue;
-    }
-    // No relay_end yet: the request is still in flight, or its event is outside the read.
-    const received = ordered.find((l) => l.message.startsWith(ERROR_MSG.received));
-    // The router's own relays (its health checks, the first relays of a chain)
-    // log no arrival, and no app waits on them.
-    if (!every && (ordered.some((l) => l.message === ERROR_MSG.initRelay) || !received)) continue;
-    const t0 = (received ?? ordered[0]!).tsMs;
-    const attempts = triesOf(ordered, t0);
-    const decidedRetry = ordered.some((l) => l.message === ERROR_MSG.decide && str(l.f.action) === "retry");
-    // Nothing went wrong so far: every "failure" was a try called off.
-    if (!every && !attempts.some((a) => a.outcome === "failed") && !decidedRetry) continue;
-
-    const sentBatches = new Set(attempts.filter((a) => a.outcome !== "skipped").map((a) => a.batch));
-    rows.push({
-      guid,
-      time: Math.round(t0),
-      ...chainOf(ordered, namesOf(ordered, attempts), index),
-      method: methodOf(received, ordered),
-      attempts,
-      result: "unknown",
-      resolvedBy: null,
-      retried: sentBatches.size > 1,
-      stopReason: null,
-      exhausted: ordered.some((l) => l.message.startsWith(ERROR_MSG.exhausted)),
-      totalMs: null,
-      error: null,
-      errorCode: null,
-    });
+    const event = lastWhere([...group].sort((a, b) => a.tsMs - b.tsMs), isRelayEnd);
+    if (!event) continue;
+    const row = rowOfEvent(event, guid, index, every);
+    if (!row) continue;
+    const quorum = quorumOf(group);
+    rows.push(quorum ? { ...row, quorum } : row);
   }
   return rows.sort((a, b) => b.time - a.time);
+}
+
+/**
+ * A request a look-up names whose `relay_end` it did not read: still in
+ * flight, or its event outside the read (`firstSeen`). Its result is
+ * `unknown`, with no method and no tries: those are on the event.
+ */
+function unendedRow(id: string, lines: RouterLine[], index: UpstreamIndex): ErrorRequestRow | null {
+  const seen = firstSeen(id, lines);
+  if (!seen) return null;
+  return {
+    guid: id,
+    time: seen.time,
+    ...chainOf(seen.lines, [], index),
+    method: "unknown",
+    attempts: [],
+    result: "unknown",
+    resolvedBy: null,
+    retried: false,
+    stopReason: null,
+    exhausted: false,
+    totalMs: null,
+    error: null,
+    errorCode: null,
+  };
 }
 
 /** Did any try go out, rather than every upstream being passed over? */
@@ -209,7 +168,7 @@ function rowOfEvent(e: RouterLine, guid: string, index: UpstreamIndex, every: bo
   if (!every && (!parsed(e) || isSubscription(e))) return null;
   const attempts = attemptsOf(e);
   const outcome = str(e.f.outcome);
-  let result: ErrorRequestRow["result"] = "unknown"; // an outcome schema 1 doesn't have
+  let result: ErrorRequestRow["result"] = "unknown"; // an outcome schema 2 does not have
   // A write no upstream settled: the Transactions tab's `unknown`. Still a
   // server error - the Failed requests card counts it, as the alert does.
   if (outcome === "write_unknown") result = "write-unknown";
@@ -326,13 +285,6 @@ export class ErrorRequestsService {
     return state;
   }
 
-  /** Upstreams the chain / config router declares; null when neither is asked for. */
-  private upstreamsFor(spec?: string, routerId?: string): string[] | null {
-    if (!spec && !routerId) return null;
-    const routers = this.routers().filter((r) => (!spec || r.spec === spec) && (!routerId || r.id === routerId));
-    return [...new Set(routers.flatMap((r) => r.nodes.map((n) => n.name)))];
-  }
-
   private readonly reads = new ListReads<ErrorRequestRow, ErrorRequestsReport>();
   private readonly counted = new Map<string, { at: number; result: FailedRequests }>();
   private readonly counting = new Map<string, Promise<FailedRequests>>();
@@ -444,12 +396,14 @@ export class ErrorRequestsService {
 
   /**
    * One request by its ID, its transaction hash or the caller's request id,
-   * whatever happened to it: every line the router wrote for it, as the same
-   * row the list shows. A value several requests carry answers with the
-   * newest and how many there are. A request ID that carries its second
-   * (v1.6.1 on) is read in its own minutes first; any other value reads every
-   * line in `range` - a month is a heavy read, so the caller widens the range
-   * on purpose rather than by default (`linesOfLookup`).
+   * whatever happened to it: the same row the list shows, from its
+   * `relay_end`. A value several requests carry answers with the newest and
+   * how many there are. A request ID that carries its second (v1.6.1 on) is
+   * read in its own minutes first; any other value reads every line in
+   * `range` - a month is a heavy read, so the caller widens the range on
+   * purpose rather than by default (`linesOfLookup`). A request with no
+   * `relay_end` in the read is a row with the result `unknown`
+   * (`unendedRow`).
    */
   async lookup(id: string, range: ReadRange): Promise<RequestLookup> {
     const loki = this.loki;
@@ -459,7 +413,7 @@ export class ErrorRequestsService {
     if (lines === null) return { ...unavailable("unreachable"), row: null, transaction: null };
     const index = new UpstreamIndex(this.routers());
     const rows = buildErrorRows(lines, index, true);
-    const row = rows[0] ?? null;
+    const row = rows[0] ?? unendedRow(id, lines, index);
     // A transaction's own row too, from the same lines: its send outcome and hash.
     const transaction = row ? buildTxRows(lines, index).find((t) => t.guid === row.guid) ?? null : null;
     return { available: true, row, transaction, ...(rows.length > 1 ? { matches: rows.length } : {}) };
@@ -487,20 +441,14 @@ export class ErrorRequestsService {
     if (endMs <= range.startMs) return none(true);
 
     return this.reads.get(range, before, [spec, routerId, upstream], async (last) => {
-      // A request writes several of these lines, so read a few per request.
-      // Called-off tries are left out here: they alone don't make an error.
-      // A chain, router or upstream narrows the read to those names, so the
-      // cap applies to what was asked for.
+      // A chain, router or upstream narrows the read, so the cap applies to what was asked for.
       const routers = this.routers();
       const router = routerId ? routers.find((r) => r.id === routerId) : undefined;
       // Where the streams carry the chain or the router as a label, read only theirs: exact, and
-      // Loki opens no other chain's chunks. Else narrow by the upstreams' names, as before.
+      // Loki opens no other chain's chunks. Else the chain the event names.
       const scoped = await this.scope(loki).narrow(router?.spec ?? spec, routerId);
       const selector = scoped ?? this.selector;
-      const names = upstream ? [upstream] : scoped ? undefined : this.upstreamsFor(spec, routerId);
       const chain = upstream || scoped ? undefined : (router?.spec ?? spec);
-      const alts = names?.filter(inRawString).map(escapeRe) ?? [];
-      const narrow = alts.length ? ` |~ \`${alts.join("|")}\`` : "";
       // A relay_end is one line per request and names its chain and its tries' upstreams.
       const eventNarrow = upstream
         ? inRawString(upstream) ? ` |= \`"upstream":"${upstream}"\`` : ""
@@ -511,18 +459,13 @@ export class ErrorRequestsService {
       const got = await readList(loki, selector, {
         finders: [
           {
-            query: `${selector} |~ \`${FOUND_BY.map(escapeRe).join("|")}\` !~ \`PROTOCOL_CONTEXT_CANCELED|context canceled\`${narrow}`,
-            limit: this.cap * 4,
-          },
-          {
             query: `${events} |= \`${RELAY_END}\` != \`"selection":"subscription"\` |~ \`"outcome":"(${WRONG_OUTCOMES.join("|")})"\`${eventNarrow} ${PARSED_PIPELINE}`,
             limit: this.cap,
           },
         ],
-        // A request found by its relay_end needs nothing more, but a failed
-        // cross-validation: its rule is on another line. One found by its
-        // lines needs the rest of them - and its relay_end, when it has one.
-        follow: { messages: [...Object.values(ERROR_MSG), RELAY_END, CV_NO_QUORUM], perGuid: 40, beforeMs: REQUEST_SPAN_MS, afterMs: REQUEST_SPAN_MS },
+        // A request is read from its relay_end alone, but a failed
+        // cross-validation: its rule is on the quorum line.
+        follow: { messages: [CV_NO_QUORUM], perGuid: 4, beforeMs: REQUEST_SPAN_MS, afterMs: REQUEST_SPAN_MS },
         needsRest: (end) => str(end.f.error_code) === CV_FAILED_CODE,
         cap: this.cap,
         rowsOf: (lines) => buildErrorRows(lines, index),

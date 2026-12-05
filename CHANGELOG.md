@@ -5,6 +5,31 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.98.0]
+
+### Changed
+
+- **The request views read each request from its `relay_end` alone
+  (MAG-6007).** The Transactions list, the Errors list and the request look-up
+  find every request by its `relay_end` and build every row from it: the time
+  is the event's less its `latency_ms`, the method its `method`, the tries its
+  `attempts`, a write its `stateful`. They no longer read the router's arrival
+  line (`Consumer received a new …`), `Choosing providers`, the per-try lines,
+  `[StateMachine] policy.Decide` or the give-up lines, so the router can log
+  those below `info`. The one other line read is the cross-validation quorum
+  line, for the rule a request failed, which the event does not carry.
+- **A request still in flight is listed once it ends.** Before its `relay_end`
+  it is in no list. A look-up of one shows it with no end, no method and no
+  tries, at its first line's time, or, with no line at all, at the second its
+  ID was minted while that is under five minutes ago. The Transactions tab's
+  look-up says so rather than calling it a request that isn't a transaction.
+- **A caller's request id or a transaction hash names a request on its
+  `relay_end` only.** A request ID still names it on any of its lines.
+- **A check that the views stay off those lines.** `router-messages.test.ts`
+  fails when a source of the api or the shared package spells any of them.
+- A router before v1.6.1, which writes no `relay_end`, has its requests in
+  neither list.
+
 ## [0.97.2]
 
 ### Fixed

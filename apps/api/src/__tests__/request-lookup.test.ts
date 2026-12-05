@@ -179,7 +179,8 @@ describe("looking a request up by a GUID that carries its second", () => {
     expect(await svc.lookup(TX_GUID, LAST_30D)).toMatchObject({ available: true, found: true, row: { guid: TX_GUID, outcome: "accepted", answeredBy: "node-b" } });
     expect(reads).toEqual([minutesOf(TX_SEC)]);
     expect(await svc.lookup(LUCKY, LAST_30M)).toEqual({ available: true, found: true, row: null }); // a read, found in the range
-    expect(await svc.lookup(mint(NOW_SEC - 60, 1), LAST_30M)).toEqual({ available: true, found: false, row: null });
+    // Minted a minute ago, with no line yet: in flight, its end not yet written.
+    expect(await svc.lookup(mint(NOW_SEC - 60, 1), LAST_30M)).toEqual({ available: true, found: true, row: null, noEnd: true });
     expect(reads.slice(1)).toEqual([minutesOf(LUCKY_SEC), [LAST_30M.startMs, LAST_30M.endMs], minutesOf(NOW_SEC - 60), [LAST_30M.startMs, LAST_30M.endMs]]);
   });
 });
