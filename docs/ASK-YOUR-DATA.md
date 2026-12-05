@@ -268,7 +268,7 @@ what it reads, out of order, or ending more than 5 minutes ahead) does not end
 the run: the tool answers it with an error, and the model reads again with a
 shorter window or several consecutive ones. Only a malformed input ends the run.
 
-`router_request_summary` reads the ruler's recorded per-minute counts over one window of up to 30 days: requests and failures, transactions (`measure=transactions`), or the router's warn and error log lines by chain and level with the 30 most frequent messages (`measure=errors`, `smartrouter_warn_error_lines:count1m`). Missing series stay
+`router_request_summary` reads the ruler's recorded per-minute counts over one window of up to 30 days: requests and failures, transactions (`measure=transactions`), or the errors (`measure=errors`). Missing series stay
 unknown, without a zero fallback. The model never sees the samples: the server
 adds them up into `table` (`summary-tables.ts`), rows and totals per chain, and
 each count's result carries only how many samples went into it. A table holds
@@ -289,6 +289,47 @@ counts read before the first turn carry the same split for the last hour and
 the last 24 hours. The tool's note and the prefetch note tell the model to
 report the customer's own as the customer's traffic. On a quiet chain the
 whole count can be the probe's.
+
+An errors summary reads two pictures, each in its own unit. The router's warn
+and error log lines (`smartrouter_warn_error_lines:count1m`) are `rows` by chain
+and level, and `detail` holds the 30 most frequent messages. The requests that
+met an error are `requestErrors`, read from each request's `relay_end` event
+through the fleet Loki ruler's `smartrouter-relay-errors` group (devops-magmadevs,
+`components/smart-router-fleet-loki/configs/recording-rules.yaml`):
+
+- `smartrouter_relay_errors:count1m` counts each request that did not end ok, by
+  `outcome`, `error_code` and `stop_reason`.
+- `smartrouter_relay_first_failed_attempt:count1m` counts each request with a
+  failed upstream attempt, once, by the first one. The summary reads it only
+  where `outcome="ok"`: the requests that ended ok after an attempt failed, a
+  retry or hedge that another upstream answered, or a write one copy of which
+  failed while another took it. A request that did not end ok is in the first
+  series already, so the two are never added whole.
+
+`requestErrors.rows` are per chain: `nodeError` (the node's error reply passed
+to the client), `noAnswer`, `writeUnknown`, `rejectedBeforeDispatch` and
+`routerError`, with `failed` their four router failures (what
+`smartrouter_final_failures:count1m` counts), `recovered`, and `metAnError`,
+every request counted once. `byClass` lists the requests that did not end ok by
+`outcome`, `errorCode` and `stopReason` (`AllProvidersExhausted` is the circuit
+breaker stopping a request); `recovered` lists the recovered ones by
+`attemptOutcome` and `attemptErrorCode`. Each list is capped like the table's
+rows; the totals add up every row. A failure the router restates in a warn or
+error line (`received node error reply from provider`, `Circuit breaker: all
+providers exhausted…`) is counted here from its `relay_end` event, at whatever
+level the router logs that line.
+
+The ruler writes no sample for a minute with nothing to count, and both
+series come from one group. A series with no sample in the window is a zero
+when the other has rows there, or when neither has but the group recorded in
+the 15 days before the window: one more read, at the window's start, spending
+none of the run's eight. Otherwise it is named in
+`requestErrors.notRecordedYet` and adds no column, total or sum (`metAnError`
+needs both), and the answer says it is not recorded yet, never zero. Neither
+carries a raw fallback. The two reads go beside the counts asked for and spend none of the
+run's eight. A window longer than a day that has request errors also reads
+whether the group recorded anything in its first day; when it did not, the
+result carries `requestErrorsWarning`.
 
 A transactions row reads `accepted`, `rejected`, `failedNeverSent`,
 `failedOnChain`, `unknown` and `total`, by `txResultOf`, the Transactions tab's
@@ -413,7 +454,8 @@ in the Transactions tab's own terms: the `relay_end` line filter
 (`smartrouter_transactions:count1m`, `smartrouter_final_{requests,failures}:count1m`)
 and how an outcome reads as accepted, rejected, failed on chain, failed or
 unknown (`txResultOf`). It sets the order for any count: the recorded series
-first, these four and `smartrouter_warn_error_lines:count1m`; raw log lines only
+first, these four, `smartrouter_warn_error_lines:count1m` and the two request
+error series; raw log lines only
 as the fallback, when a series has nothing for the window, for the newest two
 minutes, or for the lines themselves (`router_recent_requests`). A warn or error
 line is a log line, not a failed request. It also sets how an answer is written: plain sentences,

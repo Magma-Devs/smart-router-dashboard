@@ -319,3 +319,253 @@ describe("block table", () => {
     expect(table.totals.providers).toBe(8);
   });
 });
+
+describe("requests that met an error", () => {
+  // The cases of devops-magmadevs' relay error rule test, as the ruler records them on one chain,
+  // and a second chain whose node errors all ended ok on another upstream.
+  const failed = (outcome: string, error_code: string, stop_reason: string, value: number) =>
+    row({ chain: "eth1", outcome, error_code, ...(stop_reason ? { stop_reason } : {}) }, value);
+  const requestErrors = [
+    failed("node_error", "CHAIN_EXECUTION_REVERTED", "NonRetryableNodeError", 2),
+    failed("no_answer", "PROTOCOL_CONNECTION_REFUSED", "AllProvidersExhausted", 1),
+    failed("write_unknown", "PROTOCOL_CONTEXT_DEADLINE", "ProcessingTimeout", 1),
+    failed("no_answer", "NODE_RATE_LIMITED", "AllProvidersExhausted", 1),
+    failed("rejected_before_dispatch", "PROTOCOL_NO_PROVIDERS", "AllProvidersExhausted", 1),
+    failed("no_answer", "PROTOCOL_CONTEXT_DEADLINE", "ProcessingTimeout", 1),
+    failed("node_error", "NODE_SERVER_ERROR", "AllProvidersExhausted", 1),
+    failed("router_error", "PROTOCOL_RELAY_PROCESSING_FAILED", "", 1),
+    failed("no_answer", "NODE_SERVICE_UNAVAILABLE", "AllProvidersExhausted", 1),
+  ];
+  const recovered = [
+    row(
+      {
+        chain: "eth1",
+        attempt_outcome: "transport_error",
+        attempt_error_code: "PROTOCOL_CONNECTION_REFUSED",
+      },
+      1,
+    ),
+    row(
+      { chain: "eth1", attempt_outcome: "rate_limited", attempt_error_code: "NODE_RATE_LIMITED" },
+      1,
+    ),
+    row(
+      {
+        chain: "cosmoshub",
+        attempt_outcome: "node_error",
+        attempt_error_code: "NODE_INTERNAL_ERROR",
+      },
+      5,
+    ),
+  ];
+  const lines = [
+    { name: "errors", rows: [row({ chain: "eth1", level: "warn" }, 8)] },
+    { name: "error_messages", rows: [] },
+  ];
+
+  it("counts each request once: final outcomes, the failures among them, the recovered and all of them", () => {
+    const table = summaryTable("errors", [
+      ...lines,
+      { name: "request_errors", rows: requestErrors },
+      { name: "recovered_requests", rows: recovered },
+    ]);
+    expect(table.requestErrors!.rows).toEqual([
+      {
+        chain: "eth1",
+        nodeError: 3,
+        noAnswer: 4,
+        writeUnknown: 1,
+        rejectedBeforeDispatch: 1,
+        routerError: 1,
+        failed: 7,
+        recovered: 2,
+        metAnError: 12,
+      },
+      {
+        chain: "cosmoshub",
+        nodeError: 0,
+        noAnswer: 0,
+        writeUnknown: 0,
+        rejectedBeforeDispatch: 0,
+        routerError: 0,
+        failed: 0,
+        recovered: 5,
+        metAnError: 5,
+      },
+    ]);
+    // failed is the four failure outcomes, smartrouter_final_failures; a node error is a served reply.
+    expect(table.requestErrors!.totals).toEqual({
+      nodeError: 3,
+      noAnswer: 4,
+      writeUnknown: 1,
+      rejectedBeforeDispatch: 1,
+      routerError: 1,
+      failed: 7,
+      recovered: 7,
+      metAnError: 17,
+    });
+    expect(table.requestErrors!.byClass[0]).toEqual({
+      chain: "eth1",
+      outcome: "node_error",
+      errorCode: "CHAIN_EXECUTION_REVERTED",
+      stopReason: "NonRetryableNodeError",
+      requests: 2,
+    });
+    expect(table.requestErrors!.byClass).toHaveLength(9);
+    // A label the series does not write is left out, never "".
+    expect(table.requestErrors!.byClass).toContainEqual({
+      chain: "eth1",
+      outcome: "router_error",
+      errorCode: "PROTOCOL_RELAY_PROCESSING_FAILED",
+      requests: 1,
+    });
+    expect(
+      table.requestErrors!.byClass.filter((r) => r.stopReason === "AllProvidersExhausted"),
+    ).toHaveLength(5);
+    expect(table.requestErrors!.recovered[0]).toEqual({
+      chain: "cosmoshub",
+      attemptOutcome: "node_error",
+      attemptErrorCode: "NODE_INTERNAL_ERROR",
+      requests: 5,
+    });
+    expect(table.requestErrors!.notRecordedYet).toBeUndefined();
+    // The log lines keep their own rows, in their own unit.
+    expect(table.rows).toEqual([{ chain: "eth1", level: "warn", lines: 8 }]);
+    expect(table.totals).toEqual({ lines: 8 });
+  });
+
+  it("shows the failures with no warn or error line logged for them", () => {
+    const table = summaryTable("errors", [
+      { name: "errors", rows: [] },
+      { name: "error_messages", rows: [] },
+      { name: "request_errors", rows: requestErrors },
+      { name: "recovered_requests", rows: recovered },
+    ]);
+    expect(table.rows).toEqual([]);
+    expect(table.requestErrors!.totals).toMatchObject({ failed: 7, nodeError: 3, recovered: 7 });
+  });
+
+  it("says not recorded yet, never zero, while neither series has a sample", () => {
+    const table = summaryTable("errors", [
+      ...lines,
+      { name: "request_errors", rows: [] },
+      { name: "recovered_requests", rows: [] },
+    ]);
+    expect(table.requestErrors).toEqual({
+      rows: [],
+      totals: {},
+      byClass: [],
+      recovered: [],
+      notRecordedYet: ["request_errors", "recovered_requests"],
+    });
+    expect(JSON.stringify(table.requestErrors)).not.toMatch(/\d/);
+    expect(table.unavailable).toBeUndefined();
+  });
+
+  it("writes zero for one series with no sample beside the other's rows: the group recorded", () => {
+    const noRecovered = summaryTable("errors", [
+      { name: "request_errors", rows: requestErrors },
+      { name: "recovered_requests", rows: [] },
+    ]).requestErrors!;
+    expect(noRecovered.totals).toMatchObject({
+      failed: 7,
+      nodeError: 3,
+      recovered: 0,
+      metAnError: 10,
+    });
+    expect(noRecovered.rows[0]).toMatchObject({ chain: "eth1", recovered: 0, metAnError: 10 });
+    expect(noRecovered.recovered).toEqual([]);
+    expect(noRecovered.notRecordedYet).toBeUndefined();
+    const noFailures = summaryTable("errors", [
+      { name: "request_errors", rows: [] },
+      { name: "recovered_requests", rows: recovered },
+    ]).requestErrors!;
+    expect(noFailures.totals).toEqual({
+      nodeError: 0,
+      noAnswer: 0,
+      writeUnknown: 0,
+      rejectedBeforeDispatch: 0,
+      routerError: 0,
+      failed: 0,
+      recovered: 7,
+      metAnError: 7,
+    });
+    expect(noFailures.rows.map((r) => [r.chain, r.failed, r.recovered])).toEqual([
+      ["cosmoshub", 0, 5],
+      ["eth1", 0, 2],
+    ]);
+    expect(noFailures.byClass).toEqual([]);
+    expect(noFailures.notRecordedYet).toBeUndefined();
+  });
+
+  it("writes zero for both when neither has a sample but the group recorded before the window", () => {
+    const quiet = summaryTable("errors", [
+      { name: "request_errors", rows: [] },
+      { name: "recovered_requests", rows: [] },
+      { name: "request_errors_recorded", rows: [row({}, 2)] },
+    ]).requestErrors!;
+    expect(quiet).toEqual({
+      rows: [],
+      totals: {
+        nodeError: 0,
+        noAnswer: 0,
+        writeUnknown: 0,
+        rejectedBeforeDispatch: 0,
+        routerError: 0,
+        failed: 0,
+        recovered: 0,
+        metAnError: 0,
+      },
+      byClass: [],
+      recovered: [],
+    });
+    // Nothing before the window either: not recorded yet, never zero.
+    const unrecorded = summaryTable("errors", [
+      { name: "request_errors", rows: [] },
+      { name: "recovered_requests", rows: [] },
+      { name: "request_errors_recorded", rows: [] },
+    ]).requestErrors!;
+    expect(unrecorded.notRecordedYet).toEqual(["request_errors", "recovered_requests"]);
+    expect(JSON.stringify(unrecorded)).not.toMatch(/\d/);
+  });
+
+  it("names a failed read unavailable and adds no sum it is part of", () => {
+    const halfRead = summaryTable("errors", [
+      { name: "request_errors", rows: requestErrors },
+      { name: "recovered_requests", rows: null },
+    ]);
+    expect(halfRead.unavailable).toEqual(["recovered_requests"]);
+    expect(halfRead.requestErrors!.totals).toMatchObject({ failed: 7 });
+    expect(halfRead.requestErrors!.totals).not.toHaveProperty("recovered");
+    expect(halfRead.requestErrors!.totals).not.toHaveProperty("metAnError");
+    // One read failed and the other has nothing: unknown either way, never zero.
+    const unknown = summaryTable("errors", [
+      { name: "request_errors", rows: null },
+      { name: "recovered_requests", rows: [] },
+    ]);
+    expect(unknown.unavailable).toEqual(["request_errors"]);
+    expect(unknown.requestErrors!.notRecordedYet).toEqual(["recovered_requests"]);
+    expect(unknown.requestErrors!.totals).toEqual({});
+    const neither = summaryTable("errors", [
+      { name: "request_errors", rows: null },
+      { name: "recovered_requests", rows: null },
+    ]);
+    expect(neither.requestErrors).toBeUndefined();
+  });
+
+  it("caps each list to the table's rows, the totals still adding up every one", () => {
+    const table = summaryTable(
+      "errors",
+      [
+        { name: "request_errors", rows: requestErrors },
+        { name: "recovered_requests", rows: recovered },
+      ],
+      1,
+    );
+    expect(table.requestErrors!.rows).toHaveLength(1);
+    expect(table.requestErrors!.omittedRows).toBe(1);
+    expect(table.requestErrors!.byClass).toHaveLength(1);
+    expect(table.requestErrors!.recovered).toHaveLength(1);
+    expect(table.requestErrors!.totals).toMatchObject({ failed: 7, recovered: 7, metAnError: 17 });
+  });
+});
