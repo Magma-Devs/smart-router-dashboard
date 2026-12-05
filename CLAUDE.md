@@ -107,23 +107,28 @@ accounts off anyone who can reach the api can send through the routers;
 
 Loki (`LOKI_URL`, optional) feeds the **Transactions** tab, the
 **Errors** tab's request list and the Metrics page's **Failed requests** card. Prometheus holds totals, never one request, so
-each transaction or failed request is rebuilt from the router's own log lines,
-joined by the request GUID. The router ends each request in one `relay_end`
-event (`services/relay-end.ts`; contract: smart-router's
-`docs/RELAY-END-EVENT.md`), written at every log level with the chain, the
-method, the outcome and every try: a request that has one is read from it
-alone, and each tab finds requests by it. A request without one - still in
-flight, or its event outside the read - is read from its other lines
-(`services/transactions.ts` and `services/error-requests.ts` list them; what
-each try at each upstream did so far is `triesOf` in `services/router-log.ts`,
-shared by both), and its result is `unknown` until the event says. That
-wording is the router's, not an interface: every message the tabs match is in
-`ROUTER_MSG` (`services/router-messages.ts`), and `router-messages.test.ts`
-fails when no release the fleet runs writes one (see "Router messages" below).
-Order a request's lines by Loki's nanosecond timestamp, never by
+each transaction or failed request is read from the router's own log lines.
+The router ends each request in one `relay_end` event
+(`services/relay-end.ts`; contract: smart-router's `docs/RELAY-END-EVENT.md`),
+written at every log level with the chain, the method, the outcome and every
+try: each tab finds its requests by that event and reads each one from it
+alone. A row's time is the event's less its `latency_ms`, its method the
+event's `method`, its tries `attempts[]` (`upstream`, `batch`, `sent_ms`), and
+a write is `stateful`. The router's other lines of a request - its arrival,
+the choice of upstreams, each try's error, the relay policy's decisions - are
+read by neither tab, so the router can log them below `info`. The one other
+line read is the cross-validation quorum line, for the rule a request failed,
+which the event does not carry (see "Router messages" below). A request is
+listed once its event is written: one still in flight, or whose event is
+outside the read, is in no list. A look-up of one is a row with the result
+`unknown`, no method and no tries (`firstSeen` in `services/router-log.ts`:
+its first line's time, else, with no line at all, the second its ID was
+minted while that is under 5 minutes ago); the Transactions tab's look-up
+says it has no end yet (`noEnd`), since whether it is a transaction is on the
+event. Order a request's lines by Loki's nanosecond timestamp, never by
 arrival: the router writes several lines of one request in the same
 millisecond at different levels, and each level is its own Loki stream. A transaction
-is a request the spec marks `stateful:"1"` **or** a transaction method by name
+is a request the spec marks a write (`stateful: true` on its `relay_end`) **or** a transaction method by name
 (HYPERLIQUID's spec doesn't flag `eth_sendRawTransaction`). A transaction the router gave up on after sending it to a
 provider is `unknown` too (a provider may still have passed it on, the error
 rulebook's R-L); `failed` is kept for one sent nowhere. The tab words them by
@@ -162,11 +167,11 @@ from the logs; a store that doesn't answer the check answers `unreachable`
 rather than guess. A config router is read through its chain; on a chain other
 routers serve too, the recorded counts split it by `service_name`, and the
 logs, which can't, answer `shared-chain`. A router before smart-router v1.6.1
-writes no `relay_end`, so its transactions are in the list, as `unknown`, not
-in the chart.
+writes no `relay_end`, so its transactions are in neither the list nor the
+chart.
 
 Later routers add optional `relay_end` fields (smart-router's
-`docs/RELAY-END-EVENT.md`; schema 1 still, each absent when unknown, so an
+`docs/RELAY-END-EVENT.md`; schema 2 still, each absent when unknown, so an
 older router's events read as before): the transaction's `tx_hash`, its
 `tx_status` and `tx_error` where the send reply reports execution (Sui), the
 caller's `customer` (project id) and `request_id` / `task_id` / `tx_id`,
@@ -220,8 +225,8 @@ stream in memory, whatever the range asked. Each of those reads comes after the
 recorded counts it backs (the card's and the chart's), as before. A line
 written before the label existed carries none, so a read that reaches back
 past it, or a deployment whose agent sets no such label, keeps the plain
-selector. The per-try finders and the per-GUID follow-ups read every line,
-as they must.
+selector. The Errors list's follow-up for a failed cross-validation's quorum
+line, and a look-up, read every line, as they must.
 
 **Naming one router.** `service_name` carries the router id lower-cased: the
 chart labels a router's pods `app.smart-router-id: {{ $router.id | lower }}`
@@ -234,23 +239,20 @@ served row - names it through the `serviceName*` helpers in
 `services/stream-scope.ts`: the id lower-cased, and regex-escaped where it is
 matched by its end (`serviceNameMatcher`).
 
-A request's chain is the one its `relay_end` names, else the one its lines
-name (`chain_id` on an error line), else its router's: the log agent
-labels a router's stream `chain` (its pod's `app.smart-router-chain`, the
-spec lower-cased), and the Loki client keeps a stream's labels on its lines,
-so a request still in flight names its chain too. Only without that label is
-it the only chain serving every upstream it used - its tries and the pool
-the router chose from (`validAddresses`). One node name serves many chains,
+A request's chain is the one its `relay_end` names, else its router's: the
+log agent labels a router's stream `chain` (its pod's
+`app.smart-router-chain`, the spec lower-cased), and the Loki client keeps a
+stream's labels on its lines, so a request a look-up finds still in flight
+names its chain too. Only without that label is it the only chain serving
+every upstream it used. One node name serves many chains,
 so a name alone never decides it; with several candidates `spec` is null and
 `specs` lists them, and the row shows under each.
 
-The list opens grouped (`lib/error-groups.ts`): one line per chain, deciding error (the failed try whose answer went back, else the last failed try, else the request's own code), cause (`request` for a code the catalogue files under the request or the chain, or an undetermined USER_ one - a CHAIN_ code can be a provider's, `every-provider` for two or more providers with that error, `all-failed` for two or more with different ones - pinned first - else the provider; the cache is not a provider) and whether the client got it, a request with no end logged apart. Without a code the error is its message with ids, hashes and numbers blanked (`blankIds`, an HTTP status kept). It groups the rows loaded and states the times those reads cover (`coveredSpan`: from where they begin, the window's start once nothing older is left, to the end of the read); the bars share that span. A request is on the Errors tab's list when a try failed, when its relay
-policy decided to retry it (`[StateMachine] policy.Decide`, `action: retry`),
-or when the router gave up: a `relay_end` with an `outcome` of `no_answer`,
-`write_unknown`, `rejected_before_dispatch` or `router_error`, the
-server-errors alert's set. Such a request is listed when a
-try or the request failed - what its finder reads, so the list does not change
-with the log level. A request the router couldn't parse and a subscription
+The list opens grouped (`lib/error-groups.ts`): one line per chain, deciding error (the failed try whose answer went back, else the last failed try, else the request's own code), cause (`request` for a code the catalogue files under the request or the chain, or an undetermined USER_ one - a CHAIN_ code can be a provider's, `every-provider` for two or more providers with that error, `all-failed` for two or more with different ones - pinned first - else the provider; the cache is not a provider) and whether the client got it, a request with no end logged apart. Without a code the error is its message with ids, hashes and numbers blanked (`blankIds`, an HTTP status kept). It groups the rows loaded and states the times those reads cover (`coveredSpan`: from where they begin, the window's start once nothing older is left, to the end of the read); the bars share that span. A request is on the Errors tab's list when a try failed, or when the router
+gave up: a `relay_end` with an `outcome` of `no_answer`, `write_unknown`,
+`rejected_before_dispatch` or `router_error`, the server-errors alert's set.
+Such a request is listed when a try or the request failed - what its finder
+reads, so the list does not change with the log level. A request the router couldn't parse and a subscription
 request write the event too, and are neither listed nor counted, as the alert
 counts neither. A try the router **called off** (`context
 canceled` - another try had answered, or the client stopped waiting) is not a
@@ -502,11 +504,12 @@ example must be fired against a real endpoint before it ships.
 
 ### Router messages
 
-The request views match some of the router's log lines by their `message`, a
-wording the router may change in any release. Every message they match is a
-`ROUTER_MSG` entry (`apps/api/src/services/router-messages.ts`), never a
-literal at the match; `ROUTER_MSG_PREFIXES` names the ones matched by how a
-message starts.
+The request views read each request from its `relay_end` event, an interface.
+They match a router log line by its `message`, a wording the router may change
+in any release, only for a field the event does not carry: one line, the
+cross-validation quorum line, for the rule a request failed (`quorum`). Every
+message they match is a `ROUTER_MSG` entry
+(`apps/api/src/services/router-messages.ts`), never a literal at the match.
 
 **The fleet's router floor is v1.7.6:** every tenant runs v1.7.6 or later,
 and the check covers those releases only. `apps/api/router-messages/<tag>.tsv`
@@ -516,11 +519,16 @@ when:
 
 - an entry is written by none of them at a level a router at `info` ships
   (`info`, `warn`, `error`, `fatal`, `production`, or `any`);
-- a list the views match by holds a message that is not an entry;
 - a source of the api or the shared package spells a line no release from the
-  floor writes (`UNWRITTEN`, the regex form included).
+  floor writes (`UNWRITTEN`, the regex form included);
+- a source of the api or the shared package spells a line the views read from
+  `relay_end` instead (`NOT_READ`: the arrival, `Choosing providers` and its
+  fields, the per-try lines, `[StateMachine] policy.Decide`, the circuit
+  breaker and give-up lines), which the router may log below `info`;
+- a `NOT_READ` line is in none of the lists at any level: a release that logs
+  it at debug still lists it.
 
-A message matched outside `ROUTER_MSG` and not in `UNWRITTEN` is not seen. The
+A message matched outside `ROUTER_MSG` and in neither list is not seen. The
 release files are regenerated from the public smart-router repo, never
 hand-edited:
 
@@ -1093,12 +1101,12 @@ Every `/api/metrics/*` route also accepts **`router?`** — the router scope
 | `GET /api/metrics/websocket` | `window` | `WebSocketReport` - `emitted:false` + nulls until `ws_*` fires (first subscription). **No web consumer**; kept as a documented read surface |
 | `GET /api/metrics/query` | **`query`** (required) | Raw **instant** PromQL passthrough — `{ result }`. 400 without `query` |
 | `GET /api/config/routers` | — | `{ routers: RouterTopology[] }` — live topology from the mounted values file (either format), node URLs masked to scheme+host. Each endpoint also carries `index` (the handle the relay below resolves) + `directable` |
-| `GET /api/error-requests` | `window` **or** `from` + `to` (unix ms, in the past, ≤30 days; 400 otherwise), `before?`, `spec?`, `routerId?`, `upstream?` | `ErrorRequestsReport` - the Errors tab's request list, from the router's logs in Loki (not Prometheus): every request that hit an error, newest first - `attempts[]` in order (`upstream`, `batch` (tries sent together share one), `outcome` ∈ ok/failed/skipped/cancelled/no-result, `replied`, the router's `code` and `retryable` verdict, the node's `message` word for word, the router's `note`, `atMs` / `endMs`), `result` ∈ recovered/error-reply/failed/write-unknown/unknown (`write-unknown`: a write the router couldn't settle, or a transaction it gave up on after sending it to a provider - the Transactions tab's `unknown`; `unknown`: no `relay_end` in the logs read, so still in flight or its end outside the read), `resolvedBy`, `retried`, `stopReason` (the router's own), `exhausted`, `totalMs`, `error` (what the client got, for `failed` and `write-unknown`), `errorCode` (the request's own code from `relay_end`, e.g. `NODE_GATEWAY_TIMEOUT` on a `write-unknown`; null without one), the caller's fields where the router wrote them (`customer`, `requestId`, `taskId`, `txId`, `requestBytes`, `replyBytes`, `requestedBlock`, `seenBlock`) and a try's `nodeCode`, `quorum` on a request that failed cross-validation (`PROTOCOL_HASH_CONSENSUS_ERROR`: the rule it failed - `needed`, `answered`, `nodeErrors`, `reason`, and `agreed` / `asked` where the router wrote them - from the line the router writes beside the `relay_end`, the one other line the list reads of a request it found by its `relay_end`; absent when that line isn't in the logs read), `spec` (null + `specs` when its upstreams serve several chains). At most 300 requests per read, and at most `LOG_READ_BUDGET_BYTES` (4 GB) of logs, newest first: `more` + `nextBefore` say where to read on (`before=`). A chain or router narrows the read to its upstreams' names; `upstream` (an errors-over-time bar's) narrows it to that one and keeps the requests whose try there failed. Node urls in messages are cut to scheme+host. `available:false` + `reason` (`unconfigured` / `unreachable`) without `LOKI_URL` or when Loki doesn't answer. One read per key in flight on a process, its answer kept 15 s (a range that ended over a minute ago 5 minutes, a read Loki didn't answer 30 s); a poll of a page window reads only what is new since the last (see the Loki section) |
+| `GET /api/error-requests` | `window` **or** `from` + `to` (unix ms, in the past, ≤30 days; 400 otherwise), `before?`, `spec?`, `routerId?`, `upstream?` | `ErrorRequestsReport` - the Errors tab's request list, from each request's `relay_end` in Loki (not Prometheus): every request that hit an error, newest first, once its event is written - `attempts[]` in order (`upstream`, `batch` (tries sent together share one), `outcome` ∈ ok/failed/skipped/cancelled/no-result, `replied`, the router's `code` and `retryable` verdict, the node's `message` word for word, the router's `note`, `atMs` / `endMs`), `result` ∈ recovered/error-reply/failed/write-unknown/unknown (`write-unknown`: a write the router couldn't settle, or a transaction it gave up on after sending it to a provider - the Transactions tab's `unknown`; `unknown`: an outcome this dashboard doesn't know; on a look-up, no `relay_end` in the logs read, so still in flight or its end outside the read), `resolvedBy`, `retried`, `stopReason` (the router's own), `exhausted`, `totalMs`, `error` (what the client got, for `failed` and `write-unknown`), `errorCode` (the request's own code from `relay_end`, e.g. `NODE_GATEWAY_TIMEOUT` on a `write-unknown`; null without one), the caller's fields where the router wrote them (`customer`, `requestId`, `taskId`, `txId`, `requestBytes`, `replyBytes`, `requestedBlock`, `seenBlock`) and a try's `nodeCode`, `quorum` on a request that failed cross-validation (`PROTOCOL_HASH_CONSENSUS_ERROR`: the rule it failed - `needed`, `answered`, `nodeErrors`, `reason`, and `agreed` / `asked` where the router wrote them - from the line the router writes beside the `relay_end`, the one other line the list reads of a request it found by its `relay_end`; absent when that line isn't in the logs read), `spec` (null + `specs` when its upstreams serve several chains). At most 300 requests per read, and at most `LOG_READ_BUDGET_BYTES` (4 GB) of logs, newest first: `more` + `nextBefore` say where to read on (`before=`). A chain or router narrows the read to its streams, else to the chain the event names; `upstream` (an errors-over-time bar's) narrows it to the events that name it and keeps the requests whose try there failed. Node urls in messages are cut to scheme+host. `available:false` + `reason` (`unconfigured` / `unreachable`) without `LOKI_URL` or when Loki doesn't answer. One read per key in flight on a process, its answer kept 15 s (a range that ended over a minute ago 5 minutes, a read Loki didn't answer 30 s); a poll of a page window reads only what is new since the last (see the Loki section) |
 | `GET /api/error-requests/count` | `window`, `spec?`, `routerId?` | `FailedRequests` - `{ available, reason?, value, since? }`: client requests the router **could not serve** (nothing, or nothing usable, came back from the upstreams, so the router returned its own error, typically "insufficient results") in the window. Read from the counts the fleet Loki's ruler records once a minute into the tenant's metrics store (`smartrouter_final_failures:count1m`, the server-errors alert's count) while they are fresh (newest under 5 min; looked at once a minute): any window, one cheap read; a chain is `chain="<spec lower-cased>"`, a config router `service_name=~".+-<id lower-cased>"`, so a router on a shared chain has its own count unless another router id of the chain ends in its, compared lower-cased (`shared-chain`). When the recorded counts start inside the window, `since` (ISO) says where. Without them it counts the lines in Loki: each failed `relay_end` (parsed, not a subscription, `outcome` `no_answer` / `write_unknown` / `rejected_before_dispatch` / `router_error`, the alert's leg); a chain narrows it by the event's `chain`; a router on a shared chain answers `shared-chain`; a window heavier than `LOG_READ_BUDGET_BYTES` answers `too-large` - the count reads the whole window at once. A chain the values file doesn't serve is 0 without a read. Kept 30 s per window, chain and router, a failed read too, one read in flight per key. No metric has this number: `smartrouter_requests_{total,success,failed}_total` move once per TRY, and the one per-request series, the end-to-end latency histogram, is only observed on success. The Metrics page's "Failed requests" card |
-| `GET /api/requests/:guid` | `window` **or** `from` + `to` | `RequestLookup` - one request by its ID (the GUID the router puts in its errors), its transaction hash or the caller's request id (`tx_hash` / `request_id` on its `relay_end`), from its logs: the same row the Errors list shows, for ANY request - `result: "ok"` when nothing failed on the way - and, when it is a transaction, `transaction`: the Transactions tab's row for it (send outcome, hash, status), built from the same lines, so one read answers both. `matches` when several requests carry the value; `row` is the newest. `row: null` = not in the logs read. An ID from smart-router v1.6.1 on carries the second it was minted (`guidMintedSecond` in `@sr/shared`: the top 32 bits, taken when they fall from 30 days back to 5 minutes ahead): its lines are read from a minute before that second to 5 minutes after (`MINTED_SPAN_MS`, the router's longest default processing budget with room to spare), whatever the range, and that read answers once it holds the request's `relay_end`. Otherwise the range is read too, except a 30-day one: about 0.06% of older routers' random GUIDs decode to a plausible second, and the range finds those (`linesOfLookup` in `services/router-log.ts`). A transaction hash, a caller's request id or any other ID reads every line in the range, so the web offers it a 30-day read on purpose rather than by default; a v1.6.1 ID gets none, the look-up having read the logs where it was minted. 400 on a value that isn't plain characters (`LOOKUP_ID`: letters, digits, `_ - . : + = @`, up to 128) |
+| `GET /api/requests/:guid` | `window` **or** `from` + `to` | `RequestLookup` - one request by its ID (the GUID the router puts in its errors, on any of its lines), its transaction hash or the caller's request id (`tx_hash` / `request_id` on its `relay_end`, and only there), from its `relay_end`: the same row the Errors list shows, for ANY request - `result: "ok"` when nothing failed on the way - and, when it is a transaction, `transaction`: the Transactions tab's row for it (send outcome, hash, status), built from the same event, so one read answers both. `matches` when several requests carry the value; `row` is the newest. A request the read holds no `relay_end` of is a row with `result: "unknown"`, no method and no tries, at its first line's time - or, with no line at all, at the second its ID was minted while that is under `MINTED_SPAN_MS` ago (`firstSeen`): still in flight. `row: null` = not in the logs read. An ID from smart-router v1.6.1 on carries the second it was minted (`guidMintedSecond` in `@sr/shared`: the top 32 bits, taken when they fall from 30 days back to 5 minutes ahead): its lines are read from a minute before that second to 5 minutes after (`MINTED_SPAN_MS`, the router's longest default processing budget with room to spare), whatever the range, and that read answers once it holds the request's `relay_end`. Otherwise the range is read too, except a 30-day one: about 0.06% of older routers' random GUIDs decode to a plausible second, and the range finds those (`linesOfLookup` in `services/router-log.ts`). A transaction hash, a caller's request id or any other ID reads every line in the range, so the web offers it a 30-day read on purpose rather than by default; a v1.6.1 ID gets none, the look-up having read the logs where it was minted. 400 on a value that isn't plain characters (`LOOKUP_ID`: letters, digits, `_ - . : + = @`, up to 128) |
 | `GET /api/transactions` | `window` **or** `from` + `to` (unix ms, in the past, ≤30 days; 400 otherwise), `before?`, `spec?`, `routerId?` | `TransactionsReport` - the Transactions tab, from the router's logs in Loki (not Prometheus): `rows` (newest first: time, chain, method, `attempts` - every upstream it went to and what each answered, the same shape as a retried request's tries - `answeredBy`, `replyMs`, `outcome` ∈ accepted/rejected/failed/failed-on-chain/unknown, `error`, `note`, and where the router wrote them `txHash`, `txStatus`, `txError` and the caller's fields - `customer`, `requestId`, `taskId`, `txId`, `requestBytes`, `replyBytes`, `requestedBlock`, `seenBlock`; a try's `nodeCode`), totals by result, with `failedOnChain` (no success rate: a refusal is usually the client's own mistake, so a rate would count it against the router). At most 500 transactions per read, and at most `LOG_READ_BUDGET_BYTES` (4 GB) of logs, and the numbers cover those: `more` + `nextBefore` say where to read on (`before=`), the same paging as `/api/error-requests`. `available:false` without `LOKI_URL` or when Loki doesn't answer. Value and finality are not here: the logs cut long bodies short, and finality needs the chain. Kept and polled as `/api/error-requests` is |
 | `GET /api/transactions/over-time` | `window`, `spec?`, `routerId?` | `TransactionsOverTime` - the Transactions tab's chart: `grid` (the bars' end times, `bucketGrid`), `counts` (one count per bar for each result in the window: accepted/rejected/failed/unknown, and `failed-on-chain` where the send reply says the chain ran it and it failed), `asOf`, `source` (`recorded`: the store's `smartrouter_transactions:count1m`, the newest minutes from the logs; `logs`: counted from the router's logs, on a store without the fleet's ruler - no `smartrouter_final_requests:count1m` in the window; with the ruler, no series is no transactions), `partialFrom` (unix s from which the newest bars may be short: the logs didn't answer for the minutes the store doesn't hold yet). `available:false` + `reason` (`unconfigured` / `unreachable` - also when the store doesn't answer whether it has the ruler - / `shared-chain`: a router whose lines can't be told from another router's on its chain). Kept 30 s per window, chain and router, one read in flight per key |
-| `GET /api/transactions/:guid` | `window` **or** `from` + `to` | `TransactionLookup` - one transaction by its request ID, its hash or the caller's request id, the same row the Transactions tab shows, read as `GET /api/requests/:guid` reads it (a v1.6.1 ID in its own minutes first); `matches` when several requests carry the value (a resent transaction keeps its hash), `row` the newest. `found` with `row: null` = the ID is a request that isn't a transaction (the Errors tab's look-up shows it). 400 on a value that isn't plain characters (`LOOKUP_ID`) |
+| `GET /api/transactions/:guid` | `window` **or** `from` + `to` | `TransactionLookup` - one transaction by its request ID, its hash or the caller's request id, the same row the Transactions tab shows, read as `GET /api/requests/:guid` reads it (a v1.6.1 ID in its own minutes first); `matches` when several requests carry the value (a resent transaction keeps its hash), `row` the newest. `found` with `row: null` = the ID is a request that isn't a transaction (the Errors tab's look-up shows it), or, with `noEnd: true`, one with no `relay_end` in the logs read, as the Errors look-up's `unknown` row: whether it is a transaction is on that event. 400 on a value that isn't plain characters (`LOOKUP_ID`) |
 | `POST /api/upstreams/relay` | body: `{routerId, node, endpointIndex, transport?, httpMethod?, path?, body?}` | Fires ONE request straight at a configured upstream, router excluded — `{httpStatus, latencyMs, body, truncated, transport}`. The target is resolved from the values file, never taken from the caller; the resolved url is never returned and is scrubbed out of the upstream's own body. Upstream 4xx/5xx come back **200** with their status inside; 502/504 mean our hop failed. Off with `UPSTREAM_RELAY_ENABLED=false`. See [`docs/UPSTREAM-DIRECT-TEST.md`](docs/UPSTREAM-DIRECT-TEST.md) |
 | `POST /api/routers/relay` | body: `{routerId, iface, transport?, httpMethod?, path?, body?, selectProvider?, forceCacheRefresh?}` | Sends ONE request through a router from inside the deployment — `{httpStatus, latencyMs, body, truncated, transport, servedBy, retries, cvStatus, cvAgreeing, cvDisagreeing}`. Both auth modes: any signed-in role with accounts on, anyone who reaches the api with them off. The address is resolved from the values file (helm: the `<id>-router` Service on the chart's `300<N>` port; SR_CONFIG: `ROUTER_RELAY_HOST` + listen port), never taken from the caller; the path and query go on as written; only `router-select-provider` / `router-force-cache-refresh` are forwarded (HTTP only). Router 4xx/5xx come back **200** with the status inside; 502/504 mean our hop failed; 429 past the per-minute limit or with two relays already in flight, 503 with `ROUTER_RELAY_MAX_IN_FLIGHT` in flight. 404 with `ROUTER_RELAY_ENABLED=false`. See [`docs/ROUTER-RELAY.md`](docs/ROUTER-RELAY.md) |
 | `POST /api/routers/ws-probe` | body: `{routerId, iface, path?}` | `{online}` — whether the router listener's WebSocket upgrade opened from the api within 6 s. The drawer's `ws · online` tag. Same callers and the same switch as the relay |
@@ -1215,7 +1223,7 @@ API (`apps/api/src/config.ts` is the source of truth):
 | `INCIDENT_POD_MAX` | `10` | reports per api process per 5 minutes, every caller together — keeps a flood far below IRM's organisation budget (900 / 5 min), which fleet alerts share |
 | `LOKI_URL` | unset | Loki holding the router's logs, for the Transactions tab, the Errors tab's request list and the Failed requests card. Unset ⇒ they say they can't read them (`available:false`). Compose sets `http://loki:3100` (the `logs` profile). Read from the live env, so tests can set it |
 | `LOKI_TIMEOUT_MS` | `60000` | per-query abort — a day of router lines on a shared Loki takes seconds per read; keep it under the edge's cut (Cloudflare: 100 s) |
-| `LOKI_ROUTER_SELECTOR` | `{component="router"}` | LogQL stream selector for the router's lines - the label the fleet's log agent and the compose promtail both put on them; set it only where the router's streams carry other labels. smart-router v1.6.1 and later write `relay_end` at every log level; an older router must log at `info` |
+| `LOKI_ROUTER_SELECTOR` | `{component="router"}` | LogQL stream selector for the router's lines - the label the fleet's log agent and the compose promtail both put on them; set it only where the router's streams carry other labels. smart-router v1.6.1 and later write `relay_end` at every log level, which is all the request views read of a request: a router before v1.6.1 writes none, and its requests are in neither list |
 | `LOKI_USERNAME` / `LOKI_PASSWORD` | unset | basic auth for Loki, sent only when both are set - e.g. a per-tenant read path that pins the org from the credential |
 | `LOKI_ORG_ID` | unset | sent as `X-Scope-OrgID`, for a Loki that takes the org from the client; unset sends no header |
 | `USAGE_ANALYTICS` | managed: on · onprem: off | usage data (MAG-5373): `on` / `off`. Only with accounts on (`AUTH_MODE=enabled`): with them off it is off whatever this says. On, `GET /api/usage/config` hands every signed-in browser what it starts Mixpanel's browser SDK with, the project token included; the browser starts the SDK only after the consent banner's Accept. Off without `MIXPANEL_TOKEN`. See [`docs/USAGE-DATA.md`](docs/USAGE-DATA.md) |

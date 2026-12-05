@@ -3,17 +3,17 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../app.js";
 import { buildTxRows, NOTE, summarize, TransactionsService } from "../services/transactions.js";
 import type { RouterTopology } from "@sr/shared";
-import { onChain, parseRouterLine, UpstreamIndex, type RouterLine, type UpstreamInfo } from "../services/router-log.js";
+import { MINTED_SPAN_MS, onChain, parseRouterLine, UpstreamIndex, type RouterLine, type UpstreamInfo } from "../services/router-log.js";
 import { LokiClient, msToNs, type LokiLine } from "../services/loki-client.js";
 import type { ConfigurationService } from "../services/configuration.js";
 import { LOG_READ_BUDGET_BYTES } from "../services/read-range.js";
 
 /* Router log lines as a live router wrote them (smart-router :main,
-   2026-09-27), cut down to the fields the tab reads. Every fixture except
+   2026-09-27), cut down to the fields they carry. Every fixture except
    ETH_ACCEPTED and IN_FLIGHT is a real capture: accepting a transaction needs a
    funded, signed one, so that path follows the captured shape instead. A
-   request's relay_end, which ends it, is in TX_ENDS: without it a transaction
-   reads as one still in flight. */
+   request's relay_end, which ends it, is in TX_ENDS: the tab reads a
+   transaction from it alone, and its other lines change nothing. */
 const at = (tsMs: number, fields: Record<string, string>): LokiLine => ({ tsMs, line: JSON.stringify(fields) });
 /** A request's `relay_end`, as the router writes it at the request's end (smart-router's docs/RELAY-END-EVENT.md). */
 const ev = (tsMs: number, fields: Record<string, unknown>): LokiLine => ({
@@ -111,7 +111,7 @@ const IN_FLIGHT = [
 ];
 
 const NODE_REFUSAL = "Request of eth_sendRawTransaction failed with: typed transaction has unknown type: 0";
-// The relay_end of each transaction the service reads; HL_REJECTED's is left out, so it is found by its method name and read by its GUID.
+// The relay_end of each transaction the service reads. HL_REJECTED's says `stateful:false`: its method name makes it a transaction.
 const TX_ENDS = [
   ev(1103, {
     GUID: "9946532266546017239", method: "eth_sendRawTransaction", chain: "ETH1", outcome: "node_error", stop_reason: "Stateful", served_by: "eth-mevblocker", status: 200, has_reply: true, latency_ms: 103,
@@ -130,7 +130,14 @@ const TX_ENDS = [
     error_code: "NODE_INTERNAL_ERROR", error: "failed relay, insufficient results ErrMsg: HTTP 500 500: Internal node error {GUID:6955311520133973510}",
     attempts: [{ upstream: "btc-publicnode", outcome: "transport_error", error_code: "NODE_INTERNAL_ERROR", node_code: 500, message: "HTTP 500 500: Internal node error", retryable: true, batch: 0, sent_ms: 1, latency_ms: 277, returned_to_client: false }],
   }),
+  ev(6290, {
+    GUID: "10227923066219274059", stateful: false, selection: "stateless", method: "eth_sendRawTransaction", chain: "HYPERLIQUID", outcome: "node_error", stop_reason: "NonRetryableNodeError",
+    served_by: "hyperliquid-official", status: 200, has_reply: true, latency_ms: 290, error_code: "USER_INVALID_PARAMS", error: "failed to decode signed transaction",
+    attempts: [{ upstream: "hyperliquid-official", outcome: "node_error", error_code: "USER_INVALID_PARAMS", message: "failed to decode signed transaction", retryable: false, batch: 0, sent_ms: 0, latency_ms: 273, returned_to_client: true }],
+  }),
 ];
+// SOL_READ's relay_end: a read, never a row.
+const READ_END = ev(3093, { GUID: "13101775707732352358", stateful: false, selection: "stateless", method: "getSlot", chain: "SOLANA", outcome: "ok", served_by: "sol-solana-labs", status: 200, has_reply: true, latency_ms: 93 });
 const txEndOf = (guid: string) => TX_ENDS.filter((l) => l.line.includes(`"GUID":"${guid}"`));
 
 const ALL = [...ETH_REJECTED, ...SOL_REJECTED, ...SOL_READ, ...ETH_ACCEPTED, ...BTC_FAILED, ...HL_REJECTED, ...COSMOS_REPLIED, ...IN_FLIGHT];
@@ -149,31 +156,31 @@ const indexOf = (ups: Record<string, UpstreamInfo>) =>
     Object.entries(ups).map(([name, u]) => ({ id: name, spec: u.spec, nodes: [{ name, endpoints: u.interfaces.map((i) => ({ interface: i })) }] })) as unknown as RouterTopology[],
   );
 const rowsOf = (ls: LokiLine[]) => buildTxRows(parse(ls), indexOf(UPSTREAMS));
-const byGuid = (guid: string) => rowsOf(ALL).find((r) => r.guid === guid);
 
-describe("transactions without their relay_end, from the router's lines", () => {
+describe("a transaction is read from its relay_end alone", () => {
+  it("the router's other lines change no row: every line, or the relay_end lines alone, read the same", () => {
+    expect(rowsOf([...ALL, ...TX_ENDS, READ_END])).toEqual(rowsOf([...TX_ENDS, READ_END]));
+    expect(rowsOf([...ALL, ...TX_ENDS, READ_END].reverse())).toEqual(rowsOf([...TX_ENDS, READ_END]));
+  });
+
   it("a transaction is a write by the spec or a transaction method by name - reads are left out", () => {
-    expect(rowsOf(ALL).map((r) => r.guid)).toEqual([
-      "333", "6810719827514354696", "10227923066219274059", "6955311520133973510",
-      "111", "6778780533849190198", "9946532266546017239", // newest first
+    expect(rowsOf([...TX_ENDS, READ_END]).map((r) => r.guid)).toEqual([
+      "10227923066219274059", "6955311520133973510", "111", "9946532266546017239", // newest first
     ]);
   });
 
-  it("each try so far, in the node's own words - and how it ended is unknown", () => {
-    expect(byGuid("9946532266546017239")).toEqual({
-      guid: "9946532266546017239",
-      time: 1000,
+  it("each row's time, method, tries and write flag are the event's: its time less latency_ms, method, attempts, stateful", () => {
+    expect(rowsOf(TX_ENDS).find((r) => r.guid === "111")).toMatchObject({
+      time: 4000,
       spec: "ETH1",
       method: "eth_sendRawTransaction",
-      attempts: [{
-        upstream: "eth-mevblocker", batch: 0, outcome: "failed", replied: false, code: "NODE_SERVER_ERROR", retryable: null,
-        message: NODE_REFUSAL, note: null, atMs: 3, endMs: 87,
-      }],
-      answeredBy: null,
-      replyMs: null,
-      outcome: "unknown",
-      error: null,
-      note: NOTE.noEnd,
+      attempts: [
+        { upstream: "eth-publicnode", batch: 0, outcome: "failed", atMs: 2, endMs: 190 },
+        { upstream: "eth-tenderly", batch: 0, outcome: "ok", replied: true, atMs: 2, endMs: 150 },
+      ],
+      outcome: "accepted",
+      answeredBy: "eth-tenderly",
+      replyMs: 150,
     });
   });
 
@@ -182,82 +189,44 @@ describe("transactions without their relay_end, from the router's lines", () => 
     expect(row).toMatchObject({ outcome: "rejected", answeredBy: "eth-mevblocker", replyMs: 103, error: { code: "NODE_SERVER_ERROR", message: NODE_REFUSAL }, note: null });
   });
 
-  it("every upstream of a broadcast: sent together, each with its own answer and when it came", () => {
-    expect(byGuid("6778780533849190198")?.attempts).toEqual([
-      {
-        upstream: "sol-solana-labs", batch: 0, outcome: "failed", replied: false, code: "USER_INVALID_PARAMS", retryable: null,
-        message: "failed to deserialize solana_transaction::versioned::VersionedTransaction: Attempting to read 32 bytes", note: null, atMs: 1, endMs: 79,
-      },
-      {
-        upstream: "sol-publicnode", batch: 0, outcome: "failed", replied: false, code: "USER_INVALID_REQUEST", retryable: null,
-        message: "unable to decode tx.Message: unable to decode mx.RecentBlockhash: short buffer", note: null, atMs: 1, endMs: 180,
-      },
-    ]);
-    expect(byGuid("6778780533849190198")).toMatchObject({ spec: "SOLANA", method: "sendTransaction" }); // read from a body the router cut short
-  });
-
-  it("a node error written only as 'Relay received a node error' is still the try's failure, in the node's words", () => {
-    const nodeErrorOnly = ETH_REJECTED.map((l) =>
-      l.line.includes("received node error reply from provider")
-        ? at(l.tsMs, {
-            GUID: "9946532266546017239",
-            Error: NODE_REFUSAL,
-            provider: "{ProviderAddress:eth-mevblocker ProviderReputationSummary:0 ProviderStake:0 ProviderGroup:mevblocker}",
-            Request: "eth_sendRawTransaction",
-            message: "Relay received a node error",
-          })
-        : l,
-    );
-    expect(rowsOf(nodeErrorOnly)[0]?.attempts[0]).toMatchObject({ outcome: "failed", replied: false, code: null, message: NODE_REFUSAL });
-  });
-
   it("finds a transaction by its method when the spec doesn't mark it a write", () => {
-    expect(byGuid("10227923066219274059")).toMatchObject({ spec: "HYPERLIQUID", outcome: "unknown" });
+    expect(rowsOf(TX_ENDS).find((r) => r.guid === "10227923066219274059")).toMatchObject({ spec: "HYPERLIQUID", outcome: "rejected" });
   });
 
-  it("unknown, with the reason, when the logs show no end", () => {
-    expect(byGuid("6810719827514354696")).toMatchObject({
-      spec: "COSMOSHUB",
-      method: "unknown", // Tendermint RPC logs no received line
-      answeredBy: null,
-      outcome: "unknown",
-      note: NOTE.noEnd,
-    });
-    expect(byGuid("333")).toMatchObject({ outcome: "unknown", replyMs: null, error: null, note: NOTE.noEnd });
+  it("a transaction without its relay_end is no row: the list shows it once it ends", () => {
+    expect(rowsOf(ALL)).toEqual([]);
   });
 
   it("counts each result and gives no success rate", () => {
     const s = summarize(rowsOf([...ALL, ...TX_ENDS]));
-    expect(s).toMatchObject({ total: 7, accepted: 1, rejected: 1, failed: 0 });
+    expect(s).toMatchObject({ total: 4, accepted: 1, rejected: 2, failed: 0 });
     expect(s).not.toHaveProperty("successRate");
   });
 });
 
+/** A Loki stub that applies a query's own line filters, as regexes and substrings, newest first up to the limit. */
+function filteringLoki(lines: LokiLine[], relayEnd: boolean | null = null) {
+  const queries: string[] = [];
+  const loki = {
+    async labelValues() { return null; }, async hasStreams() { return relayEnd; }, async volume() { return 0; },
+    async queryRange(query: string, startMs: number, endMs: number, limit: number) {
+      queries.push(query);
+      const filters = [...query.matchAll(/(\|~|!~|\|=|!=) (`[^`]*`|"[^"]*")/g)].map(([, op, q]) => ({ op, text: q!.slice(1, -1) }));
+      const keep = (line: string) => filters.every(({ op, text }) =>
+        op === "|=" ? line.includes(text) : op === "!=" ? !line.includes(text) : op === "|~" ? new RegExp(text).test(line) : !new RegExp(text).test(line));
+      return lines
+        .filter((l) => l.tsMs >= startMs && l.tsMs < endMs && keep(l.line))
+        .sort((a, b) => b.tsMs - a.tsMs)
+        .slice(0, limit);
+    },
+  } as unknown as LokiClient;
+  return { loki, queries };
+}
+
+/** A recent request ID: the router's (v1.6.1 on) carries the second it was minted in its top 32 bits. */
+const mintedAgo = (ms: number) => ((BigInt(Math.floor((Date.now() - ms) / 1000)) << 32n) | 12345n).toString();
+
 describe("TransactionsService", () => {
-  /** A Loki stub for the four reads: writes by flag, methods by name, the
-   *  relay_end events, then every line of the GUIDs asked for - filtered, as
-   *  Loki does. */
-  function lokiStub(lines: LokiLine[], relayEnd: boolean | null = null) {
-    const queries: string[] = [];
-    const loki = {
-      async labelValues() { return null; }, async hasStreams() { return relayEnd; }, async volume() { return 0; },
-      async queryRange(query: string, startMs: number, endMs: number, limit: number) {
-        queries.push(query);
-        const asked = /`"GUID":"\(([^)]*)\)"`/.exec(query)?.[1]?.split("|");
-        if (asked) return lines.filter((l) => asked.some((g) => l.line.includes(`"GUID":"${g}"`)));
-        // A look-up: the request with that ID, or whose relay_end carries it as a hash or a caller's id.
-        const one = /\|~ `"\(GUID\|tx_hash\|request_id\)":"([^"]+)"`/.exec(query)?.[1]?.replace(/\\(.)/g, "$1");
-        if (one) return lines.filter((l) => ["GUID", "tx_hash", "request_id"].some((k) => l.line.includes(`"${k}":"${one}"`)));
-        // The two finding reads: newest first, in the range, at most `limit`.
-        const inRange = (ls: LokiLine[]) => ls.filter((l) => l.tsMs >= startMs && l.tsMs < endMs).sort((a, b) => b.tsMs - a.tsMs).slice(0, limit);
-        if (query.includes('|= `"event":"relay_end"`')) return inRange(lines.filter((l) => l.line.includes('"event":"relay_end"')));
-        if (query.includes('|= "Choosing providers"')) return inRange(lines.filter((l) => l.line.includes("Choosing providers") && l.line.includes('"stateful":"1"')));
-        if (query.includes('|= "Consumer received a new"')) return inRange(lines.filter((l) => l.line.includes("Consumer received") && /sendRawTransaction|sendTransaction|sendrawtransaction/.test(l.line)));
-        return [];
-      },
-    } as unknown as LokiClient;
-    return { loki, queries };
-  }
   const node = (name: string, iface = "jsonrpc") => ({ name, endpoints: [{ interface: iface }] });
   const configSvc = {
     getRouters: () => [
@@ -268,56 +237,50 @@ describe("TransactionsService", () => {
   const TXS = [...ETH_REJECTED, ...ETH_ACCEPTED, ...BTC_FAILED, ...HL_REJECTED, ...TX_ENDS];
   const RANGE = { startMs: 0, endMs: 100_000 };
 
-  it("finds transactions three ways, then reads every line of them by GUID", async () => {
-    const { loki, queries } = lokiStub(TXS);
+  it("finds transactions by their relay_end - a write by the flag, a transaction method by name - and reads no other line", async () => {
+    const { loki, queries } = filteringLoki(TXS);
     const r = await new TransactionsService(loki, '{service="router"}', configSvc).report(RANGE);
-    expect(queries[0]).toBe('{service="router"} |= "Choosing providers" |= `"stateful":"1"`');
-    expect(queries[1]).toContain('{service="router"} |= "Consumer received a new" |~ `(eth_sendRawTransaction|');
-    expect(queries[2]).toContain('{service="router"} |= `"event":"relay_end"`');
-    expect(queries[3]).toContain("10227923066219274059"); // found by method name only
-    expect(queries[3]).toContain('"event":"relay_end"'); // and its relay_end, had it one
-    expect(r).toMatchObject({ available: true, total: 4, accepted: 1, rejected: 1, failed: 0, more: false, nextBefore: null });
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain('{service="router"} |= `"event":"relay_end"` |~ `"stateful":true|"method":"');
+    expect(r).toMatchObject({ available: true, total: 4, accepted: 1, rejected: 2, failed: 0, more: false, nextBefore: null });
   });
 
-  it("where the log agent labels relay_end lines, only the relay_end finder reads their streams", async () => {
-    const { loki, queries } = lokiStub(TXS, true);
+  it("where the log agent labels relay_end lines, the finder reads only their streams", async () => {
+    const { loki, queries } = filteringLoki(TXS, true);
     const r = await new TransactionsService(loki, '{service="router"}', configSvc).report(RANGE);
-    expect(queries[0]).toBe('{service="router"} |= "Choosing providers" |= `"stateful":"1"`');
-    expect(queries[1]).toMatch(/^\{service="router"\} \|= "Consumer received a new"/);
-    expect(queries[2]).toMatch(/^\{service="router", relay_end="1"\} \|= `"event":"relay_end"`/);
-    expect(queries[3]).toMatch(/^\{service="router"\} /); // a GUID's every line
-    expect(r).toMatchObject({ available: true, total: 4, accepted: 1, rejected: 1, failed: 0 });
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toMatch(/^\{service="router", relay_end="1"\} \|= `"event":"relay_end"`/);
+    expect(r).toMatchObject({ available: true, total: 4, accepted: 1, rejected: 2, failed: 0 });
   });
 
-  it("a chain narrows the query to its upstreams, so the cap applies to that chain", async () => {
-    const { loki, queries } = lokiStub(TXS);
+  it("a chain narrows the read to the chain the event names, so the cap applies to that chain", async () => {
+    const { loki, queries } = filteringLoki(TXS);
     const r = await new TransactionsService(loki, '{service="router"}', configSvc).report(RANGE, "BTC");
-    expect(queries[0]).toContain('|~ `"chosenProviders":"([^"]*,)?(btc-publicnode)[,"]`');
+    expect(queries[0]).toMatch(/\|= `"chain":"BTC"`$/);
     expect(r.rows.map((x) => x.spec)).toEqual(["BTC"]);
   });
 
   it("reads the newest first, and says where to read on for the older ones", async () => {
-    const { loki } = lokiStub(TXS);
+    const { loki } = filteringLoki(TXS);
     const svc = new TransactionsService(loki, '{service="router"}', configSvc, 3);
     const first = await svc.report(RANGE);
     expect(first.rows.map((x) => x.guid)).toEqual(["10227923066219274059", "6955311520133973510", "111"]);
-    // Just past the newest line of the first transaction not kept, so the next read includes it.
-    expect(first).toMatchObject({ more: true, nextBefore: 4000.001, total: 3 });
+    // The read hit its line limit at 4150: the next read ends just past it, so it includes that line.
+    expect(first).toMatchObject({ more: true, nextBefore: 4150.001, total: 3 });
     const older = await svc.report(RANGE, undefined, undefined, first.nextBefore!);
-    // The first read hit its line limit at 4000, so the next one reads that
-    // line again: "111" comes back on the seam, and the list keeps it once.
+    // "111" comes back on the seam, and the list keeps it once.
     expect(older.rows.map((x) => x.guid)).toEqual(["111", "9946532266546017239"]);
     expect(older).toMatchObject({ more: false, nextBefore: null });
   });
 
   it("an exact range reads only that range", async () => {
-    const { loki } = lokiStub(TXS);
+    const { loki } = filteringLoki(TXS);
     const r = await new TransactionsService(loki, '{service="router"}', configSvc).report({ startMs: 4500, endMs: 5500 });
     expect(r.rows.map((x) => x.method)).toEqual(["sendrawtransaction"]);
   });
 
   it("looks one transaction up by its request ID; a request that isn't one is found, without a row", async () => {
-    const { loki, queries } = lokiStub([...TXS, ...SOL_READ]);
+    const { loki, queries } = filteringLoki([...TXS, ...SOL_READ, READ_END]);
     const svc = new TransactionsService(loki, '{service="router"}', configSvc);
     expect(await svc.lookup("9946532266546017239", RANGE)).toMatchObject({
       available: true, found: true, row: { method: "eth_sendRawTransaction", outcome: "rejected", answeredBy: "eth-mevblocker" },
@@ -327,54 +290,33 @@ describe("TransactionsService", () => {
     expect(await svc.lookup("424242", RANGE)).toEqual({ available: true, found: false, row: null });
   });
 
+  it("a request whose relay_end the read doesn't hold has no end yet: found, no row, and whether it is a transaction is not known", async () => {
+    const svc = new TransactionsService(filteringLoki(IN_FLIGHT).loki, '{service="router"}', configSvc);
+    expect(await svc.lookup("333", RANGE)).toEqual({ available: true, found: true, row: null, noEnd: true });
+    // No line at all: an ID minted within the processing budget is in flight; an older one is not found.
+    const none = new TransactionsService(filteringLoki([]).loki, '{service="router"}', configSvc);
+    expect(await none.lookup(mintedAgo(10_000), RANGE)).toEqual({ available: true, found: true, row: null, noEnd: true });
+    expect(await none.lookup(mintedAgo(MINTED_SPAN_MS + 60_000), RANGE)).toEqual({ available: true, found: false, row: null });
+  });
+
+  it("a caller's id names a request on its relay_end only", async () => {
+    // Another line carrying the caller's id: not how the look-up names a request.
+    const named = [at(1000, { GUID: "321", request_id: "client-7", message: "some line" })];
+    expect(await new TransactionsService(filteringLoki(named).loki, '{service="router"}', configSvc).lookup("client-7", RANGE)).toEqual({ available: true, found: false, row: null });
+  });
+
   it("an ID that could reach into the query is never sent", async () => {
-    const { loki, queries } = lokiStub(TXS);
+    const { loki, queries } = filteringLoki(TXS);
     const r = await new TransactionsService(loki, '{service="router"}', configSvc).lookup('1"} |= `x', RANGE);
     expect(r).toEqual({ available: true, found: false, row: null });
     expect(queries).toEqual([]);
-  });
-
-  /** 150 transactions in flight - more than one follow-up batch of GUIDs holds. */
-  const MANY = Array.from({ length: 150 }, (_, i) => {
-    const g = String(500_000 + i);
-    return [
-      at(10_000 + i * 10, { GUID: g, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":["0x00"]}', message: RECEIVED }),
-      at(10_001 + i * 10, { GUID: g, chosenProviders: "eth-tenderly", stateful: "1", message: "Choosing providers" }),
-    ];
-  }).flat();
-  /** The stub, with the GUID reads that ask for `lateGuid` never answered - Loki's timeout. */
-  const lateFor = (loki: LokiClient, lateGuid: (q: string) => boolean) => ({
-    async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; },
-    queryRange: (query: string, ...rest: [number, number, number, "forward" | "backward"]) =>
-      query.includes('"GUID":"(') && lateGuid(query) ? Promise.resolve(null) : loki.queryRange(query, ...rest),
-  }) as unknown as LokiClient;
-
-  it("a batch Loki doesn't answer leaves its transactions out and counts them - the other batches still show", async () => {
-    const { loki } = lokiStub(MANY);
-    // The second batch holds the 50 oldest: 500000..500049.
-    const batches: string[] = [];
-    const late = lateFor(loki, (q) => batches.push(q) > 0 && q.includes("|500000)"));
-    const r = await new TransactionsService(late, '{service="router"}', configSvc).report(RANGE);
-    expect(batches).toHaveLength(2);
-    expect(r).toMatchObject({ available: true, total: 100, unread: 50 });
-    expect(r.rows.map((x) => x.guid)).not.toContain("500000");
-    expect(r.rows[0]?.guid).toBe("500149");
-  });
-
-  it("every batch answering leaves no unread count; none answering is 'not available'", async () => {
-    const { loki } = lokiStub(MANY);
-    const all = await new TransactionsService(loki, '{service="router"}', configSvc).report(RANGE);
-    expect(all).toMatchObject({ available: true, total: 150 });
-    expect(all).not.toHaveProperty("unread");
-    const none = await new TransactionsService(lateFor(loki, () => true), '{service="router"}', configSvc).report(RANGE);
-    expect(none).toMatchObject({ available: false, reason: "unreachable", rows: [] });
   });
 
   it("no log store, or one that does not answer, is 'not available' - never 'no transactions'", async () => {
     expect((await new TransactionsService(null, '{service="router"}').report(RANGE)).available).toBe(false);
     const down = { async queryRange() { return null; }, async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; } } as unknown as LokiClient;
     expect((await new TransactionsService(down, '{service="router"}').report(RANGE)).available).toBe(false);
-    const { loki } = lokiStub([]);
+    const { loki } = filteringLoki([]);
     expect(await new TransactionsService(loki, '{service="router"}').report(RANGE)).toMatchObject({ available: true, total: 0, more: false });
   });
 });
@@ -460,11 +402,10 @@ describe("GET /api/transactions", () => {
         return Response.json({ status: "success", data: { resultType: "vector", result: [] } });
       }
       const q = url.searchParams.get("query") ?? "";
-      const lines = q.includes('`"GUID":"(') || q.includes('"(GUID|tx_hash|request_id)":"')
+      // A look-up reads every line of the request; the list's finder, its relay_end.
+      const lines = q.includes('"(GUID|tx_hash|request_id)":"')
         ? [...ETH_REJECTED, ...txEndOf("9946532266546017239")]
-        : q.includes('|= "Choosing providers"')
-          ? ETH_REJECTED.filter((l) => l.line.includes("Choosing providers"))
-          : [];
+        : q.includes('"event":"relay_end"') ? txEndOf("9946532266546017239") : [];
       return Response.json({ status: "success", data: { resultType: "streams", result: [{ stream: { service: "router" }, values: ns(lines) }] } });
     });
   });
@@ -509,8 +450,6 @@ describe("GET /api/transactions", () => {
 describe("a transaction the router could not settle", () => {
   it("nothing came back after it was sent: unknown, a provider may have passed it on, with the router's error", () => {
     const lines = [
-      at(1000, { GUID: "1", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":["0x00"]}', message: RECEIVED }),
-      at(1001, { GUID: "1", validAddresses: "eth-mevblocker,eth-tenderly", chosenProviders: "eth-mevblocker,eth-tenderly", stateful: "1", message: "Choosing providers" }),
       ev(11_002, {
         GUID: "1", method: "eth_sendRawTransaction", chain: "ETH1", outcome: "no_answer", stop_reason: "AllProvidersExhausted", served_by: "", status: 504, has_reply: false, latency_ms: 10_002,
         error: "failed relay, insufficient results",
@@ -531,38 +470,31 @@ describe("the chain of a transaction through a shared node name", () => {
     { id: "eth", spec: "ETH1", nodes: [node("publicnode"), node("eth-alchemy")] },
     { id: "base", spec: "BASE", nodes: [node("publicnode"), node("base-alchemy")] },
   ];
-  /** A transaction sent to the shared node, still in flight. */
-  const sent = (guid: string, pool: string) => [
-    at(5000, { GUID: guid, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":["0x"]}', message: RECEIVED }),
-    at(5001, { GUID: guid, validAddresses: pool, chosenProviders: "publicnode", stateful: "1", message: "Choosing providers" }),
+  /** A transaction sent to the shared node, whose event names no chain - as no router's does (the contract says always): the fallbacks. */
+  const sent = (guid: string, upstreams: string[]) => [
+    ev(5100, {
+      GUID: guid, method: "eth_sendRawTransaction", outcome: "write_unknown", latency_ms: 100, error_code: "PROTOCOL_CONTEXT_DEADLINE",
+      attempts: upstreams.map((upstream) => ({ upstream, outcome: "timeout", error_code: "PROTOCOL_CONTEXT_DEADLINE", batch: 0, sent_ms: 1, latency_ms: 99 })),
+    }),
   ];
 
-  it("is the chain its pool belongs to, and lists under that chain only", async () => {
-    const lines = sent("505", "publicnode,base-alchemy");
-    const [row] = buildTxRows(parse(lines), new UpstreamIndex(routers as unknown as RouterTopology[]));
+  it("is the chain its upstreams belong to", () => {
+    const [row] = buildTxRows(parse(sent("505", ["publicnode", "base-alchemy"])), new UpstreamIndex(routers as unknown as RouterTopology[]));
     expect(row).toMatchObject({ spec: "BASE", outcome: "unknown" });
-    const loki = {
-      async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; },
-      async queryRange(query: string) {
-        return query.includes("GUID") || query.includes("stateful") ? lines.filter((l) => query.includes("GUID") || l.line.includes("Choosing")) : [];
-      },
-    } as unknown as LokiClient;
-    const svc = new TransactionsService(loki, '{service="router"}', { getRouters: () => routers } as unknown as ConfigurationService);
-    expect((await svc.report({ startMs: 0, endMs: 100_000 }, "BASE")).rows.map((r) => r.guid)).toEqual(["505"]);
-    expect((await svc.report({ startMs: 0, endMs: 100_000 }, "ETH1")).rows).toEqual([]);
+    expect(onChain(row!, "BASE")).toBe(true);
+    expect(onChain(row!, "ETH1")).toBe(false);
   });
 
   it("with nothing to settle it, it stays open and lists under each chain it could be on", () => {
-    const [row] = buildTxRows(parse(sent("506", "publicnode")), new UpstreamIndex(routers as unknown as RouterTopology[]));
+    const [row] = buildTxRows(parse(sent("506", ["publicnode"])), new UpstreamIndex(routers as unknown as RouterTopology[]));
     expect(row).toMatchObject({ spec: null, specs: ["BASE", "ETH1"] });
     expect(onChain(row!, "BASE") && onChain(row!, "ETH1")).toBe(true);
   });
 
-  it("a write still in flight names its chain from its router's stream, not from its node", () => {
-    // Received and sent, no end yet: no line names the chain; the stream's label does.
-    const inFlight = sent("507", "publicnode").map((l) => ({ ...l, labels: { chain: "base" } }));
-    const [row] = buildTxRows(parse(inFlight), new UpstreamIndex(routers as unknown as RouterTopology[]));
-    expect(row).toMatchObject({ spec: "BASE", outcome: "unknown", note: NOTE.noEnd });
+  it("its router's stream names the chain, not its node", () => {
+    const labelled = sent("507", ["publicnode"]).map((l) => ({ ...l, labels: { chain: "base" } }));
+    const [row] = buildTxRows(parse(labelled), new UpstreamIndex(routers as unknown as RouterTopology[]));
+    expect(row).toMatchObject({ spec: "BASE", outcome: "unknown" });
     expect(row!.specs).toBeUndefined();
   });
 });
@@ -611,7 +543,7 @@ describe("a range too heavy for one read", () => {
       async queryRange(_q: string, startMs: number, endMs: number) { reads.push([startMs, endMs]); return []; },
     } as unknown as LokiClient;
     const r = await new TransactionsService(loki, '{service="router"}').report({ startMs: 0, endMs: 24 * HOUR });
-    expect(reads).toEqual([[18 * HOUR, 24 * HOUR], [18 * HOUR, 24 * HOUR], [18 * HOUR, 24 * HOUR]]);
+    expect(reads).toEqual([[18 * HOUR, 24 * HOUR]]);
     expect(r).toMatchObject({ available: true, rows: [], total: 0, more: true, range: { startMs: 0, endMs: 24 * HOUR } });
     expect(r.nextBefore).toBeCloseTo(18 * HOUR, 0);
   });

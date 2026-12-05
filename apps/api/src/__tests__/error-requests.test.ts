@@ -4,15 +4,16 @@ import { buildApp } from "../app.js";
 import { buildErrorRows, ErrorRequestsService } from "../services/error-requests.js";
 import { LOG_READ_BUDGET_BYTES, readRange, readStart, UNSIZED_READ_SPAN_MS } from "../services/read-range.js";
 import type { RouterTopology } from "@sr/shared";
-import { CANCELLED_NOTE, METHOD_REDACTED, methodOf, onChain, ownRow, parseRouterLine, scrubUrls, UpstreamIndex, type RouterLine, type UpstreamInfo } from "../services/router-log.js";
+import { MINTED_SPAN_MS, onChain, ownRow, parseRouterLine, scrubUrls, UpstreamIndex, type RouterLine, type UpstreamInfo } from "../services/router-log.js";
 import type { LokiClient, LokiLine } from "../services/loki-client.js";
 import type { ConfigurationService } from "../services/configuration.js";
 import { selectorMatches } from "./label-matchers.js";
 
 /* Router log lines as a live router wrote them (smart-router :main,
-   2026-09-27), cut down to the fields the table reads. Real captures unless
-   the comment says otherwise. Each request's relay_end, which ends it, is in
-   ENDS: without it a request reads as one still in flight. */
+   2026-09-27), cut down to the fields they carry. Real captures unless the
+   comment says otherwise. Each request's relay_end, which ends it, is in
+   ENDS: the list reads a request from it alone, and its other lines - the
+   arrival, the choice of upstreams, the per-try lines - change nothing. */
 const at = (tsMs: number, fields: Record<string, string>): LokiLine => ({ tsMs, line: JSON.stringify(fields) });
 /** A request's `relay_end`, as the router writes it at the request's end (smart-router's docs/RELAY-END-EVENT.md). */
 const ev = (tsMs: number, fields: Record<string, unknown>): LokiLine => ({
@@ -192,147 +193,46 @@ const indexOf = (ups: Record<string, UpstreamInfo>) =>
   );
 const rowsOf = (ls: LokiLine[]) => buildErrorRows(parse(ls), indexOf(UPSTREAMS));
 const ALL = [...PRUNED_THEN_OK, ...RATE_LIMITED_THEN_OK, ...ERROR_REPLY, ...FAILED, ...NO_CODE, ...NON_RETRYABLE, ...CALLED_OFF, ...INIT_RELAY, ...NOT_RETRIED];
-const row = (guid: string) => rowsOf(ALL).find((r) => r.guid === guid);
 
-describe("requests without their relay_end, from the router's per-try lines", () => {
-  it("a row per request that hit an error, newest first - retried or not; one that went fine is not a row", () => {
-    expect(rowsOf(ALL).map((r) => r.guid)).toEqual([
-      "1798399298462960308", "14201510179726267290", "7523410479464486944", "15972212763463815960", "555", "2933472877181550523",
+describe("a request is read from its relay_end alone", () => {
+  const everyRow = (ls: LokiLine[]) => buildErrorRows(parse(ls), indexOf(UPSTREAMS), true);
+
+  it("the router's other lines change no row: every line, or the relay_end lines alone, read the same", () => {
+    expect(rowsOf([...ALL, ...ENDS])).toEqual(rowsOf(ENDS));
+    expect(everyRow([...ALL, ...ENDS])).toEqual(everyRow(ENDS));
+    // In any order the log streams hand them over.
+    expect(rowsOf([...ALL, ...ENDS].reverse())).toEqual(rowsOf(ENDS));
+  });
+
+  it("a row per request that hit an error, newest first; one that went fine, or only called a try off, is not a row", () => {
+    expect(rowsOf(ENDS).map((r) => r.guid)).toEqual(["1798399298462960308", G, "15972212763463815960", "2933472877181550523"]);
+    // A look-up keeps every request with an event.
+    expect(everyRow(ENDS).map((r) => [r.guid, r.result])).toEqual([
+      ["444", "ok"], ["13101775707732352358", "ok"], ["1798399298462960308", "error-reply"], [G, "failed"], ["15972212763463815960", "recovered"], ["2933472877181550523", "recovered"],
     ]);
   });
 
-  it("each try so far in order: who failed, why, in the node's own words - and how it ended is unknown", () => {
-    expect(row("2933472877181550523")).toEqual({
-      guid: "2933472877181550523",
+  it("each row's time, method, tries and write flag are the event's: its time less latency_ms, method, attempts, stateful", () => {
+    expect(rowsOf(ENDS).find((r) => r.guid === "2933472877181550523")).toMatchObject({
       time: 1000,
       spec: "SOLANA",
       method: "getBlock",
       attempts: [
-        { upstream: "sol-publicnode", batch: 0, outcome: "failed", replied: false, code: "CHAIN_STATE_PRUNED", retryable: true, message: PRUNED_1000, note: null, atMs: 9, endMs: 119 },
-        { upstream: "sol-solana-labs", batch: 1, outcome: "no-result", replied: false, code: null, retryable: null, message: null, note: null, atMs: 121, endMs: null },
+        { upstream: "sol-publicnode", batch: 0, outcome: "failed", atMs: 9, endMs: 119 },
+        { upstream: "sol-solana-labs", batch: 1, outcome: "ok", replied: true, atMs: 121, endMs: 243 },
       ],
-      result: "unknown",
-      resolvedBy: null,
+      result: "recovered",
       retried: true,
-      stopReason: null,
-      exhausted: false,
-      totalMs: null,
-      error: null,
-      errorCode: null,
     });
   });
 
-  it("with its relay_end, a request is read from the event: who answered, and how it ended", () => {
-    const [r] = rowsOf([...PRUNED_THEN_OK, ...endOf("2933472877181550523")]);
-    expect(r).toMatchObject({ result: "recovered", resolvedBy: "sol-solana-labs", stopReason: "Success", totalMs: 243 });
-    expect(r?.attempts.map((a) => [a.upstream, a.outcome, a.replied])).toEqual([["sol-publicnode", "failed", false], ["sol-solana-labs", "ok", true]]);
+  it("a request without its relay_end is no row: the list shows it once it ends", () => {
+    expect(rowsOf(ALL)).toEqual([]);
+    expect(everyRow(ALL)).toEqual([]);
   });
 
-  it("a failure with no node reply gets the router's code and the raw error once, not twice", () => {
-    const r = row("15972212763463815960");
-    expect(r?.attempts).toEqual([
-      { upstream: "sol-solana-labs", batch: 0, outcome: "failed", replied: false, code: "NODE_RATE_LIMITED", retryable: true, message: RATE_LIMITED, note: null, atMs: 0, endMs: 64 },
-      { upstream: "sol-publicnode", batch: 1, outcome: "no-result", replied: false, code: null, retryable: null, message: null, note: null, atMs: 65, endMs: null },
-    ]);
-    expect(r?.result).toBe("unknown");
-  });
-
-  it("a circuit breaker line says it wanted another try and had no upstream left", () => {
-    const r = row("7523410479464486944");
-    expect(r?.exhausted).toBe(true);
-    expect(r?.attempts.map((a) => [a.upstream, a.outcome, a.replied, a.code])).toEqual([
-      ["sol-publicnode", "failed", false, "CHAIN_STATE_PRUNED"],
-      ["sol-solana-labs", "failed", false, "NODE_RATE_LIMITED"],
-    ]);
-  });
-
-  it("failed: cut off, passed over, then sent anyway - each try with the router's own reason", () => {
-    const behind = "154 blocks behind the chain head (up to 10 allowed)";
-    expect(row(G)).toEqual({
-      guid: G,
-      time: 4000,
-      spec: "ETH1",
-      method: "eth_gasPrice",
-      attempts: [
-        { upstream: "eth-mevblocker", batch: 0, outcome: "failed", replied: false, code: null, retryable: null, message: DEADLINE, note: null, atMs: 1, endMs: 30272 },
-        { upstream: "eth-tenderly", batch: 1, outcome: "skipped", replied: false, code: null, retryable: null, message: null, note: `Skipped: ${behind}.`, atMs: 1011, endMs: null },
-        {
-          upstream: "eth-tenderly", batch: 2, outcome: "failed", replied: false, code: "PROTOCOL_CONNECTION_TIMEOUT", retryable: true, message: TLS_TIMEOUT,
-          note: `Sent as a fallback, no other upstream available: ${behind}.`, atMs: 1011, endMs: 11232,
-        },
-      ],
-      result: "unknown",
-      resolvedBy: null,
-      retried: true,
-      stopReason: null,
-      exhausted: true,
-      totalMs: null,
-      error: null,
-      errorCode: null,
-    });
-  });
-
-  it("lines read in time order, whatever order the log streams hand them over", () => {
-    expect(rowsOf([...FAILED].reverse())).toEqual(rowsOf(FAILED));
-  });
-
-  it("a failure proves a passed-over try went out, even with the fallback lines missing", () => {
-    const noFallback = FAILED.filter((l) => !/stale fallback|stale endpoint batch/.test(l.line));
-    expect(rowsOf(noFallback)[0]?.attempts[2]).toMatchObject({
-      outcome: "failed",
-      message: TLS_TIMEOUT,
-      note: "Sent as a fallback despite the lag: 154 blocks behind the chain head (up to 10 allowed).",
-    });
-  });
-
-  it("a skip line without its lag still says why", () => {
-    const bare = FAILED.map((l) => ({ ...l, line: l.line.replace(/"lag":"154","threshold":"10",/, "") }));
-    expect(rowsOf(bare)[0]?.attempts[1]?.note).toBe("Skipped: behind the chain head this request needs.");
-  });
-
-  it("not retried: the router judged the error not retryable - still a row, with the node's words", () => {
-    expect(row("1798399298462960308")).toMatchObject({
-      spec: "ETH1",
-      method: "eth_getLogs",
-      result: "unknown",
-      resolvedBy: null,
-      retried: false,
-      exhausted: false,
-    });
-    expect(row("1798399298462960308")?.attempts).toEqual([{
-      upstream: "eth-publicnode", batch: 0, outcome: "failed", replied: false, code: "USER_INVALID_PARAMS", retryable: false,
-      message: "Archive requests require a personal token. Get one at: https://www.allnodes.com", note: null, atMs: 0, endMs: 81,
-    }]);
-  });
-
-  it("the router's own relays are not requests: no row, whatever failed", () => {
-    expect(rowsOf(INIT_RELAY)).toEqual([]);
-    // Without the init-relay line, no arrival still says the same.
-    expect(rowsOf(INIT_RELAY.filter((l) => !l.line.includes("init relay")))).toEqual([]);
-  });
-
-  it("a try the router called off is not a failure - alone it makes no row", () => {
-    expect(rowsOf(CALLED_OFF)).toEqual([]);
-    // Next to a retry decision it is a row, and the try says it was called off.
-    const decided = [...CALLED_OFF, at(9081.5, { GUID: "444", action: "retry", reason: "Default", batchNumber: "1", message: DECIDE })];
-    expect(rowsOf(decided)[0]?.attempts[0]).toMatchObject({ outcome: "cancelled", code: "PROTOCOL_CONTEXT_CANCELED", note: CANCELLED_NOTE });
-    expect(rowsOf(decided)[0]?.attempts[1]).toMatchObject({ outcome: "no-result", replied: false });
-  });
-
-  it("an error with no code shows the node's words - there is no 'unknown error'", () => {
-    expect(row("555")?.attempts[0]).toMatchObject({ outcome: "failed", code: null, message: PRUNED_1000 });
-  });
-
-  it("a request without its relay_end is unknown: still in flight, or its end outside the read", () => {
-    expect(rowsOf(PRUNED_THEN_OK)[0]).toMatchObject({ result: "unknown", totalMs: null, resolvedBy: null });
-  });
-
-  it("a keyed upstream URL in an error keeps only its scheme and host", () => {
-    const keyed = RATE_LIMITED_THEN_OK.map((l) =>
-      l.line.includes("direct RPC relay failed")
-        ? { ...l, line: l.line.replace(RATE_LIMITED, 'Post \\"https://solana.example.com/v2/SECRETKEY123?x=1\\": timeout') }
-        : l,
-    );
+  it("a keyed upstream URL in a try's message keeps only its scheme and host", () => {
+    const keyed = endOf("15972212763463815960").map((l) => ({ ...l, line: l.line.replace(RATE_LIMITED, 'Post \\"https://solana.example.com/v2/SECRETKEY123?x=1\\": timeout') }));
     const message = rowsOf(keyed)[0]?.attempts[0]?.message ?? "";
     expect(message).not.toContain("SECRETKEY123");
     expect(message).toContain("https://solana.example.com");
@@ -348,34 +248,29 @@ describe("scrubUrls", () => {
   });
 });
 
+/** A Loki stub that applies a query's own line filters, as regexes and substrings, newest first up to the limit. */
+function filteringLoki(lines: LokiLine[], relayEnd: boolean | null = null) {
+  const queries: string[] = [];
+  const loki = {
+    async labelValues() { return null; }, async hasStreams() { return relayEnd; }, async volume() { return 0; },
+    async queryRange(query: string, startMs: number, endMs: number, limit: number) {
+      queries.push(query);
+      const filters = [...query.matchAll(/(\|~|!~|\|=|!=) (`[^`]*`|"[^"]*")/g)].map(([, op, q]) => ({ op, text: q!.slice(1, -1) }));
+      const keep = (line: string) => filters.every(({ op, text }) =>
+        op === "|=" ? line.includes(text) : op === "!=" ? !line.includes(text) : op === "|~" ? new RegExp(text).test(line) : !new RegExp(text).test(line));
+      return lines
+        .filter((l) => l.tsMs >= startMs && l.tsMs < endMs && keep(l.line))
+        .sort((a, b) => b.tsMs - a.tsMs)
+        .slice(0, limit);
+    },
+  } as unknown as LokiClient;
+  return { loki, queries };
+}
+
+/** A recent request ID: the router's (v1.6.1 on) carries the second it was minted in its top 32 bits. */
+const mintedAgo = (ms: number) => ((BigInt(Math.floor((Date.now() - ms) / 1000)) << 32n) | 12345n).toString();
+
 describe("ErrorRequestsService", () => {
-  /** Loki answering the service's reads: the error lines in a range, then every line of those GUIDs. */
-  function lokiStub(lines: LokiLine[], relayEnd: boolean | null = null) {
-    const queries: string[] = [];
-    const found = ["received node error reply from provider", "Relay received a node error", "could not send relay to provider",
-      "direct RPC relay failed in goroutine", "[StateMachine] policy.Decide", "failed relay, insufficient results"];
-    const loki = {
-      async labelValues() { return null; }, async hasStreams() { return relayEnd; }, async volume() { return 0; },
-      async queryRange(query: string, startMs: number, endMs: number, limit: number) {
-        queries.push(query);
-        const asked = /`"GUID":"\(([^)]*)\)"`/.exec(query)?.[1]?.split("|");
-        if (asked) return lines.filter((l) => asked.some((g) => l.line.includes(`"GUID":"${g}"`)));
-        // A look-up: the request with that ID, or whose relay_end carries it as a hash or a caller's id.
-        const one = /\|~ `"\(GUID\|tx_hash\|request_id\)":"([^"]+)"`/.exec(query)?.[1]?.replace(/\\(.)/g, "$1");
-        if (one) return lines.filter((l) => ["GUID", "tx_hash", "request_id"].some((k) => l.line.includes(`"${k}":"${one}"`)));
-        // The relay_end finder finds none here: these cases find a request by its other lines, and read its relay_end with them.
-        if (query.includes('|= `"event":"relay_end"`')) return [];
-        const names = [...query.matchAll(/`([^`]*)`/g)][2]?.[1]?.split("|");
-        return lines
-          .filter((l) => l.tsMs >= startMs && l.tsMs < endMs)
-          .filter((l) => found.some((m) => l.line.includes(m)) && !/context canceled|PROTOCOL_CONTEXT_CANCELED/.test(l.line))
-          .filter((l) => !names || names.some((n) => l.line.includes(n)))
-          .sort((a, b) => b.tsMs - a.tsMs)
-          .slice(0, limit);
-      },
-    } as unknown as LokiClient;
-    return { loki, queries };
-  }
   const node = (name: string) => ({ name, endpoints: [{ interface: "jsonrpc" }] });
   const configSvc = {
     getRouters: () => [
@@ -386,60 +281,61 @@ describe("ErrorRequestsService", () => {
   const LINES = [...PRUNED_THEN_OK, ...RATE_LIMITED_THEN_OK, ...FAILED, ...NON_RETRYABLE, ...CALLED_OFF, ...NOT_RETRIED, ...ENDS];
   const RANGE = { startMs: 0, endMs: 100_000 };
 
-  it("finds requests by their error lines - called-off tries left out - then reads every line of them", async () => {
-    const { loki, queries } = lokiStub(LINES);
+  it("finds requests by their relay_end, and reads no other line of them", async () => {
+    const { loki, queries } = filteringLoki(LINES);
     const r = await new ErrorRequestsService(loki, '{service="router"}', configSvc).report(RANGE);
-    expect(queries[0]).toContain("received node error reply from provider|Relay received a node error|could not send relay to provider");
-    expect(queries[0]).toContain("!~ `PROTOCOL_CONTEXT_CANCELED|context canceled`");
-    expect(queries[1]).toContain('|= `"event":"relay_end"`');
-    expect(queries[2]).toContain('`"GUID":"(');
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain('|= `"event":"relay_end"`');
     expect(r).toMatchObject({ available: true, more: false, nextBefore: null });
     expect(r.rows.map((x) => [x.method, x.result])).toEqual([
       ["eth_getLogs", "error-reply"], ["eth_gasPrice", "failed"], ["getSlot", "recovered"], ["getBlock", "recovered"],
     ]);
   });
 
-  it("where the log agent labels relay_end lines, only the relay_end finder reads their streams", async () => {
-    const { loki, queries } = lokiStub(LINES, true);
+  it("where the log agent labels relay_end lines, the finder reads only their streams", async () => {
+    const { loki, queries } = filteringLoki(LINES, true);
     const r = await new ErrorRequestsService(loki, '{service="router"}', configSvc).report(RANGE);
-    expect(queries[0]).toMatch(/^\{service="router"\} \|~ /);
-    expect(queries[1]).toMatch(/^\{service="router", relay_end="1"\} \|= `"event":"relay_end"`/);
-    expect(queries[2]).toMatch(/^\{service="router"\} /); // a GUID's every line
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toMatch(/^\{service="router", relay_end="1"\} \|= `"event":"relay_end"`/);
     expect(r.rows).toHaveLength(4);
   });
 
-  it("a chain or a config router narrows the read to its upstreams, and keeps only its own requests", async () => {
-    const { loki, queries } = lokiStub(LINES);
+  it("a chain or a config router narrows the read to the chain the event names, and keeps only its own requests", async () => {
+    const { loki, queries } = filteringLoki(LINES);
     const svc = new ErrorRequestsService(loki, '{service="router"}', configSvc);
     expect((await svc.report(RANGE, "ETH1")).rows.map((x) => x.method)).toEqual(["eth_getLogs", "eth_gasPrice"]);
-    // The chain's upstreams; its relay_end finder reads the chain the event names.
-    expect(queries[0]).toMatch(/\|~ `eth-mevblocker\|eth-tenderly\|eth-publicnode`$/);
-    expect(queries[1]).toContain('|= `"chain":"ETH1"`');
+    expect(queries[0]).toContain('|= `"chain":"ETH1"`');
     expect((await svc.report(RANGE, undefined, "sol")).rows.map((x) => x.method)).toEqual(["getSlot", "getBlock"]);
   });
 
   it("reads the newest first, and says where to read on for the older ones", async () => {
-    const { loki } = lokiStub(LINES);
+    const { loki } = filteringLoki(LINES);
     const svc = new ErrorRequestsService(loki, '{service="router"}', configSvc, 2);
     const first = await svc.report(RANGE);
     expect(first.rows.map((x) => x.method)).toEqual(["eth_getLogs", "eth_gasPrice"]);
     expect(first.more).toBe(true);
-    // The next read ends just past the newest line of the first request not
-    // kept, so that line is read again: nothing between the two reads is lost.
-    expect(first.nextBefore).toBeCloseTo(2064.001, 6);
-    const older = await svc.report(RANGE, undefined, undefined, first.nextBefore!);
-    expect(older.rows.map((x) => x.method)).toEqual(["getSlot", "getBlock"]);
-    expect(older).toMatchObject({ more: false, nextBefore: null });
+    // The finder stopped at its limit: the next read ends just past the oldest
+    // line it read, so that line is read again and nothing between is lost.
+    expect(first.nextBefore).toBeCloseTo(5097.951, 6);
+    const seen = new Map(first.rows.map((x) => [x.guid, x.method]));
+    let before = first.nextBefore;
+    for (let n = 0; n < 5 && before !== null; n++) {
+      const older = await svc.report(RANGE, undefined, undefined, before);
+      for (const x of older.rows) seen.set(x.guid, x.method);
+      before = older.nextBefore;
+    }
+    expect(before).toBeNull();
+    expect([...seen.values()]).toEqual(["eth_getLogs", "eth_gasPrice", "getSlot", "getBlock"]);
   });
 
   it("an exact range reads only that range", async () => {
-    const { loki } = lokiStub(LINES);
+    const { loki } = filteringLoki(LINES);
     const r = await new ErrorRequestsService(loki, '{service="router"}', configSvc).report({ startMs: 1500, endMs: 2500 });
     expect(r.rows.map((x) => x.method)).toEqual(["getSlot"]);
   });
 
   it("looks one request up by its ID - a request that went fine too", async () => {
-    const { loki, queries } = lokiStub(LINES);
+    const { loki, queries } = filteringLoki(LINES);
     const svc = new ErrorRequestsService(loki, '{service="router"}', configSvc);
     expect((await svc.lookup("15972212763463815960", RANGE)).row).toMatchObject({ method: "getSlot", result: "recovered", retried: true });
     expect(queries.at(-1)).toBe('{service="router"} |= `15972212763463815960` |~ `"(GUID|tx_hash|request_id)":"15972212763463815960"`');
@@ -448,24 +344,60 @@ describe("ErrorRequestsService", () => {
     expect(await svc.lookup("999", RANGE)).toEqual({ available: true, row: null, transaction: null });
   });
 
+  it("a request whose relay_end the read doesn't hold is a row with no end: when it was first seen, its router's chain, no method and no tries", async () => {
+    // Its lines so far, on a stream the log agent labelled with its router's chain.
+    const inFlight = PRUNED_THEN_OK.map((l) => ({ ...l, labels: { chain: "solana" } }));
+    const { loki } = filteringLoki(inFlight);
+    const r = await new ErrorRequestsService(loki, '{service="router"}', configSvc).lookup("2933472877181550523", RANGE);
+    expect(r.row).toEqual({
+      guid: "2933472877181550523", time: 1000, spec: "SOLANA", method: "unknown", attempts: [], result: "unknown",
+      resolvedBy: null, retried: false, stopReason: null, exhausted: false, totalMs: null, error: null, errorCode: null,
+    });
+    // Without that label its chain is not known: a `chain_id` on one of its other lines is not read.
+    const unlabelled = await new ErrorRequestsService(filteringLoki(PRUNED_THEN_OK).loki, '{service="router"}', configSvc).lookup("2933472877181550523", RANGE);
+    expect(unlabelled.row).toMatchObject({ spec: null, result: "unknown" });
+  });
+
+  it("with no line at all, an ID minted within the processing budget is a request in flight; an older one is not found", async () => {
+    const { loki } = filteringLoki([]);
+    const svc = new ErrorRequestsService(loki, '{service="router"}', configSvc);
+    const recent = mintedAgo(10_000);
+    expect((await svc.lookup(recent, RANGE)).row).toMatchObject({ guid: recent, result: "unknown", method: "unknown", attempts: [], spec: null });
+    expect((await svc.lookup(recent, RANGE)).row?.time).toBe(Math.floor((Date.now() - 10_000) / 1000) * 1000);
+    expect((await svc.lookup(mintedAgo(MINTED_SPAN_MS + 60_000), RANGE)).row).toBeNull();
+  });
+
+  it("a caller's id or a hash names a request on its relay_end only", async () => {
+    // A line other than the event carrying the caller's id: not how the look-up names a request.
+    const named = [at(1000, { GUID: "321", request_id: "client-7", message: "some line" })];
+    const { loki } = filteringLoki(named);
+    const svc = new ErrorRequestsService(loki, '{service="router"}', configSvc);
+    expect((await svc.lookup("client-7", RANGE)).row).toBeNull();
+    const ended = [...named, ev(1050, { GUID: "321", request_id: "client-7", method: "getSlot", chain: "SOLANA", outcome: "ok", served_by: "sol-publicnode", latency_ms: 50 })];
+    expect((await new ErrorRequestsService(filteringLoki(ended).loki, '{service="router"}', configSvc).lookup("client-7", RANGE)).row).toMatchObject({ guid: "321", result: "ok" });
+  });
+
   it("an ID that could reach into the query is never sent", async () => {
-    const { loki, queries } = lokiStub(LINES);
+    const { loki, queries } = filteringLoki(LINES);
     const r = await new ErrorRequestsService(loki, '{service="router"}', configSvc).lookup('1"} |= `x', RANGE);
     expect(r).toEqual({ available: true, row: null, transaction: null });
     expect(queries).toEqual([]);
   });
 
-  it("a GUID batch Loki doesn't answer leaves its requests out and counts them - the rest still show", async () => {
-    // 150 failed requests - more than one follow-up batch of GUIDs holds.
+  it("a failed cross-validation reads its quorum line; a batch of those Loki doesn't answer leaves its requests without their rule, never out", async () => {
+    // 150 requests the providers disagreed on - more than one follow-up batch of GUIDs holds.
     const many = Array.from({ length: 150 }, (_, i) => {
       const g = String(700_000 + i);
       return [
-        at(40_000 + i * 10, { GUID: g, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_gasPrice"}', message: RECEIVED }),
-        at(40_001 + i * 10, { GUID: g, chosenProviders: "eth-tenderly", stateful: "0", message: "Choosing providers" }),
-        at(40_004 + i * 10, { GUID: g, error: "dial tcp: i/o timeout", error_name: "PROTOCOL_CONNECTION_TIMEOUT", retryable: "true", chain_id: "ETH1", provider: "eth-tenderly", message: "could not send relay to provider" }),
+        at(40_000 + i * 10, { GUID: g, agreementThreshold: 2, successCount: 3, nodeErrorCount: 0, failureReason: "no-agreement", message: "cross-validation failed: successful responses did not reach a diverse quorum" }),
+        ev(40_005 + i * 10, {
+          GUID: g, method: "eth_blockNumber", chain: "ETH1", outcome: "no_answer", selection: "cross_validation", stop_reason: "CrossValidation", latency_ms: 5,
+          error_code: "PROTOCOL_HASH_CONSENSUS_ERROR", error: "no quorum",
+          attempts: [{ upstream: "eth-tenderly", outcome: "ok", batch: 0, sent_ms: 0, latency_ms: 4, returned_to_client: false }],
+        }),
       ];
     }).flat();
-    const { loki } = lokiStub(many);
+    const { loki, queries } = filteringLoki(many);
     // The second batch holds the 50 oldest: 700000..700049.
     const late = {
       async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; },
@@ -473,16 +405,22 @@ describe("ErrorRequestsService", () => {
         query.includes('"GUID":"(') && query.includes("|700000)") ? Promise.resolve(null) : loki.queryRange(query, ...rest),
     } as unknown as LokiClient;
     const r = await new ErrorRequestsService(late, '{service="router"}', configSvc).report(RANGE);
-    expect(r).toMatchObject({ available: true, unread: 50 });
-    expect(r.rows).toHaveLength(100);
-    expect(r.rows.map((x) => x.guid)).not.toContain("700000");
+    expect(r.unread).toBeUndefined();
+    expect(r.rows).toHaveLength(150);
+    expect(r.rows.filter((x) => x.quorum)).toHaveLength(100);
+    expect(r.rows.find((x) => x.guid === "700000")?.quorum).toBeUndefined();
+    expect(r.rows.find((x) => x.guid === "700149")?.quorum).toEqual({ needed: 2, answered: 3, nodeErrors: 0, reason: "no-agreement" });
+    // The follow-up asks for the quorum line alone (the batch Loki answered).
+    const follow = queries.filter((q) => q.includes('"GUID":"('));
+    expect(follow).toHaveLength(1);
+    for (const q of follow) expect(q).toMatch(/\|~ `cross-validation failed: successful responses did not reach a diverse quorum`$/);
   });
 
   it("no log store, or one that does not answer, is 'not available' - never 'no errors'", async () => {
     expect((await new ErrorRequestsService(null, '{service="router"}').report(RANGE)).available).toBe(false);
     const down = { async queryRange() { return null; }, async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; } } as unknown as LokiClient;
     expect((await new ErrorRequestsService(down, '{service="router"}').report(RANGE)).available).toBe(false);
-    const { loki } = lokiStub([]);
+    const { loki } = filteringLoki([]);
     expect(await new ErrorRequestsService(loki, '{service="router"}').report(RANGE)).toEqual({ available: true, rows: [], more: false, nextBefore: null, range: RANGE });
   });
 });
@@ -576,9 +514,11 @@ describe("a range too heavy for one read", () => {
     const t = i * 600_000 + 1000;
     const GUID = String(5000 + i);
     return [
-      at(t, { GUID, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_call"}', message: RECEIVED }),
-      at(t + 0.5, { GUID, chosenProviders: "eth-a", stateful: "0", message: "Choosing providers" }),
-      at(t + 1, { GUID, error: "dial tcp: i/o timeout", error_name: "PROTOCOL_CONNECTION_TIMEOUT", retryable: "true", chain_id: "ETH1", provider: "eth-a", message: "could not send relay to provider" }),
+      ev(t + 1, {
+        GUID, method: "eth_call", chain: "ETH1", outcome: "no_answer", stop_reason: "AllProvidersExhausted", served_by: "", status: 504, has_reply: false, latency_ms: 1,
+        error_code: "PROTOCOL_CONNECTION_TIMEOUT", error: "dial tcp: i/o timeout",
+        attempts: [{ upstream: "eth-a", outcome: "transport_error", error_code: "PROTOCOL_CONNECTION_TIMEOUT", message: "dial tcp: i/o timeout", retryable: true, batch: 0, sent_ms: 0, latency_ms: 1, returned_to_client: false }],
+      }),
     ];
   }).flat();
   const reads: [number, number][] = [];
@@ -586,11 +526,8 @@ describe("a range too heavy for one read", () => {
     async labelValues() { return null; }, async hasStreams() { return null; }, async volume(_s: string, a: number, b: number) { return ((b - a) / (24 * HOUR)) * 4 * LOG_READ_BUDGET_BYTES; },
     async queryRange(query: string, startMs: number, endMs: number, limit: number) {
       if (!query.includes('"GUID":"(')) reads.push([startMs, endMs]);
-      const asked = /`"GUID":"\(([^)]*)\)"`/.exec(query)?.[1]?.split("|");
       return lines
-        .filter((l) => (asked ? asked.some((g) => l.line.includes(`"GUID":"${g}"`)) : l.tsMs >= startMs && l.tsMs < endMs && l.line.includes("could not send relay")))
-        // These requests are still in flight: no relay_end.
-        .filter(() => asked || !query.includes('"event":"relay_end"'))
+        .filter((l) => l.tsMs >= startMs && l.tsMs < endMs)
         .sort((a, b) => b.tsMs - a.tsMs)
         .slice(0, limit);
     },
@@ -640,9 +577,10 @@ describe("GET /api/error-requests", () => {
       }
       const q = url.searchParams.get("query") ?? "";
       // Every line of the request asked for - by the list's batch or a look-up by ID.
-      const lines = q.includes('`"GUID":"(') || q.includes('"(GUID|tx_hash|request_id)":"')
+      // A look-up reads every line of the request; the list's finder, its relay_end.
+      const lines = q.includes('"(GUID|tx_hash|request_id)":"')
         ? [...RATE_LIMITED_THEN_OK, ...endOf("15972212763463815960")]
-        : RATE_LIMITED_THEN_OK.filter((l) => l.line.includes("could not send relay") || l.line.includes("policy.Decide"));
+        : endOf("15972212763463815960");
       return Response.json({ status: "success", data: { resultType: "streams", result: [{ stream: { service: "router" }, values: ns(lines) }] } });
     });
   });
@@ -770,32 +708,24 @@ const SEL = '{service="router"}';
 const nodeOf = (name: string) => ({ name, endpoints: [{ interface: "jsonrpc" }] });
 
 describe("reading on with Load older", () => {
-  // Request 1's tries failed at 970 and at 1000; request 2's at 985, in between.
+  // Request 1 took from 960 to 1000; request 2 from 980 to 985, in between.
   const lines = [
-    at(960, { GUID: "1", path: "/", body: '{"method":"eth_call"}', message: RECEIVED }),
-    at(961, { GUID: "1", chosenProviders: "eth-publicnode", message: "Choosing providers" }),
-    at(970, { GUID: "1", endpoint: "eth-publicnode", error: "context deadline exceeded", message: "direct RPC relay failed in goroutine" }),
-    at(971, { GUID: "1", chosenProviders: "eth-tenderly", message: "Choosing providers" }),
-    at(1000, { GUID: "1", provider: "eth-tenderly", error_name: "NODE_ERR", chain_id: "ETH1", message: "received node error reply from provider" }),
-    at(980, { GUID: "2", path: "/", body: '{"method":"eth_getLogs"}', message: RECEIVED }),
-    at(981, { GUID: "2", chosenProviders: "eth-publicnode", message: "Choosing providers" }),
-    at(985, { GUID: "2", provider: "eth-publicnode", error_name: "NODE_ERR", chain_id: "ETH1", message: "received node error reply from provider" }),
+    ev(1000, {
+      GUID: "1", method: "eth_call", chain: "ETH1", outcome: "node_error", served_by: "eth-tenderly", latency_ms: 40, error_code: "NODE_ERR",
+      attempts: [
+        { upstream: "eth-publicnode", outcome: "timeout", error_code: "PROTOCOL_CONTEXT_DEADLINE", batch: 0, sent_ms: 1, latency_ms: 9 },
+        { upstream: "eth-tenderly", outcome: "node_error", error_code: "NODE_ERR", batch: 1, sent_ms: 11, latency_ms: 29, returned_to_client: true },
+      ],
+    }),
+    ev(985, {
+      GUID: "2", method: "eth_getLogs", chain: "ETH1", outcome: "node_error", served_by: "eth-publicnode", latency_ms: 5, error_code: "NODE_ERR",
+      attempts: [{ upstream: "eth-publicnode", outcome: "node_error", error_code: "NODE_ERR", batch: 0, sent_ms: 1, latency_ms: 4, returned_to_client: true }],
+    }),
   ];
 
-  it("lists a request whose lines sit between a kept request's first and last - one per read", async () => {
+  it("lists every request once, each by its relay_end, one per read", async () => {
     const cfg = { getRouters: () => [{ id: "eth", spec: "ETH1", nodes: [nodeOf("eth-publicnode"), nodeOf("eth-tenderly")] }] } as unknown as ConfigurationService;
-    const loki = {
-      async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; },
-      async queryRange(query: string, startMs: number, endMs: number, limit: number) {
-        const asked = /`"GUID":"\(([^)]*)\)"`/.exec(query)?.[1]?.split("|");
-        if (asked) return lines.filter((l) => asked.some((g) => l.line.includes(`"GUID":"${g}"`)));
-        return lines
-          .filter((l) => l.tsMs >= startMs && l.tsMs < endMs && /node error reply|direct RPC/.test(l.line))
-          .sort((a, b) => b.tsMs - a.tsMs)
-          .slice(0, limit);
-      },
-    } as unknown as LokiClient;
-    const svc = new ErrorRequestsService(loki, SEL, cfg, 1);
+    const svc = new ErrorRequestsService(filteringLoki(lines).loki, SEL, cfg, 1);
     const listed: string[] = [];
     let before: number | undefined;
     for (let read = 0; read < 5; read++) {
@@ -814,34 +744,36 @@ describe("which chain a request was on", () => {
     { id: "eth", spec: "ETH1", nodes: [nodeOf("publicnode"), nodeOf("eth-alchemy")] },
     { id: "base", spec: "BASE", nodes: [nodeOf("publicnode"), nodeOf("base-alchemy")] },
   ] as unknown as RouterTopology[]);
-  const failedAt = (guid: string, pool: string) => [
-    at(1, { GUID: guid, path: "/", body: '{"method":"eth_call"}', message: RECEIVED }),
-    at(2, { GUID: guid, validAddresses: pool, chosenProviders: "publicnode", message: "Choosing providers" }),
-    at(3, { GUID: guid, endpoint: "publicnode", error: "HTTP 503", message: "direct RPC relay failed in goroutine" }),
+  // An event that names no chain, as no router does (the contract says always): the fallbacks.
+  const failedAt = (guid: string, upstreams: string[]) => [
+    ev(3, {
+      GUID: guid, method: "eth_call", outcome: "no_answer", latency_ms: 2, error_code: "NODE_UNAVAILABLE",
+      attempts: upstreams.map((upstream, batch) => ({ upstream, outcome: "transport_error", error_code: "NODE_UNAVAILABLE", batch, sent_ms: 0, latency_ms: 1 })),
+    }),
   ];
 
-  it("the pool the router chose from settles a shared name", () => {
-    const [row] = buildErrorRows(parse(failedAt("7", "publicnode,base-alchemy")), index);
+  it("the event's chain is the chain", () => {
+    const named = failedAt("6", ["publicnode"]).map((l) => ({ ...l, line: l.line.replace('"GUID":"6"', '"GUID":"6","chain":"ETH1"') }));
+    expect(buildErrorRows(parse(named), index)[0]).toMatchObject({ spec: "ETH1" });
+  });
+
+  it("else the upstreams it used settle a shared name", () => {
+    const [row] = buildErrorRows(parse(failedAt("7", ["publicnode", "base-alchemy"])), index);
     expect(row).toMatchObject({ spec: "BASE" });
     expect(row!.specs).toBeUndefined();
   });
 
   it("when nothing settles it, the chain stays open and the request shows under each - never under the first alone", () => {
-    const [row] = buildErrorRows(parse(failedAt("8", "publicnode")), index);
+    const [row] = buildErrorRows(parse(failedAt("8", ["publicnode"])), index);
     expect(row).toMatchObject({ spec: null, specs: ["BASE", "ETH1"] });
     expect(onChain(row!, "BASE") && onChain(row!, "ETH1")).toBe(true);
   });
 
   it("the router's stream settles it: the log agent labels it with the router's chain", () => {
-    const labelled = failedAt("9", "publicnode").map((l) => ({ ...l, labels: { chain: "eth1" } }));
+    const labelled = failedAt("9", ["publicnode"]).map((l) => ({ ...l, labels: { chain: "eth1" } }));
     const [row] = buildErrorRows(parse(labelled), index);
     expect(row).toMatchObject({ spec: "ETH1" });
     expect(row!.specs).toBeUndefined();
-  });
-
-  it("a chain_id on a line is the chain, whatever the names say", () => {
-    const lines = [...failedAt("9", "publicnode"), at(5, { GUID: "9", provider: "publicnode", chain_id: "ETH1", error_name: "X", message: "received node error reply from provider" })];
-    expect(buildErrorRows(parse(lines), index)[0]).toMatchObject({ spec: "ETH1" });
   });
 });
 
@@ -1032,31 +964,22 @@ describe("the Failed requests count", () => {
 });
 
 describe("a bar's requests", () => {
-  it("an upstream narrows the read to its name, and keeps the requests whose try at it failed", async () => {
+  it("an upstream narrows the read to the events that name it, and keeps the requests whose try at it failed", async () => {
     const queries: string[] = [];
     const loki = {
       async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; },
       async queryRange(query: string) {
         queries.push(query);
-        return PRUNED_THEN_OK;
+        return [...PRUNED_THEN_OK, ...endOf("2933472877181550523")];
       },
     } as unknown as LokiClient;
     const cfg = { getRouters: () => [{ id: "sol", spec: "SOLANA", nodes: [nodeOf("sol-publicnode"), nodeOf("sol-solana-labs")] }] } as unknown as ConfigurationService;
     const svc = new ErrorRequestsService(loki, SEL, cfg);
     const r = await svc.report({ startMs: 0, endMs: 100_000 }, undefined, undefined, undefined, "sol-publicnode");
-    expect(queries[0]).toMatch(/\|~ `sol-publicnode`$/);
+    expect(queries[0]).toContain('|= `"upstream":"sol-publicnode"`');
     expect(r.rows.map((x) => x.guid)).toEqual(["2933472877181550523"]);
     const other = await svc.report({ startMs: 0, endMs: 100_000 }, undefined, undefined, undefined, "sol-solana-labs");
     expect(other.rows).toEqual([]); // its try answered; it didn't fail there
-  });
-});
-
-describe("the method of a request whose path a log collector masked", () => {
-  it("says the path was redacted, rather than showing the mask as a path", () => {
-    const rec = parse([at(1, { GUID: "9", path: "/REDACTED", message: "Consumer received a new REST non-POST request" })])[0];
-    expect(methodOf(rec)).toBe(METHOD_REDACTED);
-    expect(methodOf(undefined, parse([at(2, { GUID: "9", api: "/REDACTED", message: "received node error reply from provider" })]))).toBe(METHOD_REDACTED);
-    expect(methodOf(undefined, parse([at(2, { GUID: "9", api: "/cosmos/bank/v1beta1/balances/{address}", message: "x" })]))).toBe("/cosmos/bank/v1beta1/balances/{address}");
   });
 });
 
@@ -1083,8 +1006,7 @@ describe("GET /api/error-requests - ranges it can't read", () => {
 });
 
 describe("a request no upstream could be chosen for", () => {
-  // With an empty pool the router returns before "Choosing providers": the
-  // request's only lines are its arrival and its relay_end, which names the chain.
+  // With an empty pool the router sends nothing: its relay_end names the chain and no try.
   const SENT_NOWHERE = [
     at(9000, { GUID: "404", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_call"}', message: RECEIVED }),
     ev(9001, {
@@ -1092,26 +1014,13 @@ describe("a request no upstream could be chosen for", () => {
       error_code: "PROTOCOL_NO_PROVIDERS", error: "no pairings available {GUID:404}", attempts: [],
     }),
   ];
-  /** A Loki stub that applies the query's own line filters, as regexes. */
-  const realLoki = (lines: LokiLine[]) => ({
-    async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; },
-    async queryRange(query: string, startMs: number, endMs: number, limit: number) {
-      const filters = [...query.matchAll(/(\|~|!~|\|=) (`[^`]*`|"[^"]*")/g)].map(([, op, q]) => ({ op, re: op === "|=" ? null : new RegExp(q!.slice(1, -1)), text: q!.slice(1, -1) }));
-      return lines
-        .filter((l) => l.tsMs >= startMs && l.tsMs < endMs)
-        .filter((l) => filters.every((f) => (f.op === "|=" ? l.line.includes(f.text) : f.op === "|~" ? f.re!.test(l.line) : !f.re!.test(l.line))))
-        .sort((a, b) => b.tsMs - a.tsMs)
-        .slice(0, limit);
-    },
-  }) as unknown as LokiClient;
-
   it("takes its chain from its relay_end", () => {
     expect(rowsOf(SENT_NOWHERE)[0]).toMatchObject({ spec: "ETH1", result: "failed", error: "no pairings available", attempts: [] });
   });
 
   it("is listed under its chain and its router, when the router is alone on the chain", async () => {
     const cfg = { getRouters: () => [{ id: "eth", spec: "ETH1", nodes: [nodeOf("eth-publicnode")] }] } as unknown as ConfigurationService;
-    const svc = new ErrorRequestsService(realLoki(SENT_NOWHERE), SEL, cfg);
+    const svc = new ErrorRequestsService(filteringLoki(SENT_NOWHERE).loki, SEL, cfg);
     expect((await svc.report({ startMs: 0, endMs: 100_000 }, "ETH1")).rows.map((r) => r.guid)).toEqual(["404"]);
     expect((await svc.report({ startMs: 0, endMs: 100_000 }, undefined, "eth")).rows.map((r) => r.guid)).toEqual(["404"]);
   });

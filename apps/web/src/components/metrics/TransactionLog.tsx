@@ -145,8 +145,8 @@ export function Details({ row }: { row: TxLogRow }) {
   );
 }
 
-/** One transaction looked up by its request ID - the same row the log shows, opened. */
-function TxLookupPanel({ id, rangeQ, rangeWords, onClose }: { id: string; rangeQ: string; rangeWords: string; onClose: () => void }) {
+/** One transaction looked up by its request ID - the same row the log shows, opened; one with no end yet says so. */
+export function TxLookupPanel({ id, rangeQ, rangeWords, onClose }: { id: string; rangeQ: string; rangeWords: string; onClose: () => void }) {
   const [wide, setWide] = useState(false);
   const { data, error, isLoading } = useApi<TransactionLookup>(`/api/transactions/${encodeURIComponent(id)}?${wide ? "window=30d" : rangeQ}`, 0);
   const row = data?.row ?? null;
@@ -160,6 +160,8 @@ function TxLookupPanel({ id, rangeQ, rangeWords, onClose }: { id: string; rangeQ
         <div style={{ color: "var(--text-4)" }}>{LOOKUP_REFUSED}</div>
       ) : data && !data.available ? (
         <div style={{ color: "var(--text-4)" }}>{unreadableWords(data.reason)}</div>
+      ) : data?.noEnd && !row ? (
+        <div style={{ color: "var(--text-4)" }}>This request has no end in the router&apos;s logs yet: it is still in flight, or its end is outside the logs read. Whether it is a transaction shows once it ends.</div>
       ) : data?.found && !row ? (
         <div style={{ color: "var(--text-4)" }}>This request is in the router&apos;s logs, but it isn&apos;t a transaction - look it up on the Errors tab.</div>
       ) : !row ? (

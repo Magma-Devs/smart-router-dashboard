@@ -3,10 +3,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { messagesOf, readList, SHIPPED } from "../../scripts/router-messages.mjs";
-import { CV_NO_QUORUM, ERROR_MSG } from "../services/error-requests.js";
-import { ROUTER_MSG, ROUTER_MSG_PREFIXES } from "../services/router-messages.js";
-import { TRY_MSG } from "../services/router-log.js";
-import { MSG } from "../services/transactions.js";
+import { CV_NO_QUORUM } from "../services/error-requests.js";
+import { ROUTER_MSG } from "../services/router-messages.js";
 
 /* Every router log message the request views match must be one a release the
    fleet runs writes, at a level a router at `info` ships. The releases are the
@@ -14,19 +12,17 @@ import { MSG } from "../services/transactions.js";
    up: one `<level>\t<message>` a line, written by
    apps/api/scripts/router-messages.mjs from the smart-router repo at each tag. */
 const DIR = new URL("../../router-messages/", import.meta.url);
-const releases = readdirSync(DIR)
+const lists = readdirSync(DIR)
   .filter((f) => f.endsWith(".tsv"))
   .sort()
-  .map((f) => ({
-    tag: f.slice(0, -4),
-    messages: readList(fileURLToPath(new URL(f, DIR))).filter(([level]) => SHIPPED.has(level)).map(([, message]) => message),
-  }));
+  .map((f) => ({ tag: f.slice(0, -4), written: readList(fileURLToPath(new URL(f, DIR))) }));
+const releases = lists.map(({ tag, written }) => ({
+  tag,
+  messages: written.filter(([level]) => SHIPPED.has(level)).map(([, message]) => message),
+}));
 
-/** The releases that write `text`, shipped: as a whole message, or as how one starts when it is matched as a prefix. */
-const writtenBy = (text: string) =>
-  releases
-    .filter(({ messages }) => (ROUTER_MSG_PREFIXES.has(text) ? messages.some((m) => m.startsWith(text)) : messages.includes(text)))
-    .map(({ tag }) => tag);
+/** The releases that write `text` as a whole message, shipped. */
+const writtenBy = (text: string) => releases.filter(({ messages }) => messages.includes(text)).map(({ tag }) => tag);
 
 describe("the router messages the request views match", () => {
   it("are checked against at least one release", () => {
@@ -42,24 +38,45 @@ describe("the router messages the request views match", () => {
     expect(unwritten, `no release in apps/api/router-messages/ writes these: ${JSON.stringify(unwritten)}`).toEqual([]);
   });
 
-  it("are all in ROUTER_MSG: the lists the views match by hold no message of their own", () => {
-    const known = new Set<string>(Object.values(ROUTER_MSG));
-    const lists = { TRY_MSG, ERROR_MSG, MSG, CV_NO_QUORUM: { CV_NO_QUORUM } };
-    const stray = Object.entries(lists).flatMap(([name, list]) =>
-      Object.entries(list).filter(([, text]) => !known.has(text)).map(([key, text]) => `${name}.${key}: ${text}`));
-    expect(stray).toEqual([]);
+  it("are all in ROUTER_MSG: the views match by no message of their own", () => {
+    expect(new Set<string>(Object.values(ROUTER_MSG)).has(CV_NO_QUORUM)).toBe(true);
   });
 });
 
 /**
- * Router lines no release the fleet runs writes: "relay finished", "write
- * outcome unknown", and "failed getting / processing responses from RPC
- * endpoints" (the second only the text of an error the router does not log).
- * A request's end is its relay_end. The test above sees only what ROUTER_MSG
- * holds; this one finds these wherever a source file spells them, a regex
- * spliced into LogQL included.
+ * Router lines the request views do not match by their text, wherever a
+ * source file of the api or the shared package spells them, a regex spliced
+ * into LogQL included. The test above sees only what ROUTER_MSG holds.
+ *
+ * UNWRITTEN: no release the fleet runs writes them - "relay finished",
+ * "write outcome unknown", and "failed getting / processing responses from
+ * RPC endpoints" (the second only the text of an error the router does not
+ * log). A request's end is its relay_end.
+ *
+ * NOT_READ: lines the fleet's releases write that the views read each request
+ * from its relay_end instead of: the arrival, the choice of upstreams, the
+ * per-try lines and the relay policy's decisions. The router may move them
+ * below its log level (the two first are most of its log bytes), so a view
+ * that reads one again would go blank on it.
  */
 const UNWRITTEN = ["relay finished", "write outcome unknown", "responses from RPC endpoints"];
+const NOT_READ = [
+  "Consumer received a new",
+  "Choosing providers",
+  "chosenProviders",
+  "validAddresses",
+  "[StateMachine] policy.Decide",
+  "Relay received a node error",
+  "received node error reply from provider",
+  "direct RPC relay failed in goroutine",
+  "could not send relay to provider",
+  "skipping endpoint due to consistency check",
+  "serving from stale fallback",
+  "consistency fallback accepted stale endpoint batch",
+  "failed relay, insufficient results",
+  "Circuit breaker: all providers exhausted",
+  "failed sending init relay",
+];
 
 /** Every non-test TypeScript source of the api and the shared package. */
 function sources(dir: string, out: string[] = []): string[] {
@@ -72,16 +89,29 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe("router lines no fleet release writes", () => {
-  it("are matched nowhere in the api or the shared package", () => {
-    const root = fileURLToPath(new URL("../../../../", import.meta.url));
-    const files = [...sources(fileURLToPath(new URL("../", import.meta.url))), ...sources(join(root, "packages/shared/src"))];
+describe("router lines the request views do not match", () => {
+  const root = fileURLToPath(new URL("../../../../", import.meta.url));
+  const files = [...sources(fileURLToPath(new URL("../", import.meta.url))), ...sources(join(root, "packages/shared/src"))];
+  const spelled = (lines: string[]) => files.flatMap((f) => {
+    const text = readFileSync(f, "utf8");
+    return lines.filter((m) => text.includes(m)).map((m) => `${relative(root, f)}: ${m}`);
+  });
+
+  it("that no release the fleet runs writes: spelled nowhere in the api or the shared package", () => {
     expect(files.length).toBeGreaterThan(50);
-    const found = files.flatMap((f) => {
-      const text = readFileSync(f, "utf8");
-      return UNWRITTEN.filter((m) => text.includes(m)).map((m) => `${relative(root, f)}: ${m}`);
-    });
-    expect(found).toEqual([]);
+    expect(spelled(UNWRITTEN)).toEqual([]);
+  });
+
+  it("that the views read from relay_end instead: spelled nowhere either", () => {
+    expect(spelled(NOT_READ)).toEqual([]);
+  });
+
+  // At any level: a release that logs one of them at debug still writes it,
+  // and a view that read it would go blank on that release.
+  it("each a line a release the fleet runs writes, at any level, or a field of one", () => {
+    const fields = new Set(["chosenProviders", "validAddresses"]);
+    const unknown = NOT_READ.filter((m) => !fields.has(m) && !lists.some(({ written }) => written.some(([, x]) => x.includes(m))));
+    expect(unknown).toEqual([]);
   });
 });
 

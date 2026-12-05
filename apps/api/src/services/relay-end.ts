@@ -1,10 +1,10 @@
 /**
  * smart-router's `relay_end` event (#543 on): one line per relay, written at
  * every log level, with the request's chain, method, outcome and every try.
- * Its contract is smart-router's docs/RELAY-END-EVENT.md, schema 1. A request
- * that has one is read from it alone - its narrative lines are level-bound and
- * a router at `warn` writes none. A request without one yet is read from its
- * other lines (router-log.ts), and how it ended is unknown until the event says.
+ * Its contract is smart-router's docs/RELAY-END-EVENT.md, schema 2. The
+ * request views find and read every request from it alone: the router's
+ * other lines of a request are level-bound, and a router at `warn` writes
+ * none of them.
  *
  * The event's prose (`error`, an attempt's `message`) is shown, never matched:
  * a failure is its `outcome` and `error_code`.
