@@ -327,6 +327,15 @@ const JSONRPC_HINTS = [
   { m: "das.SamplingStats", p: "[]", d: "Returns data-availability sampling statistics.", only: ["CELESTIA"] },
 ];
 
+/** Tron's no-argument reads, served under /wallet (both lists) and
+ *  /walletsolidity (the second). */
+const TRON_SOLIDITY_GET_READS = ["getassetissuelist", "getbandwidthprices", "getburntrx", "getenergyprices", "listwitnesses"];
+const TRON_GET_READS = [
+  ...TRON_SOLIDITY_GET_READS,
+  "getchainparameters", "getnextmaintenancetime", "getpendingsize", "getrcm",
+  "gettransactionlistfrompending", "listexchanges", "listnodes", "listproposals",
+];
+
 const REST_HINTS = [
   // Cosmos SDK
   { m: "/cosmos/base/tendermint/v1beta1/blocks/latest", d: "Returns the latest block." },
@@ -556,14 +565,23 @@ const REST_HINTS = [
   // lodestar-mainnet.chainsafe.io, 2026-10-29), so the heads (5 KB) lead.
   { m: "/eth/v2/debug/beacon/heads", d: "Returns the chain heads in the node's fork choice." },
   { m: "/eth/v1/debug/fork_choice", d: "Dumps the node's whole fork-choice store — tens of MB on mainnet." },
-  // Tron
+  // Tron. The spec declares each read below as GET and as POST, and the POST
+  // collection is read last, so without a hint a read is a bodiless POST with
+  // no runnable default. Each is pinned to GET, a whole request; the paginated
+  // reads answer a NumberFormatException without ?offset and ?limit.
   { m: "/wallet/getnowblock", v: "POST", d: "Returns the latest block." },
-  { m: "/wallet/getnodeinfo", d: "Returns node runtime info." },
+  { m: "/wallet/getnodeinfo", v: "GET", d: "Returns node runtime info." },
+  ...TRON_GET_READS.map((n) => ({ m: `/wallet/${n}`, v: "GET" })),
+  { m: "/wallet/getpaginatedassetissuelist", v: "GET", p: "/wallet/getpaginatedassetissuelist?offset=0&limit=10" },
+  { m: "/wallet/getpaginatednowwitnesslist", v: "GET", p: "/wallet/getpaginatednowwitnesslist?offset=0&limit=10" },
   // Tron solidity add-on (`/walletsolidity/*`, the `solidity` tier): the
-  // node's api over solidified (confirmed) blocks only. Its getnowblock is
-  // declared as GET and as POST, as /wallet's is.
+  // node's api over solidified (confirmed) blocks only, declared under both
+  // verbs as /wallet's is.
   { m: "/walletsolidity/getnowblock", v: "POST", d: "Returns the latest confirmed block." },
-  { m: "/walletsolidity/getnodeinfo", d: "Returns node runtime info." },
+  { m: "/walletsolidity/getnodeinfo", v: "GET", d: "Returns node runtime info." },
+  ...TRON_SOLIDITY_GET_READS.map((n) => ({ m: `/walletsolidity/${n}`, v: "GET" })),
+  { m: "/walletsolidity/getpaginatedassetissuelist", v: "GET", p: "/walletsolidity/getpaginatedassetissuelist?offset=0&limit=10" },
+  { m: "/walletsolidity/getpaginatednowwitnesslist", v: "GET", p: "/walletsolidity/getpaginatednowwitnesslist?offset=0&limit=10" },
   // Hedera mirror node
   { m: "/api/v1/accounts/{idOrAliasOrEvmAddress}", p: "/api/v1/accounts/0.0.1", d: "Returns info for the given account." },
   { m: "/api/v1/transactions", d: "Lists recent transactions." },

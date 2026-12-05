@@ -685,6 +685,21 @@ describe("generated lava-specs catalog", () => {
     expect(first?.ready).toBe(true);
   });
 
+  it("sends Tron's no-argument reads as GET, ready, on both tiers", () => {
+    // The spec declares each of them as GET and as POST; a bodiless POST is
+    // not a whole request, the GET is.
+    const cfg = getInterfaceConfig("TRX", "rest", ["solidity"])!;
+    const ready = (tier: typeof cfg.regular) =>
+      tier.filter((c) => c.ready).map((c) => `${c.method} ${c.params}`);
+    expect(ready(cfg.regular)).toHaveLength(17);
+    expect(ready(cfg.regular)).toContain("GET /wallet/getchainparameters");
+    expect(ready(cfg.regular)).toContain("GET /wallet/getpaginatednowwitnesslist?offset=0&limit=10");
+    expect(ready(cfg.solidity!)).toHaveLength(9);
+    expect(ready(cfg.solidity!)).toContain("GET /walletsolidity/getburntrx");
+    // The paginated reads answer an error without ?offset and ?limit.
+    expect(cfg.regular.some((c) => c.ready && c.params === "/wallet/getpaginatedassetissuelist")).toBe(false);
+  });
+
   it("ETH1 archive tier is synthesised from the archive extension when offered", () => {
     const cfg = getInterfaceConfig("ETH1", "jsonrpc", ["archive"]);
     expect(cfg?.archive?.length).toBeGreaterThan(0);

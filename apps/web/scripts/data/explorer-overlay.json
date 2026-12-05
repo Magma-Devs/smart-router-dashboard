@@ -106,9 +106,6 @@
       }
     ]
   },
-  "ARWEAVET": {
-    "none": "no public explorer verified for this testnet"
-  },
   "ASTART": {
     "explorers": [
       {
@@ -186,9 +183,6 @@
   },
   "BCHT": {
     "none": "no public explorer verified for this testnet"
-  },
-  "BERAT": {
-    "none": "bartio.beratrail.io answers 404 — the bArtio testnet is retired (checked 2026-08-18)"
   },
   "BERAT2": {
     "none": "bartio.beratrail.io answers 404 — the bArtio testnet is retired (checked 2026-08-18)"
@@ -765,28 +759,6 @@
       {
         "name": "Subscan",
         "url": "https://assethub-kusama.subscan.io",
-        "kind": "block",
-        "verified": "browser 2026-08-17 — the polkadot deployment was watched rendering /block/20000000",
-        "source": "curated — Subscan runs one deployment per network on a shared codebase"
-      }
-    ]
-  },
-  "KUSAMAASSETHUBT": {
-    "explorers": [
-      {
-        "name": "Subscan",
-        "url": "https://assethub-westend.subscan.io",
-        "kind": "block",
-        "verified": "browser 2026-08-17 — the polkadot deployment was watched rendering /block/20000000",
-        "source": "curated — Subscan runs one deployment per network on a shared codebase"
-      }
-    ]
-  },
-  "KUSAMAT": {
-    "explorers": [
-      {
-        "name": "Subscan",
-        "url": "https://westend.subscan.io",
         "kind": "block",
         "verified": "browser 2026-08-17 — the polkadot deployment was watched rendering /block/20000000",
         "source": "curated — Subscan runs one deployment per network on a shared codebase"

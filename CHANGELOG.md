@@ -5,6 +5,35 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.97.1]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-6030).** Four
+  lava-specs changes:
+  - #232 (MAG-5071) disables five duplicate testnet specs. ARWEAVET, BERAT,
+    KUSAMAASSETHUBT, KUSAMAT and MOONRIVERT leave the chain map and the
+    Try-it catalog, and their explorer-overlay entries are removed. Their
+    mainnets keep the icons the testnets inherited.
+  - #234 (MAG-4266) declares Substrate's node-local RPCs (`author_*` keys,
+    `offchain_localStorage*`, `system_*ReservedPeer`, `system_*LogFilter`)
+    disabled in every Substrate spec, so 21 Substrate specs offer up to 12
+    fewer methods. None of them had a Try-it default.
+  - #239 (MAG-5971) adds `starknet_getBlockWithReceipts`,
+    `starknet_getCompiledCasm`, `starknet_getMessagesStatus` and
+    `starknet_getStorageProof` to STRK.
+  - #238 (MAG-5972) declares each of Tron's GET reads as POST too.
+- **Try it keeps Tron's no-argument reads ready to send.** With both verbs
+  declared, the catalog emitted each read as a POST with no body and no
+  runnable default: TRX's regular tier would have dropped from 17 ready
+  commands to 2, and its Solidity tier from 9 to 2. Curated hints send them
+  as GET, as before. `getpaginatedassetissuelist` and
+  `getpaginatednowwitnesslist` carry `?offset=0&limit=10`: without them the
+  node answers a `NumberFormatException`, so the bare paths, ready until now,
+  never ran.
+
+  293 chains, 251 with an explorer, 205 primaries linking a height.
+
 ## [0.97.0]
 
 ### Added
