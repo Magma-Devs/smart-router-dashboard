@@ -29,7 +29,7 @@
  * counts can't see: a subscription request the router failed after a node
  * refused it on a try is `rejected` in the list but stays under its failed
  * outcome here. A router before smart-router v1.6.1 writes no `relay_end`,
- * so its transactions are in the list and not in these bars.
+ * so its transactions are in the list, as `unknown`, and not in these bars.
  */
 import type { MetricWindow, RouterTopology, TransactionsOverTime, TxResult } from "@sr/shared";
 import { bucketGrid, WINDOWS } from "@sr/shared";

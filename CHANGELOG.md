@@ -5,6 +5,31 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.97.2]
+
+### Fixed
+
+- **The request views match only router messages the fleet's releases write
+  (MAG-5984).** The Errors list, the Transactions list and the Failed requests
+  card's log count matched four lines no running router writes:
+  `relay finished`, `write outcome unknown` and `failed getting responses from
+  RPC endpoints` are in no router release from v1.6.1 on, and `failed processing
+  responses from RPC endpoints` is only the text of an error the router no
+  longer logs. Their matches and the branches built on them are gone: a
+  request is read from its `relay_end`, and one without its event yet (in
+  flight, or its event outside the read) shows its tries so far and the result
+  `unknown`. The Failed requests card's log count is the failed `relay_end`
+  alone, the alert's leg. A router before v1.6.1, which writes no `relay_end`,
+  shows its requests as `unknown`.
+- **A check that every router message the views match is written by a release
+  the fleet runs, from its router floor, v1.7.6, up (MAG-5984).** Every such
+  message is a `ROUTER_MSG` entry. `apps/api/router-messages/v1.7.6.tsv` lists
+  the messages v1.7.6 writes, one `<level>\t<message>` a line, with the rules
+  and format of smart-router-infrastructure's list. `router-messages.test.ts`
+  fails when an entry is in none of the lists at a level a router at `info`
+  ships. `apps/api/scripts/router-messages.mjs <tag>...` regenerates the lists
+  from the public smart-router repo; the test needs no network.
+
 ## [0.97.1]
 
 ### Fixed

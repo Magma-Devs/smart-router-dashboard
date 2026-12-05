@@ -1,15 +1,17 @@
 /**
  * Reading the router's own log lines (Loki). The router writes a line for each
- * step of every request, all carrying the request's GUID; the Transactions tab
- * and the Errors tab's request list each rebuild one request per GUID from them. That
- * wording is the router's, not an interface - the tests pin it with lines
- * captured from live routers (smart-router :main and 1.5.3). A router on
- * smart-router #543 or later also ends each request in one `relay_end` event,
- * which is an interface (relay-end.ts): a request with one is read from it alone.
+ * step of every request, all carrying the request's GUID, and ends each
+ * request in one `relay_end` event, which is an interface (relay-end.ts): a
+ * request with one is read from it alone. The Transactions tab and the Errors
+ * tab's request list read a request without one - still in flight, or its
+ * event outside the read - from its other lines. That wording is the router's,
+ * not an interface: every message matched is in ROUTER_MSG
+ * (router-messages.ts), checked against the releases the fleet runs.
  */
 import { guidMintedSecond, WINDOWS, type RelayAttempt, type RouterTopology } from "@sr/shared";
 import type { LokiClient, LokiLine } from "./loki-client.js";
 import type { ReadRange } from "./read-range.js";
+import { ROUTER_MSG } from "./router-messages.js";
 
 export interface RouterLine {
   tsMs: number;
@@ -211,8 +213,7 @@ export function lastWhere<T>(items: T[], pred: (x: T) => boolean): T | undefined
  *   received node error reply from provider   it answered with an error:
  *                                             `error_name`, `chain_error_message`,
  *                                             `retryable` (the router's verdict)
- *   Relay received a node error               the same error, `Error` - the only
- *                                             one of the two that 1.5.x routers write
+ *   Relay received a node error               the same error, `Error`
  *   direct RPC relay failed in goroutine      no usable answer: `endpoint`, `error`
  *   could not send relay to provider          the same failure, classified:
  *                                             `error_name`, `retryable`. A
@@ -226,26 +227,14 @@ export function lastWhere<T>(items: T[], pred: (x: T) => boolean): T | undefined
  *                                             sent after all
  */
 export const TRY_MSG = {
-  choosing: "Choosing providers",
-  nodeErrorReply: "received node error reply from provider",
-  nodeError: "Relay received a node error",
-  directFailed: "direct RPC relay failed in goroutine",
-  sendFailed: "could not send relay to provider",
-  skipped: "skipping endpoint due to consistency check",
-  fallback: "all selectable providers failed consistency validation; serving from stale fallback",
-  staleAccepted: "consistency fallback accepted stale endpoint batch",
-} as const;
-
-/**
- * The lines that end a request the router could not serve, each carrying
- * `error` and the listener as `endpoint` (`<spec><interface>`): nothing came
- * back (`noAnswer`, which returns before "relay finished"), or nothing usable
- * (`gaveUp`). `writeUnknown`: a write the router can't tell went through.
- */
-export const END_MSG = {
-  noAnswer: "failed getting responses from RPC endpoints",
-  gaveUp: "failed processing responses from RPC endpoints",
-  writeUnknown: "write outcome unknown",
+  choosing: ROUTER_MSG.choosing,
+  nodeErrorReply: ROUTER_MSG.nodeErrorReply,
+  nodeError: ROUTER_MSG.nodeError,
+  directFailed: ROUTER_MSG.directFailed,
+  sendFailed: ROUTER_MSG.sendFailed,
+  skipped: ROUTER_MSG.skipped,
+  fallback: ROUTER_MSG.fallback,
+  staleAccepted: ROUTER_MSG.staleAccepted,
 } as const;
 
 export const CANCELLED_NOTE = "Cancelled: another attempt had already succeeded, or the client disconnected.";
@@ -269,11 +258,11 @@ function behindHead(l: RouterLine): string {
 }
 
 /**
- * Every try of one request, in the order the router made them. `ordered` is
- * the request's lines in time order, `t0` its arrival, `finished` its "relay
- * finished" line: `served_by` there marks the try whose reply went back.
+ * Every try of one request, in the order the router made them so far.
+ * `ordered` is the request's lines in time order, `t0` its arrival. Which try's
+ * reply went back is on the request's `relay_end` (relay-end.ts), not here.
  */
-export function triesOf(ordered: RouterLine[], t0: number, finished: RouterLine | undefined): RelayAttempt[] {
+export function triesOf(ordered: RouterLine[], t0: number): RelayAttempt[] {
   const attempts: RelayAttempt[] = [];
   const ms = (l: RouterLine) => Math.round(l.tsMs - t0);
   // The attempts of the latest "Choosing providers" line - what a stale
@@ -353,17 +342,6 @@ export function triesOf(ordered: RouterLine[], t0: number, finished: RouterLine 
         break;
     }
   }
-
-  const servedBy = finished ? str(finished.f.served_by) : "";
-  const replied = servedBy ? latest(servedBy) : undefined;
-  if (replied && finished) {
-    replied.replied = true;
-    if (replied.outcome === "no-result" || replied.outcome === "cancelled") {
-      replied.outcome = "ok";
-      replied.note = null;
-    }
-    replied.endMs = replied.endMs ?? ms(finished);
-  }
   return attempts;
 }
 
@@ -426,26 +404,15 @@ export function namesOf(ordered: RouterLine[], attempts: RelayAttempt[]): string
   return [...names];
 }
 
-/** A listener as the router names it: `<spec><interface>`. */
-const LISTENER = /^(.+?)(jsonrpc|rest|tendermintrpc|grpc)$/;
-const END_LINES: ReadonlySet<string> = new Set(Object.values(END_MSG));
-
-/** The LogQL pattern of a chain's listener on the lines that end a request (`"endpoint":"ETH1jsonrpc"`). */
-export const listenerPattern = (spec: string) => `"endpoint":"${escapeRe(spec)}(jsonrpc|rest|tendermintrpc|grpc)"`;
-
 /**
- * A request's chain: the one its lines name (`chain_id`, or the listener on
- * the line that ends it), else its router's - the `chain` label the log agent
- * puts on a router's stream - else the only chain serving every upstream it
- * used. `specs` lists the candidates when several do.
+ * A request's chain: the one its lines name (`chain_id`), else its router's -
+ * the `chain` label the log agent puts on a router's stream - else the only
+ * chain serving every upstream it used. `specs` lists the candidates when
+ * several do.
  */
 export function chainOf(ordered: RouterLine[], names: string[], index: UpstreamIndex): { spec: string | null; specs?: string[] } {
   const named = str(ordered.find((l) => str(l.f.chain_id))?.f.chain_id);
   if (named) return { spec: named };
-  // With no upstream left to choose, a request's only line is its end.
-  const end = ordered.find((l) => END_LINES.has(l.message) && str(l.f.endpoint));
-  const listened = end ? LISTENER.exec(str(end.f.endpoint))?.[1] : undefined;
-  if (listened) return { spec: listened };
   // A router serves one chain, and its stream carries it: a request still in flight names it too.
   const labelled = ordered.find((l) => l.streamSpec)?.streamSpec;
   if (labelled) return { spec: labelled };
