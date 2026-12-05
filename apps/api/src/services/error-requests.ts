@@ -17,24 +17,17 @@
  *   [StateMachine] policy.Decide              `action: retry`
  *   failed relay, insufficient results        the router got nothing usable
  *   Circuit breaker: all providers exhausted  it wanted another try, no upstream left
- *   relay finished                            `served_by`, `stop_reason`, `error`,
- *                                             `has_reply`
- *   failed getting responses from …           nothing came back; the router's last
- *                                             line for the request (no "relay finished")
- *   failed processing responses from …        nothing usable came back
- *   write outcome unknown                     a write no upstream settled: the
- *                                             router can't tell whether it reached
- *                                             a node (`write-unknown`)
  *   [-] failed sending init relay             one of the router's own relays
  *
- * A router on smart-router #543 or later ends each request in one `relay_end`
- * event instead (relay-end.ts), which holds every try: such a request is read
- * from it alone, and found by it too, at any log level. It is listed when a
- * try or the request failed - what the event read finds - so the list does not
+ * The router ends each request in one `relay_end` event (relay-end.ts), which
+ * holds every try and how the request ended: a request with one is read from
+ * it alone, and found by it too, at any log level. It is listed when a try or
+ * the request failed - what the event read finds - so the list does not
  * change with the log level: a hedge nothing failed in is not on it. A request
- * the router couldn't parse, and a subscription request, write the event but
- * never wrote the old lines: neither is listed or counted, as the
- * server-errors alert counts neither.
+ * the router couldn't parse, and a subscription request, are neither listed
+ * nor counted, as the server-errors alert counts neither. A request without
+ * its event (still in flight, or its event outside the read) is read from the
+ * lines above, and its result is `unknown` until the event says.
  */
 import type {
   ErrorRequestRow,
@@ -71,12 +64,10 @@ import type { ConfigurationService } from "./configuration.js";
 import { buildTxRows, isTransaction } from "./transactions.js";
 import {
   chainOf,
-  END_MSG,
   escapeRe,
   inRawString,
   LABEL_TOKEN,
   lastWhere,
-  listenerPattern,
   linesOfLookup,
   LOOKUP_ID,
   methodOf,
@@ -91,19 +82,15 @@ import {
   withoutGuid,
   type RouterLine,
 } from "./router-log.js";
+import { ROUTER_MSG } from "./router-messages.js";
 
 export const ERROR_MSG = {
-  received: "Consumer received a new",
+  received: ROUTER_MSG.received,
   ...TRY_MSG,
-  decide: "[StateMachine] policy.Decide",
-  choosing: "Choosing providers",
-  noResults: "failed relay, insufficient results",
-  exhausted: "Circuit breaker: all providers exhausted",
-  finished: "relay finished",
-  noAnswer: END_MSG.noAnswer,
-  gaveUp: END_MSG.gaveUp,
-  writeUnknown: END_MSG.writeUnknown,
-  initRelay: "[-] failed sending init relay",
+  decide: ROUTER_MSG.decide,
+  noResults: ROUTER_MSG.noResults,
+  exhausted: ROUTER_MSG.exhausted,
+  initRelay: ROUTER_MSG.initRelay,
 } as const;
 
 /** The lines that put a request on the list - each one says something went wrong. */
@@ -114,8 +101,6 @@ const FOUND_BY = [
   ERROR_MSG.directFailed,
   ERROR_MSG.decide,
   ERROR_MSG.noResults,
-  ERROR_MSG.noAnswer,
-  ERROR_MSG.gaveUp,
 ];
 
 /** Requests one read returns; `more` says when the range holds older ones. */
@@ -139,7 +124,7 @@ const REQUEST_SPAN_MS = 60_000;
 const CV_FAILED_CODE = "PROTOCOL_HASH_CONSENSUS_ERROR";
 
 /** The line the router writes, with the request's ID, when the providers' answers formed no quorum. */
-export const CV_NO_QUORUM = "cross-validation failed: successful responses did not reach a diverse quorum";
+export const CV_NO_QUORUM = ROUTER_MSG.cvNoQuorum;
 
 /**
  * The cross-validation rule a request failed, from that line: how many
@@ -185,52 +170,31 @@ export function buildErrorRows(lines: RouterLine[], index: UpstreamIndex, every 
       }
       continue;
     }
+    // No relay_end yet: the request is still in flight, or its event is outside the read.
     const received = ordered.find((l) => l.message.startsWith(ERROR_MSG.received));
-    const finished = lastWhere(ordered, (l) => l.message === ERROR_MSG.finished);
-    // With nothing back at all the router's last line is `noAnswer`: it
-    // returns before writing "relay finished".
-    const gaveUp = lastWhere(ordered, (l) => l.message === ERROR_MSG.noAnswer || l.message === ERROR_MSG.gaveUp);
     // The router's own relays (its health checks, the first relays of a chain)
-    // log neither an arrival nor an end, and no app waits on them.
-    if (!every && (ordered.some((l) => l.message === ERROR_MSG.initRelay) || (!received && !finished && !gaveUp))) continue;
+    // log no arrival, and no app waits on them.
+    if (!every && (ordered.some((l) => l.message === ERROR_MSG.initRelay) || !received)) continue;
     const t0 = (received ?? ordered[0]!).tsMs;
-    const attempts = triesOf(ordered, t0, finished);
-    const replied = attempts.find((a) => a.replied);
-    const routerError = withoutGuid(str((finished ?? gaveUp)?.f.error));
-
-    let result: ErrorRequestRow["result"] = "recovered";
-    // The router's own verdict on a write: "status unclear", whatever else it wrote.
-    if (ordered.some((l) => l.message === ERROR_MSG.writeUnknown)) result = "write-unknown";
-    else if (!finished) result = gaveUp ? "failed" : "unknown";
-    else if (routerError || str(finished.f.has_reply) === "false") result = "failed";
-    else if (replied?.outcome === "failed") result = "error-reply";
-    // A transaction the router gave up on after sending it: a provider may still have passed it on.
-    const choosing = ordered.find((l) => l.message === ERROR_MSG.choosing);
-    if (result === "failed" && sentAny(attempts) && isTransaction(str(choosing?.f.stateful) === "1", [methodOf(received, ordered)])) result = "write-unknown";
-
+    const attempts = triesOf(ordered, t0);
     const decidedRetry = ordered.some((l) => l.message === ERROR_MSG.decide && str(l.f.action) === "retry");
-    // An answer with nothing failed on the way isn't a recovery.
-    if (result === "recovered" && !attempts.some((a) => a.outcome === "failed")) result = "ok";
-    // Nothing went wrong after all: every "failure" was a try called off.
-    if (!every && !attempts.some((a) => a.outcome === "failed") && result !== "failed" && result !== "write-unknown" && !decidedRetry) continue;
+    // Nothing went wrong so far: every "failure" was a try called off.
+    if (!every && !attempts.some((a) => a.outcome === "failed") && !decidedRetry) continue;
 
     const sentBatches = new Set(attempts.filter((a) => a.outcome !== "skipped").map((a) => a.batch));
-    const end = finished ?? gaveUp;
     rows.push({
       guid,
       time: Math.round(t0),
       ...chainOf(ordered, namesOf(ordered, attempts), index),
       method: methodOf(received, ordered),
       attempts,
-      result,
-      resolvedBy: result === "failed" || result === "write-unknown" ? null : str(finished?.f.served_by) || null,
+      result: "unknown",
+      resolvedBy: null,
       retried: sentBatches.size > 1,
-      stopReason: str(finished?.f.stop_reason) || null,
-      exhausted:
-        str(finished?.f.stop_reason) === "AllProvidersExhausted" ||
-        ordered.some((l) => l.message.startsWith(ERROR_MSG.exhausted)),
-      totalMs: end ? Math.round(end.tsMs - t0) : null,
-      error: result === "failed" || result === "write-unknown" ? scrubUrls(routerError || "no upstream replied") : null,
+      stopReason: null,
+      exhausted: ordered.some((l) => l.message.startsWith(ERROR_MSG.exhausted)),
+      totalMs: null,
+      error: null,
       errorCode: null,
     });
   }
@@ -279,16 +243,6 @@ function rowOfEvent(e: RouterLine, guid: string, index: UpstreamIndex, every: bo
   };
 }
 
-/**
- * The lines the router writes, one per client request it could not serve:
- * nothing came back (`noAnswer`) or nothing usable did (`gaveUp`). A request
- * writes one or the other, never both. Other lines quote them in their error
- * field, so each is matched as the `message`, not anywhere in the line. A
- * write whose outcome is unknown after a partial reply is in neither. A router
- * on #543 writes neither: its failed requests are `relay_end` events.
- */
-export const GAVE_UP = `failed (getting|processing) responses from RPC endpoints`;
-
 /** How long a failed-request count is kept before Loki is asked again - a failed read too. */
 export const COUNT_TTL_MS = 30_000;
 
@@ -302,10 +256,8 @@ const COUNT_KEEP = 256;
  * sample a minute per `cluster`, `chain` (the router's network, lower case:
  * the spec lower-cased) and `service_name` (`<tenant>-<router id
  * lower-cased>`, read by `serviceNameMatcher`). The failures are the
- * server-errors alert's count: the `relay_end` leg is
- * FAILED_PIPELINE exactly, and the older lines' leg (a final line with an
- * error, or no result or reply) counts within half a percent of GAVE_UP over
- * the same minutes. Reading them costs
+ * server-errors alert's count, read from `relay_end` with FAILED_PIPELINE
+ * exactly. Reading them costs
  * the same at a month as at five minutes; reading the logs costs the window.
  */
 export const RECORDED_OUTCOMES = {
@@ -401,9 +353,8 @@ export class ErrorRequestsService {
    * - The recorded counts (RECORDED_OUTCOMES), at any window, when they are
    *   fresh. They carry the router, so a router on a chain others serve too
    *   has its own count. Older than the window: `since` says where they start.
-   * - Otherwise the lines themselves, counted by Loki: one GAVE_UP line or one
-   *   failed `relay_end` (FAILED_PIPELINE) per request - #543 writes no
-   *   GAVE_UP line. Only while the window fits LOG_READ_BUDGET_BYTES: a count
+   * - Otherwise the lines themselves, counted by Loki: one failed `relay_end`
+   *   (FAILED_PIPELINE) per request. Only while the window fits LOG_READ_BUDGET_BYTES: a count
    *   reads the whole window at once, and a heavier one answers `too-large`.
    *   The lines don't say which router wrote them, so a router sharing its
    *   chain answers `shared-chain`.
@@ -451,15 +402,10 @@ export class ErrorRequestsService {
     if (bytes === null) return { ...unavailable("unreachable"), value: null };
     if (bytes > LOG_READ_BUDGET_BYTES) return { ...unavailable("too-large"), value: null };
 
-    const r = `${seconds}s`;
-    const byChain = chain ? ` | ep=~\`${escapeRe(chain)}(jsonrpc|rest|tendermintrpc|grpc)\`` : "";
     const eventChain = chain ? ` |= \`"chain":"${chain}"\`` : "";
-    // Each leg summed on its own, then added: `or vector(0)` keeps a leg with
-    // no lines from emptying the total.
-    const lines = `sum(count_over_time(${this.selector} |~ \`${GAVE_UP}\` | json msg="message", ep="endpoint" | msg=~\`${GAVE_UP}\`${byChain} [${r}]))`;
     const eventSelector = await this.scope(loki).relayEnd(this.selector, now - seconds * 1000, now);
-    const events = `sum(count_over_time(${eventSelector}${eventChain} ${FAILED_PIPELINE} [${r}]))`;
-    const value = await loki.count(`(${lines} or vector(0)) + (${events} or vector(0))`);
+    // `or vector(0)`: no failed request in the window is a count of 0.
+    const value = await loki.count(`sum(count_over_time(${eventSelector}${eventChain} ${FAILED_PIPELINE} [${seconds}s])) or vector(0)`);
     return value === null ? { ...unavailable("unreachable"), value: null } : { available: true, value };
   }
 
@@ -552,12 +498,8 @@ export class ErrorRequestsService {
       const scoped = await this.scope(loki).narrow(router?.spec ?? spec, routerId);
       const selector = scoped ?? this.selector;
       const names = upstream ? [upstream] : scoped ? undefined : this.upstreamsFor(spec, routerId);
-      // A request no upstream could be chosen for names none: its end line names the chain's listener.
       const chain = upstream || scoped ? undefined : (router?.spec ?? spec);
-      const alts = [
-        ...(names?.filter(inRawString).map(escapeRe) ?? []),
-        ...(names && chain && LABEL_TOKEN.test(chain) ? [listenerPattern(chain)] : []),
-      ];
+      const alts = names?.filter(inRawString).map(escapeRe) ?? [];
       const narrow = alts.length ? ` |~ \`${alts.join("|")}\`` : "";
       // A relay_end is one line per request and names its chain and its tries' upstreams.
       const eventNarrow = upstream

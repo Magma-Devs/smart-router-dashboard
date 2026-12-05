@@ -86,18 +86,6 @@ const live = (window = "30m") => readRange({ window }) as ReadRange;
 
 // ── The router's lines ──────────────────────────────────────────────────────
 
-/** Errors list: a read eth-a refused with a 429, which the router retried at eth-b - its lines before #543. */
-function retriedAt(guid: string, t: number, endAt = t + 120, lateMs = 0): Logged[] {
-  return [
-    log(t, { GUID: guid, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_call"}', message: RECEIVED }, lateMs),
-    log(t + 1, { GUID: guid, chosenProviders: "eth-a", stateful: "0", message: "Choosing providers" }, lateMs),
-    log(t + 40, { GUID: guid, error: "HTTP 429", error_name: "NODE_RATE_LIMITED", retryable: "true", chain_id: "ETH1", provider: "eth-a", message: CANT_SEND }, lateMs),
-    log(t + 41, { GUID: guid, action: "retry", reason: "Default", batchNumber: "1", message: DECIDE }, lateMs),
-    log(t + 42, { GUID: guid, chosenProviders: "eth-b", stateful: "0", message: "Choosing providers" }, lateMs),
-    log(endAt, { GUID: guid, served_by: "eth-b", stop_reason: "Success", status: "200", has_reply: "true", error: "", message: "relay finished" }, lateMs),
-  ];
-}
-
 const TRIES = [
   { upstream: "eth-a", outcome: "transport_error", error_code: "NODE_RATE_LIMITED", node_code: 429, message: "HTTP 429", retryable: true, batch: 0, sent_ms: 1, latency_ms: 39, returned_to_client: false },
   { upstream: "eth-b", outcome: "ok", error_code: "", message: "", batch: 1, sent_ms: 42, latency_ms: 70, returned_to_client: true },
@@ -111,18 +99,41 @@ const relayEnd = (at: number, guid: string, fields: Record<string, unknown> = {}
     status: 200, has_reply: true, latency_ms: 120, attempts: TRIES, ...fields, message: "relay_end",
   }, lateMs);
 
-/** Transactions list: a transaction sent to eth-a, before #543; no end line when `endAt` is null. */
+/** Errors list: a read eth-a refused with a 429, which the router retried at eth-b - its lines, and its relay_end unless `endAt` is null. */
+function retriedAt(guid: string, t: number, endAt: number | null = t + 120, lateMs = 0): Logged[] {
+  return [
+    log(t, { GUID: guid, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_call"}', message: RECEIVED }, lateMs),
+    log(t + 1, { GUID: guid, chosenProviders: "eth-a", stateful: "0", message: "Choosing providers" }, lateMs),
+    log(t + 40, { GUID: guid, error: "HTTP 429", error_name: "NODE_RATE_LIMITED", retryable: "true", chain_id: "ETH1", provider: "eth-a", message: CANT_SEND }, lateMs),
+    log(t + 41, { GUID: guid, action: "retry", reason: "Default", batchNumber: "1", message: DECIDE }, lateMs),
+    log(t + 42, { GUID: guid, chosenProviders: "eth-b", stateful: "0", message: "Choosing providers" }, lateMs),
+    ...(endAt === null ? [] : [relayEnd(endAt, guid, { latency_ms: endAt - t }, lateMs)]),
+  ];
+}
+
+const txEnd = (at: number, guid: string, fields: Record<string, unknown> = {}, lateMs = 0) =>
+  relayEnd(at, guid, { stateful: true, method: "eth_sendRawTransaction", selection: "stateful", stop_reason: "Stateful", served_by: "eth-a", latency_ms: 90,
+    attempts: [{ upstream: "eth-a", outcome: "ok", error_code: "", message: "", batch: 0, sent_ms: 1, latency_ms: 88, returned_to_client: true }], ...fields }, lateMs);
+
+/** Transactions list: a transaction sent to eth-a - its lines, and its relay_end unless `endAt` is null. */
 function sentAt(guid: string, t: number, endAt: number | null = t + 100, lateMs = 0): Logged[] {
   return [
     log(t, { GUID: guid, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":["0x02"]}', message: RECEIVED }, lateMs),
     log(t + 2, { GUID: guid, chosenProviders: "eth-a", stateful: "1", message: "Choosing providers" }, lateMs),
-    ...(endAt === null ? [] : [log(endAt, { GUID: guid, served_by: "eth-a", stop_reason: "Stateful", status: "200", has_reply: "true", error: "", message: "relay finished" }, lateMs)]),
+    ...(endAt === null ? [] : [txEnd(endAt, guid, { latency_ms: endAt - t }, lateMs)]),
   ];
 }
 
-const txEnd = (at: number, guid: string, fields: Record<string, unknown> = {}) =>
-  relayEnd(at, guid, { stateful: true, method: "eth_sendRawTransaction", selection: "stateful", stop_reason: "Stateful", served_by: "eth-a", latency_ms: 90,
-    attempts: [{ upstream: "eth-a", outcome: "ok", error_code: "", message: "", batch: 0, sent_ms: 1, latency_ms: 88, returned_to_client: true }], ...fields });
+/** A read both upstreams failed with a 503: the router gave up, and its relay_end says so. */
+const gaveUpEnd = (at: number, guid: string, latencyMs: number) =>
+  relayEnd(at, guid, {
+    method: "eth_getLogs", outcome: "no_answer", stop_reason: "AllProvidersExhausted", served_by: "", status: 0, has_reply: false, latency_ms: latencyMs,
+    error_code: "NODE_UNAVAILABLE", error: "failed relay, insufficient results",
+    attempts: [
+      { upstream: "eth-a", outcome: "transport_error", error_code: "NODE_UNAVAILABLE", node_code: 503, message: "HTTP 503", retryable: true, batch: 0, sent_ms: 100, latency_ms: 100, returned_to_client: false },
+      { upstream: "eth-b", outcome: "transport_error", error_code: "NODE_UNAVAILABLE", node_code: 503, message: "HTTP 503", retryable: true, batch: 1, sent_ms: 300, latency_ms: latencyMs - 400, returned_to_client: false },
+    ],
+  });
 
 // ── Polled against whole ────────────────────────────────────────────────────
 
@@ -170,21 +181,20 @@ describe("a polled Errors list answers what a read of its whole window answers",
     log(T0 - 1850, { GUID: "300", action: "retry", reason: "Default", batchNumber: "1", message: DECIDE }),
     log(T0 - 1800, { GUID: "300", chosenProviders: "eth-b", stateful: "0", message: "Choosing providers" }),
     log(T0 + 3000, { GUID: "300", error: "HTTP 503", error_name: "NODE_UNAVAILABLE", retryable: "true", chain_id: "ETH1", provider: "eth-b", message: CANT_SEND }),
-    log(T0 + 3500, { GUID: "300", endpoint: "ETH1jsonrpc", error: "failed relay, insufficient results", message: "failed processing responses from RPC endpoints" }),
-    log(T0 + 3600, { GUID: "300", served_by: "", stop_reason: "AllProvidersExhausted", status: "0", has_reply: "false", error: "failed relay, insufficient results", message: "relay finished" }),
+    gaveUpEnd(T0 + 3600, "300", 5700),
   ];
-  // Found by an old line at T1; its relay_end, written after T1, finds it at T2.
+  // Found by a try's line at T1; its relay_end, written after T1, finds it at T2.
   const END_LANDS_LATER = [
-    ...retriedAt("400", T0 - 5100, T0 + 9990),
+    ...retriedAt("400", T0 - 5100, null),
     relayEnd(T0 + 10_000, "400", { latency_ms: 15_100 }),
   ];
-  // Found by one line; its end is no line a finder reads, so only reading the rest of it again shows it.
-  const ENDS_UNFOUND = [
+  // Found by one line at T1, without a retry decision; its relay_end comes after T1.
+  const ENDS_LATER = [
     log(T0 - 20_100, { GUID: "500", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_call"}', message: RECEIVED }),
     log(T0 - 20_050, { GUID: "500", chosenProviders: "eth-a", stateful: "0", message: "Choosing providers" }),
     log(T0 - 20_000, { GUID: "500", error: "dial tcp: i/o timeout", error_name: "PROTOCOL_CONNECTION_TIMEOUT", retryable: "true", chain_id: "ETH1", provider: "eth-a", message: CANT_SEND }),
     log(T0 - 19_900, { GUID: "500", chosenProviders: "eth-b", stateful: "0", message: "Choosing providers" }),
-    log(T0 + 15_000, { GUID: "500", served_by: "eth-b", stop_reason: "Success", status: "200", has_reply: "true", error: "", message: "relay finished" }),
+    relayEnd(T0 + 15_000, "500", { latency_ms: 35_100 }),
   ];
   // Its lines from 20 s before T1, which Loki holds only 30 s after their time.
   const ARRIVES_LATE = retriedAt("600", T0 - 20_000, T0 - 19_880, 30_000);
@@ -196,15 +206,14 @@ describe("a polled Errors list answers what a read of its whole window answers",
     log(S2 - 4990, { GUID: "700", action: "retry", reason: "Default", batchNumber: "1", message: DECIDE }),
     log(S2 - 4900, { GUID: "700", chosenProviders: "eth-b", stateful: "0", message: "Choosing providers" }),
     log(S2 + 5000, { GUID: "700", error: "HTTP 503", error_name: "NODE_UNAVAILABLE", retryable: "true", chain_id: "ETH1", provider: "eth-b", message: CANT_SEND }),
-    log(S2 + 5100, { GUID: "700", endpoint: "ETH1jsonrpc", error: "failed relay, insufficient results", message: "failed processing responses from RPC endpoints" }),
-    log(S2 + 5200, { GUID: "700", served_by: "", stop_reason: "AllProvidersExhausted", status: "0", has_reply: "false", error: "failed relay, insufficient results", message: "relay finished" }),
+    gaveUpEnd(S2 + 5200, "700", 11_200),
   ];
   const LOGS = [
     ...retriedAt("100", S1 + 15_000), // slides out of the window by T2
     ...retriedAt("200", T0 - 10 * MIN),
     ...STRADDLES,
     ...END_LANDS_LATER,
-    ...ENDS_UNFOUND,
+    ...ENDS_LATER,
     ...ARRIVES_LATE,
     ...ACROSS_START,
     relayEnd(T0 - 15 * MIN, "800"),
@@ -233,21 +242,22 @@ describe("a polled Errors list answers what a read of its whole window answers",
     const finds = second!.reads.filter((r) => !isFollowUp(r));
     expect(finds).toHaveLength(2);
     for (const r of finds) expect([r.startMs, r.endMs]).toEqual([T1 - LATE_MS, T2]);
-    // ...and read the rest only of requests whose lines could still come, or that are new.
-    expect(followedUp(second!.reads).sort()).toEqual(["300", "500", "600"]);
+    // ...and read the rest of none: every request whose lines could still come has its relay_end in that stretch.
+    expect(followedUp(second!.reads)).toEqual([]);
   });
 
-  it("a request whose end reached Loki after its other lines is read again until it can't still come", async () => {
-    // Its end line, 55 s after the line that found it, reaches Loki 35 s late: another stream than the rest.
+  it("a request whose relay_end reached Loki after its other lines is read from it by the next poll", async () => {
+    // Its relay_end, 55 s after the line that found it, reaches Loki 35 s late: another stream than the rest.
     const logs = [
-      ...retriedAt("1", T0 - 70_000, T0 - 15_000).map((l) => (l.line.includes("relay finished") ? { ...l, readableMs: T0 + 20_000 } : l)),
+      ...retriedAt("1", T0 - 70_000, T0 - 15_000).map((l) => (l.line.includes('"event":"relay_end"') ? { ...l, readableMs: T0 + 20_000 } : l)),
       ...retriedAt("2", T0 - 10 * MIN),
     ];
     const [first, second] = await pollEach(errorsList(), logs, [T1, T2]);
     expect(first!.polled.rows.map((r) => [r.guid, r.result])).toEqual([["1", "unknown"], ["2", "recovered"]]);
     expect(second!.polled).toEqual(second!.whole);
     expect(second!.polled.rows.map((r) => [r.guid, r.result])).toEqual([["1", "recovered"], ["2", "recovered"]]);
-    expect(followedUp(second!.reads)).toEqual(["1"]);
+    // The poll's relay_end finder reads it: nothing of the request is read again by GUID.
+    expect(followedUp(second!.reads)).toEqual([]);
   });
 
   it("a request ID a client sends again is read again when its new lines come", async () => {
@@ -256,8 +266,8 @@ describe("a polled Errors list answers what a read of its whole window answers",
     const [first, second] = await pollEach(errorsList(), logs, [T1, T2]);
     expect(first!.polled).toEqual(first!.whole);
     expect(second!.polled).toEqual(second!.whole);
-    // One row - the logs can't tell two requests with one ID apart - with both requests' tries.
-    expect(second!.polled.rows.map((r) => [r.guid, r.attempts.length])).toEqual([["client-7", 4]]);
+    // One row - the logs can't tell two requests with one ID apart - read from the newer relay_end.
+    expect(second!.polled.rows.map((r) => [r.guid, r.attempts.length, r.time])).toEqual([["client-7", 2, T0 + 10_000]]);
   });
 
   it("at the cap: the same requests kept, the same place to read on from", async () => {
@@ -344,8 +354,8 @@ describe("a polled Transactions list answers what a read of its whole window ans
     ...sentAt("100", S1 + 15_000), // slides out of the window by T2
     ...sentAt("200", T0 - 10 * MIN),
     ...sentAt("300", T0 - 2000, T0 + 3000), // its reply comes after T1
-    // Found by its old lines at T1; its relay_end comes after T1.
-    ...sentAt("400", T0 - 5000, T0 + 9990),
+    // Found by its lines at T1; its relay_end comes after T1.
+    ...sentAt("400", T0 - 5000, null),
     txEnd(T0 + 10_000, "400", { latency_ms: 15_000 }),
     txEnd(T0 + 20_000, "500"), // after T1
     ...sentAt("600", T0 - 20_000, T0 - 19_900, 30_000), // Loki holds it 30 s late
@@ -355,7 +365,7 @@ describe("a polled Transactions list answers what a read of its whole window ans
     log(S2 - 1000, { GUID: "900", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":["0x03"]}', message: RECEIVED }),
     log(S2 - 990, { GUID: "900", chosenProviders: "eth-a", stateful: "1", message: "Choosing providers" }),
     log(S2 + 2000, { GUID: "900", chosenProviders: "eth-b", stateful: "1", message: "Choosing providers" }),
-    log(S2 + 3000, { GUID: "900", served_by: "eth-b", stop_reason: "Stateful", status: "200", has_reply: "true", error: "", message: "relay finished" }),
+    txEnd(S2 + 3000, "900", { served_by: "eth-b", latency_ms: 4000 }),
   ];
 
   it("rows, totals, more and nextBefore - with the poll reading only the new stretch", async () => {
@@ -375,7 +385,7 @@ describe("a polled Transactions list answers what a read of its whole window ans
     const finds = second!.reads.filter((r) => !isFollowUp(r));
     expect(finds).toHaveLength(3);
     for (const r of finds) expect([r.startMs, r.endMs]).toEqual([T1 - LATE_MS, T2]);
-    expect(followedUp(second!.reads).sort()).toEqual(["300", "600"]);
+    expect(followedUp(second!.reads)).toEqual([]);
   });
 
   it("at the cap: the same transactions kept, the same place to read on from", async () => {
@@ -396,7 +406,7 @@ describe("a polled Transactions list answers what a read of its whole window ans
 });
 
 describe("polled every 30 seconds for six minutes over traffic of every shape", () => {
-  /** A seeded stream of requests: before #543 and after, failing and not, some ending late, some held late by Loki. */
+  /** A seeded stream of requests: found by their lines or by their relay_end, failing and not, some ending late, some held late by Loki. */
   function traffic(seed: number, from: number, to: number) {
     let s = seed;
     const rand = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -411,7 +421,7 @@ describe("polled every 30 seconds for six minutes over traffic of every shape", 
       // Each log level is its own stream: a request's end can reach Loki later than its other lines -
       // within LATE_MS of its time, which is what a poll allows for.
       const endLate = rand() < 0.15 ? Math.min(LATE_MS - 5000, late + rand() * 40_000) : late;
-      const endsLate = (l: Logged) => (l.line.includes("relay finished") ? { ...l, readableMs: l.tsMs + endLate } : l);
+      const endsLate = (l: Logged) => (l.line.includes('"event":"relay_end"') ? { ...l, readableMs: l.tsMs + endLate } : l);
       // The newer routers' fields on some events: the caller's, the sizes, the blocks, a transaction's hash and status.
       const caller = rand() < 0.5
         ? { customer: `project-${n % 4}`, request_id: `r-${guid}`, request_bytes: 100 + n, reply_bytes: 2000 + n, requested_block: 19_000_000 + n, seen_block: 19_000_002 + n }
@@ -428,7 +438,7 @@ describe("polled every 30 seconds for six minutes over traffic of every shape", 
           txs.push(...sentAt(guid, t0, rand() < 0.2 ? null : t0 + span, late).map(endsLate));
           break;
         default:
-          txs.push(...sentAt(guid, t0, t0 + span - 1, late),
+          txs.push(...sentAt(guid, t0, null, late),
             txEnd(t0 + span, guid, { latency_ms: Math.round(span), tx_hash: `0x${guid.padStart(64, "0")}`, ...onChain, ...caller }));
       }
     }
@@ -455,7 +465,8 @@ describe("polled every 30 seconds for six minutes over traffic of every shape", 
 
 describe("what a poll can't see", () => {
   it("a request whose rest Loki didn't return is read again by the next poll", async () => {
-    const logs = [...retriedAt("1", T0 - 10 * MIN), ...retriedAt("2", T0 - 5000, T0 + 10_000)];
+    // Request 2 is still in flight: no relay_end.
+    const logs = [...retriedAt("1", T0 - 10 * MIN), ...retriedAt("2", T0 - 5000, null)];
     let refuse = false;
     const { loki } = lokiOf(logs);
     const flaky = {
@@ -480,7 +491,7 @@ describe("what a poll can't see", () => {
     vi.setSystemTime(T0 + 30_000 + FAILED_KEEP_MS);
     const again = await svc.report(live());
     expect(again).toEqual(await new ErrorRequestsService(lokiOf(logs).loki, SEL, config).report(live()));
-    expect(again.rows.map((r) => [r.guid, r.result])).toEqual([["2", "recovered"], ["1", "recovered"]]);
+    expect(again.rows.map((r) => [r.guid, r.result])).toEqual([["2", "unknown"], ["1", "recovered"]]);
   });
 
   it("a line Loki holds later than LATE_MS after its time shows from the next whole read on", async () => {

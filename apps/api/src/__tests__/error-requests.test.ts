@@ -11,8 +11,14 @@ import { selectorMatches } from "./label-matchers.js";
 
 /* Router log lines as a live router wrote them (smart-router :main,
    2026-09-27), cut down to the fields the table reads. Real captures unless
-   the comment says otherwise. */
+   the comment says otherwise. Each request's relay_end, which ends it, is in
+   ENDS: without it a request reads as one still in flight. */
 const at = (tsMs: number, fields: Record<string, string>): LokiLine => ({ tsMs, line: JSON.stringify(fields) });
+/** A request's `relay_end`, as the router writes it at the request's end (smart-router's docs/RELAY-END-EVENT.md). */
+const ev = (tsMs: number, fields: Record<string, unknown>): LokiLine => ({
+  tsMs,
+  line: JSON.stringify({ level: "info", event: "relay_end", schema: 1, stateful: false, api_interface: "jsonrpc", is_batch: false, error: "", error_code: "", selection: "stateless", ...fields, message: "relay_end" }),
+});
 const RECEIVED = "Consumer received a new JSON-RPC request";
 const DECIDE = "[StateMachine] policy.Decide";
 const struct = (name: string, group: string) => `{ProviderAddress:${name} ProviderReputationSummary:0 ProviderStake:0 ProviderGroup:${group}}`;
@@ -27,7 +33,6 @@ const PRUNED_THEN_OK = [
   at(1120, { GUID: "2933472877181550523", Error: PRUNED_1000, provider: struct("sol-publicnode", "publicnode"), Request: "getBlock", message: "Relay received a node error" }),
   at(1120, { GUID: "2933472877181550523", action: "retry", reason: "Default", batchNumber: "1", message: DECIDE }),
   at(1121, { GUID: "2933472877181550523", chosenProviders: "sol-solana-labs", stateful: "0", message: "Choosing providers" }),
-  at(1243, { GUID: "2933472877181550523", served_by: "sol-solana-labs", stop_reason: "Success", status: "200", has_reply: "true", error: "", message: "relay finished" }),
 ];
 
 // Solana getSlot: sol-solana-labs answered HTTP 429 → retry → sol-publicnode answered.
@@ -38,11 +43,9 @@ const RATE_LIMITED_THEN_OK = [
   at(2064, { GUID: "15972212763463815960", error: RATE_LIMITED, error_name: "NODE_RATE_LIMITED", retryable: "true", chain_id: "SOLANA", provider: "sol-solana-labs", message: "could not send relay to provider" }),
   at(2064, { GUID: "15972212763463815960", action: "retry", reason: "Default", batchNumber: "1", message: DECIDE }),
   at(2065, { GUID: "15972212763463815960", chosenProviders: "sol-publicnode", stateful: "0", message: "Choosing providers" }),
-  at(2158, { GUID: "15972212763463815960", served_by: "sol-publicnode", stop_reason: "Success", status: "200", has_reply: "true", error: "", message: "relay finished" }),
 ];
 
-// Solana getBlock: pruned → retry → 429 → retry → no one left: the client got
-// sol-publicnode's error reply, which the retry counter calls "recovered".
+// Solana getBlock: pruned → retry → 429 → retry → no one left.
 const ERROR_REPLY = [
   at(3000, { GUID: "7523410479464486944", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"getBlock","params":[13000]}', message: RECEIVED }),
   at(3000, { GUID: "7523410479464486944", chosenProviders: "sol-publicnode", stateful: "0", message: "Choosing providers" }),
@@ -54,13 +57,12 @@ const ERROR_REPLY = [
   at(3161, { GUID: "7523410479464486944", error: RATE_LIMITED, error_name: "NODE_RATE_LIMITED", chain_id: "SOLANA", provider: "sol-solana-labs", message: "could not send relay to provider" }),
   at(3162, { GUID: "7523410479464486944", action: "retry", reason: "Default", batchNumber: "2", message: DECIDE }),
   at(3162, { GUID: "7523410479464486944", batchNumber: "2", message: "Circuit breaker: all providers exhausted, stopping" }),
-  at(3181, { GUID: "7523410479464486944", served_by: "sol-publicnode", stop_reason: "AllProvidersExhausted", status: "200", has_reply: "true", error: "", message: "relay finished" }),
 ];
 
 // ETH1 eth_gasPrice, captured whole: eth-mevblocker never answered; eth-tenderly
 // was passed over (154 blocks behind), then - no one else left - sent to anyway,
-// and its TLS handshake timed out. The request died on the router's 30 s
-// processing timeout, which is also when eth-mevblocker's try was cut off.
+// and its TLS handshake timed out. eth-mevblocker's try was cut off at the
+// router's 30 s processing timeout.
 // Six of these lines share one millisecond, at three log levels (three Loki
 // streams): only the fraction puts them in order.
 const TLS_TIMEOUT = 'http request failed: Post "https://mainnet.gateway.tenderly.co": net/http: TLS handshake timeout: Network operation timed out connecting to provider';
@@ -80,7 +82,6 @@ const FAILED = [
   at(15232.087, { GUID: G, endpoint: "eth-tenderly", error: TLS_TIMEOUT, latency: "10.210899797s", message: "direct RPC relay failed in goroutine" }),
   at(15232.8483, { GUID: G, error: TLS_TIMEOUT, error_code: "1001", error_name: "PROTOCOL_CONNECTION_TIMEOUT", retryable: "true", chain_id: "ETH1", provider: "eth-tenderly", message: "could not send relay to provider" }),
   at(15233.186, { GUID: G, action: "retry", reason: "Default", batchNumber: "3", message: DECIDE }),
-  at(34271.6469, { GUID: G, served_by: "", stop_reason: "ProcessingTimeout", status: "0", has_reply: "false", error: `failed relay, insufficient results ErrMsg: ${TLS_TIMEOUT} {GUID:${G}}`, message: "relay finished" }),
   at(34272.1817, { GUID: G, endpoint: "eth-mevblocker", error: DEADLINE, latency: "30.001915013s", message: "direct RPC relay failed in goroutine" }),
 ];
 
@@ -89,9 +90,8 @@ const FAILED = [
 const NO_CODE = PRUNED_THEN_OK.filter((l) => !l.line.includes("received node error reply from provider"))
   .map((l) => ({ tsMs: l.tsMs + 500, line: l.line.replace("2933472877181550523", "555") }));
 
-// ETH1 eth_getLogs over an archive range: eth-publicnode refused it, the
-// router judged the error not retryable and stopped - one try, no retry, and
-// the app got the refusal.
+// ETH1 eth_getLogs over an archive range: eth-publicnode refused it, and the
+// router judged the error not retryable - one try, no retry.
 const ARCHIVE_REFUSED = "Archive requests require a personal token. Get one at: https://www.allnodes.com/[redacted]";
 const NON_RETRYABLE = [
   at(5000, { GUID: "1798399298462960308", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_getLogs","params":[{"fromBlock":"0x1","toBlock":"latest"}]}', message: RECEIVED }),
@@ -108,22 +108,20 @@ const NON_RETRYABLE = [
     message: "received node error reply from provider",
   }),
   at(5081.156, { GUID: "1798399298462960308", Error: ARCHIVE_REFUSED, provider: struct("eth-publicnode", "publicnode"), Request: "eth_getLogs", message: "Relay received a node error" }),
-  at(5097.95, { GUID: "1798399298462960308", served_by: "eth-publicnode", stop_reason: "NonRetryableNodeError", status: "403", has_reply: "true", error: "", message: "relay finished" }),
 ];
 
-// Solana getSlot sent to two upstreams at once: sol-publicnode answered, and
-// the router called sol-solana-labs' try off. Built from the shapes of the
-// captured lines; nothing went wrong, so never a row.
+// Solana getSlot sent to two upstreams at once: the router called
+// sol-solana-labs' try off. Built from the shapes of the captured lines;
+// nothing went wrong, so never a row.
 const CANCELED = 'http request failed: Post "https://api.mainnet-beta.solana.com": context canceled: Request context was canceled (client disconnect or relay race resolved)';
 const CALLED_OFF = [
   at(9000, { GUID: "444", body: '{"jsonrpc":"2.0","id":1,"method":"getSlot"}', message: RECEIVED }),
   at(9000.5, { GUID: "444", chosenProviders: "sol-solana-labs,sol-publicnode", stateful: "0", message: "Choosing providers" }),
-  at(9080, { GUID: "444", served_by: "sol-publicnode", stop_reason: "Success", status: "200", has_reply: "true", error: "", message: "relay finished" }),
   at(9081, { GUID: "444", endpoint: "sol-solana-labs", error: CANCELED, message: "direct RPC relay failed in goroutine" }),
   at(9081.2, { GUID: "444", error: CANCELED, error_name: "PROTOCOL_CONTEXT_CANCELED", retryable: "false", chain_id: "SOLANA", provider: "sol-solana-labs", message: "could not send relay to provider" }),
 ];
 
-// One of the router's own relays (a health check): no arrival, no end, and
+// One of the router's own relays (a health check): no arrival, and
 // "[-] failed sending init relay" once its tries ran out. Built from the shape
 // of the lines captured on 2026-09-28, while the host's network was down.
 const INIT_RELAY = [
@@ -136,8 +134,48 @@ const INIT_RELAY = [
 const NOT_RETRIED = [
   at(6000, { GUID: "13101775707732352358", body: '{"jsonrpc":"2.0","id":1,"method":"getSlot"}', message: RECEIVED }),
   at(6000, { GUID: "13101775707732352358", chosenProviders: "sol-solana-labs", stateful: "0", message: "Choosing providers" }),
-  at(6093, { GUID: "13101775707732352358", served_by: "sol-solana-labs", stop_reason: "Success", status: "200", has_reply: "true", error: "", message: "relay finished" }),
 ];
+
+// Each request's relay_end, with the facts its lines hold and how it ended.
+const ENDS = [
+  ev(1243, {
+    GUID: "2933472877181550523", method: "getBlock", chain: "SOLANA", outcome: "ok", stop_reason: "Success", served_by: "sol-solana-labs", status: 200, has_reply: true, latency_ms: 243,
+    attempts: [
+      { upstream: "sol-publicnode", outcome: "node_error", error_code: "CHAIN_STATE_PRUNED", message: PRUNED_1000, retryable: true, batch: 0, sent_ms: 9, latency_ms: 110, returned_to_client: false },
+      { upstream: "sol-solana-labs", outcome: "ok", error_code: "", message: "", batch: 1, sent_ms: 121, latency_ms: 122, returned_to_client: true },
+    ],
+  }),
+  ev(2158, {
+    GUID: "15972212763463815960", method: "getSlot", chain: "SOLANA", outcome: "ok", stop_reason: "Success", served_by: "sol-publicnode", status: 200, has_reply: true, latency_ms: 158,
+    attempts: [
+      { upstream: "sol-solana-labs", outcome: "rate_limited", error_code: "NODE_RATE_LIMITED", message: RATE_LIMITED, retryable: true, batch: 0, sent_ms: 0, latency_ms: 64, returned_to_client: false },
+      { upstream: "sol-publicnode", outcome: "ok", error_code: "", message: "", batch: 1, sent_ms: 65, latency_ms: 93, returned_to_client: true },
+    ],
+  }),
+  ev(34271.6469, {
+    GUID: G, method: "eth_gasPrice", chain: "ETH1", outcome: "no_answer", stop_reason: "ProcessingTimeout", served_by: "", status: 504, has_reply: false, latency_ms: 30271.6469,
+    error_code: "PROTOCOL_CONNECTION_TIMEOUT", error: `failed relay, insufficient results ErrMsg: ${TLS_TIMEOUT} {GUID:${G}}`,
+    skipped: [{ upstream: "eth-tenderly", lag: 154, threshold: 10, batch: 1 }],
+    attempts: [
+      { upstream: "eth-mevblocker", outcome: "timeout", error_code: "PROTOCOL_CONTEXT_DEADLINE", message: DEADLINE, retryable: true, batch: 0, sent_ms: 1, latency_ms: 30271, returned_to_client: false },
+      { upstream: "eth-tenderly", outcome: "timeout", error_code: "PROTOCOL_CONNECTION_TIMEOUT", message: TLS_TIMEOUT, retryable: true, batch: 2, sent_ms: 1011, latency_ms: 10221, stale_fallback: true, returned_to_client: false },
+    ],
+  }),
+  ev(5097.95, {
+    GUID: "1798399298462960308", method: "eth_getLogs", chain: "ETH1", outcome: "node_error", stop_reason: "NonRetryableNodeError", served_by: "eth-publicnode", status: 403, has_reply: true, latency_ms: 97.95,
+    error_code: "USER_INVALID_PARAMS", error: ARCHIVE_REFUSED,
+    attempts: [{ upstream: "eth-publicnode", outcome: "node_error", error_code: "USER_INVALID_PARAMS", message: ARCHIVE_REFUSED, retryable: false, batch: 0, sent_ms: 0, latency_ms: 81, returned_to_client: true }],
+  }),
+  ev(9080, {
+    GUID: "444", method: "getSlot", chain: "SOLANA", outcome: "ok", stop_reason: "Success", served_by: "sol-publicnode", status: 200, has_reply: true, latency_ms: 80,
+    attempts: [
+      { upstream: "sol-solana-labs", outcome: "cancelled", error_code: "PROTOCOL_CONTEXT_CANCELED", message: CANCELED, retryable: false, batch: 0, sent_ms: 0, latency_ms: 81, returned_to_client: false },
+      { upstream: "sol-publicnode", outcome: "ok", error_code: "", message: "", batch: 0, sent_ms: 0, latency_ms: 80, returned_to_client: true },
+    ],
+  }),
+  ev(6093, { GUID: "13101775707732352358", method: "getSlot", chain: "SOLANA", outcome: "ok", stop_reason: "Success", served_by: "sol-solana-labs", status: 200, has_reply: true, latency_ms: 93 }),
+];
+const endOf = (guid: string) => ENDS.filter((l) => l.line.includes(`"GUID":"${guid}"`));
 
 const UPSTREAMS: Record<string, UpstreamInfo> = {
   "sol-publicnode": { spec: "SOLANA", interfaces: ["jsonrpc"] },
@@ -156,14 +194,14 @@ const rowsOf = (ls: LokiLine[]) => buildErrorRows(parse(ls), indexOf(UPSTREAMS))
 const ALL = [...PRUNED_THEN_OK, ...RATE_LIMITED_THEN_OK, ...ERROR_REPLY, ...FAILED, ...NO_CODE, ...NON_RETRYABLE, ...CALLED_OFF, ...INIT_RELAY, ...NOT_RETRIED];
 const row = (guid: string) => rowsOf(ALL).find((r) => r.guid === guid);
 
-describe("requests that hit an error, from the router's log lines", () => {
+describe("requests without their relay_end, from the router's per-try lines", () => {
   it("a row per request that hit an error, newest first - retried or not; one that went fine is not a row", () => {
     expect(rowsOf(ALL).map((r) => r.guid)).toEqual([
       "1798399298462960308", "14201510179726267290", "7523410479464486944", "15972212763463815960", "555", "2933472877181550523",
     ]);
   });
 
-  it("each try in order: who failed, why, in the node's own words - and who answered", () => {
+  it("each try so far in order: who failed, why, in the node's own words - and how it ended is unknown", () => {
     expect(row("2933472877181550523")).toEqual({
       guid: "2933472877181550523",
       time: 1000,
@@ -171,35 +209,39 @@ describe("requests that hit an error, from the router's log lines", () => {
       method: "getBlock",
       attempts: [
         { upstream: "sol-publicnode", batch: 0, outcome: "failed", replied: false, code: "CHAIN_STATE_PRUNED", retryable: true, message: PRUNED_1000, note: null, atMs: 9, endMs: 119 },
-        { upstream: "sol-solana-labs", batch: 1, outcome: "ok", replied: true, code: null, retryable: null, message: null, note: null, atMs: 121, endMs: 243 },
+        { upstream: "sol-solana-labs", batch: 1, outcome: "no-result", replied: false, code: null, retryable: null, message: null, note: null, atMs: 121, endMs: null },
       ],
-      result: "recovered",
-      resolvedBy: "sol-solana-labs",
+      result: "unknown",
+      resolvedBy: null,
       retried: true,
-      stopReason: "Success",
+      stopReason: null,
       exhausted: false,
-      totalMs: 243,
+      totalMs: null,
       error: null,
-      errorCode: null, // the old lines name no request-level code
+      errorCode: null,
     });
+  });
+
+  it("with its relay_end, a request is read from the event: who answered, and how it ended", () => {
+    const [r] = rowsOf([...PRUNED_THEN_OK, ...endOf("2933472877181550523")]);
+    expect(r).toMatchObject({ result: "recovered", resolvedBy: "sol-solana-labs", stopReason: "Success", totalMs: 243 });
+    expect(r?.attempts.map((a) => [a.upstream, a.outcome, a.replied])).toEqual([["sol-publicnode", "failed", false], ["sol-solana-labs", "ok", true]]);
   });
 
   it("a failure with no node reply gets the router's code and the raw error once, not twice", () => {
     const r = row("15972212763463815960");
     expect(r?.attempts).toEqual([
       { upstream: "sol-solana-labs", batch: 0, outcome: "failed", replied: false, code: "NODE_RATE_LIMITED", retryable: true, message: RATE_LIMITED, note: null, atMs: 0, endMs: 64 },
-      { upstream: "sol-publicnode", batch: 1, outcome: "ok", replied: true, code: null, retryable: null, message: null, note: null, atMs: 65, endMs: 158 },
+      { upstream: "sol-publicnode", batch: 1, outcome: "no-result", replied: false, code: null, retryable: null, message: null, note: null, atMs: 65, endMs: null },
     ]);
-    expect(r?.result).toBe("recovered");
+    expect(r?.result).toBe("unknown");
   });
 
-  it("when the reply that went back was an upstream's error, it says so", () => {
+  it("a circuit breaker line says it wanted another try and had no upstream left", () => {
     const r = row("7523410479464486944");
-    expect(r?.result).toBe("error-reply");
-    expect(r?.resolvedBy).toBe("sol-publicnode");
-    expect(r?.exhausted).toBe(true); // it wanted a third try and had no upstream left
+    expect(r?.exhausted).toBe(true);
     expect(r?.attempts.map((a) => [a.upstream, a.outcome, a.replied, a.code])).toEqual([
-      ["sol-publicnode", "failed", true, "CHAIN_STATE_PRUNED"],
+      ["sol-publicnode", "failed", false, "CHAIN_STATE_PRUNED"],
       ["sol-solana-labs", "failed", false, "NODE_RATE_LIMITED"],
     ]);
   });
@@ -219,13 +261,13 @@ describe("requests that hit an error, from the router's log lines", () => {
           note: `Sent as a fallback, no other upstream available: ${behind}.`, atMs: 1011, endMs: 11232,
         },
       ],
-      result: "failed",
+      result: "unknown",
       resolvedBy: null,
       retried: true,
-      stopReason: "ProcessingTimeout",
+      stopReason: null,
       exhausted: true,
-      totalMs: 30272,
-      error: "failed relay, insufficient results ErrMsg: " + TLS_TIMEOUT,
+      totalMs: null,
+      error: null,
       errorCode: null,
     });
   });
@@ -248,25 +290,24 @@ describe("requests that hit an error, from the router's log lines", () => {
     expect(rowsOf(bare)[0]?.attempts[1]?.note).toBe("Skipped: behind the chain head this request needs.");
   });
 
-  it("not retried: the router judged the error not retryable and stopped - still a row, with the words the app got", () => {
+  it("not retried: the router judged the error not retryable - still a row, with the node's words", () => {
     expect(row("1798399298462960308")).toMatchObject({
       spec: "ETH1",
       method: "eth_getLogs",
-      result: "error-reply",
-      resolvedBy: "eth-publicnode",
+      result: "unknown",
+      resolvedBy: null,
       retried: false,
-      stopReason: "NonRetryableNodeError",
       exhausted: false,
     });
     expect(row("1798399298462960308")?.attempts).toEqual([{
-      upstream: "eth-publicnode", batch: 0, outcome: "failed", replied: true, code: "USER_INVALID_PARAMS", retryable: false,
+      upstream: "eth-publicnode", batch: 0, outcome: "failed", replied: false, code: "USER_INVALID_PARAMS", retryable: false,
       message: "Archive requests require a personal token. Get one at: https://www.allnodes.com", note: null, atMs: 0, endMs: 81,
     }]);
   });
 
   it("the router's own relays are not requests: no row, whatever failed", () => {
     expect(rowsOf(INIT_RELAY)).toEqual([]);
-    // Without the init-relay line, no arrival and no end still say the same.
+    // Without the init-relay line, no arrival still says the same.
     expect(rowsOf(INIT_RELAY.filter((l) => !l.line.includes("init relay")))).toEqual([]);
   });
 
@@ -275,16 +316,15 @@ describe("requests that hit an error, from the router's log lines", () => {
     // Next to a retry decision it is a row, and the try says it was called off.
     const decided = [...CALLED_OFF, at(9081.5, { GUID: "444", action: "retry", reason: "Default", batchNumber: "1", message: DECIDE })];
     expect(rowsOf(decided)[0]?.attempts[0]).toMatchObject({ outcome: "cancelled", code: "PROTOCOL_CONTEXT_CANCELED", note: CANCELLED_NOTE });
-    expect(rowsOf(decided)[0]?.attempts[1]).toMatchObject({ outcome: "ok", replied: true });
+    expect(rowsOf(decided)[0]?.attempts[1]).toMatchObject({ outcome: "no-result", replied: false });
   });
 
   it("an error with no code shows the node's words - there is no 'unknown error'", () => {
     expect(row("555")?.attempts[0]).toMatchObject({ outcome: "failed", code: null, message: PRUNED_1000 });
   });
 
-  it("a request whose end isn't in the logs is unknown", () => {
-    const cut = PRUNED_THEN_OK.filter((l) => !l.line.includes("relay finished"));
-    expect(rowsOf(cut)[0]).toMatchObject({ result: "unknown", totalMs: null, resolvedBy: null });
+  it("a request without its relay_end is unknown: still in flight, or its end outside the read", () => {
+    expect(rowsOf(PRUNED_THEN_OK)[0]).toMatchObject({ result: "unknown", totalMs: null, resolvedBy: null });
   });
 
   it("a keyed upstream URL in an error keeps only its scheme and host", () => {
@@ -313,8 +353,7 @@ describe("ErrorRequestsService", () => {
   function lokiStub(lines: LokiLine[], relayEnd: boolean | null = null) {
     const queries: string[] = [];
     const found = ["received node error reply from provider", "Relay received a node error", "could not send relay to provider",
-      "direct RPC relay failed in goroutine", "[StateMachine] policy.Decide", "failed relay, insufficient results",
-      "failed getting responses from RPC endpoints", "failed processing responses from RPC endpoints"];
+      "direct RPC relay failed in goroutine", "[StateMachine] policy.Decide", "failed relay, insufficient results"];
     const loki = {
       async labelValues() { return null; }, async hasStreams() { return relayEnd; }, async volume() { return 0; },
       async queryRange(query: string, startMs: number, endMs: number, limit: number) {
@@ -324,7 +363,8 @@ describe("ErrorRequestsService", () => {
         // A look-up: the request with that ID, or whose relay_end carries it as a hash or a caller's id.
         const one = /\|~ `"\(GUID\|tx_hash\|request_id\)":"([^"]+)"`/.exec(query)?.[1]?.replace(/\\(.)/g, "$1");
         if (one) return lines.filter((l) => ["GUID", "tx_hash", "request_id"].some((k) => l.line.includes(`"${k}":"${one}"`)));
-        if (query.includes('|= `"event":"relay_end"`')) return []; // these routers write none
+        // The relay_end finder finds none here: these cases find a request by its other lines, and read its relay_end with them.
+        if (query.includes('|= `"event":"relay_end"`')) return [];
         const names = [...query.matchAll(/`([^`]*)`/g)][2]?.[1]?.split("|");
         return lines
           .filter((l) => l.tsMs >= startMs && l.tsMs < endMs)
@@ -343,7 +383,7 @@ describe("ErrorRequestsService", () => {
       { id: "eth", spec: "ETH1", nodes: [node("eth-mevblocker"), node("eth-tenderly"), node("eth-publicnode")] },
     ],
   } as unknown as ConfigurationService;
-  const LINES = [...PRUNED_THEN_OK, ...RATE_LIMITED_THEN_OK, ...FAILED, ...NON_RETRYABLE, ...CALLED_OFF, ...NOT_RETRIED];
+  const LINES = [...PRUNED_THEN_OK, ...RATE_LIMITED_THEN_OK, ...FAILED, ...NON_RETRYABLE, ...CALLED_OFF, ...NOT_RETRIED, ...ENDS];
   const RANGE = { startMs: 0, endMs: 100_000 };
 
   it("finds requests by their error lines - called-off tries left out - then reads every line of them", async () => {
@@ -372,8 +412,9 @@ describe("ErrorRequestsService", () => {
     const { loki, queries } = lokiStub(LINES);
     const svc = new ErrorRequestsService(loki, '{service="router"}', configSvc);
     expect((await svc.report(RANGE, "ETH1")).rows.map((x) => x.method)).toEqual(["eth_getLogs", "eth_gasPrice"]);
-    // The chain's upstreams, and its listener: a request sent nowhere names only that.
-    expect(queries[0]).toMatch(/\|~ `eth-mevblocker\|eth-tenderly\|eth-publicnode\|"endpoint":"ETH1\(jsonrpc\|rest\|tendermintrpc\|grpc\)"`$/);
+    // The chain's upstreams; its relay_end finder reads the chain the event names.
+    expect(queries[0]).toMatch(/\|~ `eth-mevblocker\|eth-tenderly\|eth-publicnode`$/);
+    expect(queries[1]).toContain('|= `"chain":"ETH1"`');
     expect((await svc.report(RANGE, undefined, "sol")).rows.map((x) => x.method)).toEqual(["getSlot", "getBlock"]);
   });
 
@@ -422,7 +463,6 @@ describe("ErrorRequestsService", () => {
         at(40_000 + i * 10, { GUID: g, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_gasPrice"}', message: RECEIVED }),
         at(40_001 + i * 10, { GUID: g, chosenProviders: "eth-tenderly", stateful: "0", message: "Choosing providers" }),
         at(40_004 + i * 10, { GUID: g, error: "dial tcp: i/o timeout", error_name: "PROTOCOL_CONNECTION_TIMEOUT", retryable: "true", chain_id: "ETH1", provider: "eth-tenderly", message: "could not send relay to provider" }),
-        at(40_005 + i * 10, { GUID: g, served_by: "", stop_reason: "ProcessingTimeout", status: "0", has_reply: "false", error: "failed relay, insufficient results", message: "relay finished" }),
       ];
     }).flat();
     const { loki } = lokiStub(many);
@@ -537,7 +577,8 @@ describe("a range too heavy for one read", () => {
     const GUID = String(5000 + i);
     return [
       at(t, { GUID, path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_call"}', message: RECEIVED }),
-      at(t + 1, { GUID, endpoint: "ETH1jsonrpc", error: "no pairings available", message: "failed getting responses from RPC endpoints" }),
+      at(t + 0.5, { GUID, chosenProviders: "eth-a", stateful: "0", message: "Choosing providers" }),
+      at(t + 1, { GUID, error: "dial tcp: i/o timeout", error_name: "PROTOCOL_CONNECTION_TIMEOUT", retryable: "true", chain_id: "ETH1", provider: "eth-a", message: "could not send relay to provider" }),
     ];
   }).flat();
   const reads: [number, number][] = [];
@@ -547,8 +588,8 @@ describe("a range too heavy for one read", () => {
       if (!query.includes('"GUID":"(')) reads.push([startMs, endMs]);
       const asked = /`"GUID":"\(([^)]*)\)"`/.exec(query)?.[1]?.split("|");
       return lines
-        .filter((l) => (asked ? asked.some((g) => l.line.includes(`"GUID":"${g}"`)) : l.tsMs >= startMs && l.tsMs < endMs && l.line.includes("failed getting")))
-        // These routers write no relay_end.
+        .filter((l) => (asked ? asked.some((g) => l.line.includes(`"GUID":"${g}"`)) : l.tsMs >= startMs && l.tsMs < endMs && l.line.includes("could not send relay")))
+        // These requests are still in flight: no relay_end.
         .filter(() => asked || !query.includes('"event":"relay_end"'))
         .sort((a, b) => b.tsMs - a.tsMs)
         .slice(0, limit);
@@ -600,7 +641,7 @@ describe("GET /api/error-requests", () => {
       const q = url.searchParams.get("query") ?? "";
       // Every line of the request asked for - by the list's batch or a look-up by ID.
       const lines = q.includes('`"GUID":"(') || q.includes('"(GUID|tx_hash|request_id)":"')
-        ? RATE_LIMITED_THEN_OK
+        ? [...RATE_LIMITED_THEN_OK, ...endOf("15972212763463815960")]
         : RATE_LIMITED_THEN_OK.filter((l) => l.line.includes("could not send relay") || l.line.includes("policy.Decide"));
       return Response.json({ status: "success", data: { resultType: "streams", result: [{ stream: { service: "router" }, values: ns(lines) }] } });
     });
@@ -677,7 +718,7 @@ describe("GET /api/error-requests/count", () => {
     expect(res.json()).toEqual({ available: false, reason: "unconfigured", value: null });
   });
 
-  it("counts the line the router ends each request it could not serve with - nothing back, or nothing usable - and the failed relay_end", async () => {
+  it("counts the failed relay_end - one per request the router could not serve, the alert's count", async () => {
     process.env.LOKI_URL = "http://loki.test:3100";
     answer = () => [{ metric: {}, value: [0, "4"] }];
     app = await buildApp();
@@ -685,19 +726,11 @@ describe("GET /api/error-requests/count", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ available: true, value: 4 });
     expect(queries).toHaveLength(1);
-    for (const q of queries) {
-      // The default selector: the label the fleet's log agent and compose's promtail share.
-      expect(q.startsWith('(sum(count_over_time({component="router"} ')).toBe(true);
-      expect(q).toContain("|~ `failed (getting|processing) responses from RPC endpoints`");
-      // Matched as the line's message: other lines quote it in their error field.
-      expect(q).toContain('| json msg="message", ep="endpoint" | msg=~`failed (getting|processing) responses from RPC endpoints`');
-      // A chain is the listener that logged it: <spec><interface>.
-      expect(q).toContain("| ep=~`ETH1(jsonrpc|rest|tendermintrpc|grpc)`");
-      expect(q).toContain("[86400s]");
-      // The relay_end leg, on the same chain; a leg with no lines adds 0.
-      expect(q).toContain('{component="router"} |= `"chain":"ETH1"` |= `"event":"relay_end"`');
-      expect(q).toContain(" or vector(0)) + (");
-    }
+    // The default selector - the label the fleet's log agent and compose's promtail share - on the chain the event names.
+    expect(queries[0]!.startsWith('sum(count_over_time({component="router"} |= `"chain":"ETH1"` |= `"event":"relay_end"`')).toBe(true);
+    expect(queries[0]).toContain("[86400s]");
+    // No failed request is a count of 0.
+    expect(queries[0]!.endsWith(" or vector(0)")).toBe(true);
   });
 
   it("keeps a count for 30 seconds, so every open page shares one scan", async () => {
@@ -736,80 +769,6 @@ describe("GET /api/error-requests/count", () => {
 const SEL = '{service="router"}';
 const nodeOf = (name: string) => ({ name, endpoints: [{ interface: "jsonrpc" }] });
 
-describe("a request no upstream answered", () => {
-  // As smart-router v1.5.6 writes it: with nothing back, the router logs
-  // "failed getting responses from RPC endpoints" and returns before "relay finished".
-  const NO_ANSWER = [
-    at(7000, { GUID: "303", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber"}', message: RECEIVED }),
-    at(7001, { GUID: "303", chosenProviders: "eth-publicnode,eth-tenderly", stateful: "0", message: "Choosing providers" }),
-    at(17_000, { GUID: "303", endpoint: "eth-publicnode", error: 'Post "https://eth.example.com/v2/KEY": context deadline exceeded', message: "direct RPC relay failed in goroutine" }),
-    at(17_001, { GUID: "303", endpoint: "eth-tenderly", error: "dial tcp 10.0.0.2:443: connect: connection refused", message: "direct RPC relay failed in goroutine" }),
-    at(17_002, { GUID: "303", endpoint: "ETH1jsonrpc", error: "failed relay, insufficient results {GUID:303}", message: "failed getting responses from RPC endpoints" }),
-  ];
-
-  it("is failed, with the router's own error and the time it gave up - not 'unknown'", () => {
-    const [r] = rowsOf(NO_ANSWER);
-    expect(r).toMatchObject({ guid: "303", result: "failed", error: "failed relay, insufficient results", totalMs: 10_002, spec: "ETH1" });
-    expect(r!.attempts.map((a) => `${a.upstream}:${a.outcome}`)).toEqual(["eth-publicnode:failed", "eth-tenderly:failed"]);
-  });
-
-  it("is found and read back by the list", async () => {
-    const node = (name: string) => ({ name, endpoints: [{ interface: "jsonrpc" }] });
-    const cfg = { getRouters: () => [{ id: "eth", spec: "ETH1", nodes: [node("eth-publicnode"), node("eth-tenderly")] }] } as unknown as ConfigurationService;
-    const loki = {
-      async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; },
-      async queryRange(query: string, startMs: number, endMs: number) {
-        return NO_ANSWER.filter((l) => l.tsMs >= startMs && l.tsMs < endMs && (query.includes("GUID") || /failed getting|direct RPC/.test(l.line)));
-      },
-    } as unknown as LokiClient;
-    const r = await new ErrorRequestsService(loki, SEL, cfg).report({ startMs: 0, endMs: 100_000 });
-    expect(r.rows.map((x) => [x.guid, x.result])).toEqual([["303", "failed"]]);
-  });
-});
-
-describe("a write the router could not settle", () => {
-  // As the Transactions tab's fixture: both upstreams failed, then the router
-  // wrote that it can't tell whether the write went through.
-  const UNSETTLED = [
-    at(1000, { GUID: "404", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":["0x00"]}', message: RECEIVED }),
-    at(1001, { GUID: "404", validAddresses: "eth-mevblocker,eth-tenderly", chosenProviders: "eth-mevblocker,eth-tenderly", stateful: "1", message: "Choosing providers" }),
-    at(11_000, { GUID: "404", endpoint: "eth-mevblocker", error: "context deadline exceeded", message: "direct RPC relay failed in goroutine" }),
-    at(11_001, { GUID: "404", endpoint: "eth-tenderly", error: "connection refused", message: "direct RPC relay failed in goroutine" }),
-    at(11_002, { GUID: "404", endpoint: "ETH1jsonrpc", error: "failed relay, insufficient results", message: "failed getting responses from RPC endpoints" }),
-    at(11_003, { GUID: "404", level: "warning", write_outcome: "unknown", endpoint: "ETH1jsonrpc", message: "write outcome unknown" }),
-  ];
-
-  it("is its own result, as on the Transactions tab - not a router error", () => {
-    const [r] = rowsOf(UNSETTLED);
-    expect(r).toMatchObject({ guid: "404", result: "write-unknown", resolvedBy: null, error: "failed relay, insufficient results", spec: "ETH1" });
-    // Without the line it is the same: both copies went out, so a provider may have passed it on.
-    expect(rowsOf(UNSETTLED.slice(0, -1))[0]).toMatchObject({ result: "write-unknown" });
-  });
-
-  it("sent to no provider, it stays a router error: nothing went out", () => {
-    const lines = [
-      at(1000, { GUID: "405", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":["0x00"]}', message: RECEIVED }),
-      at(1002, { GUID: "405", endpoint: "ETH1jsonrpc", error: "no pairings available", message: "failed getting responses from RPC endpoints" }),
-    ];
-    expect(rowsOf(lines)[0]).toMatchObject({ guid: "405", result: "failed", attempts: [] });
-  });
-
-  it("is read back with the line that settles it", async () => {
-    const cfg = { getRouters: () => [{ id: "eth", spec: "ETH1", nodes: [nodeOf("eth-mevblocker"), nodeOf("eth-tenderly")] }] } as unknown as ConfigurationService;
-    const queries: string[] = [];
-    const loki = {
-      async queryRange(query: string, startMs: number, endMs: number) {
-        queries.push(query);
-        return UNSETTLED.filter((l) => l.tsMs >= startMs && l.tsMs < endMs && (query.includes("GUID") || /failed getting|direct RPC/.test(l.line)));
-      },
-      async labelValues() { return null; }, async hasStreams() { return null; }, async volume() { return 0; },
-    } as unknown as LokiClient;
-    const r = await new ErrorRequestsService(loki, SEL, cfg).report({ startMs: 0, endMs: 100_000 });
-    expect(queries.at(-1)).toContain("write outcome unknown");
-    expect(r.rows.map((x) => [x.guid, x.result])).toEqual([["404", "write-unknown"]]);
-  });
-});
-
 describe("reading on with Load older", () => {
   // Request 1's tries failed at 970 and at 1000; request 2's at 985, in between.
   const lines = [
@@ -818,11 +777,9 @@ describe("reading on with Load older", () => {
     at(970, { GUID: "1", endpoint: "eth-publicnode", error: "context deadline exceeded", message: "direct RPC relay failed in goroutine" }),
     at(971, { GUID: "1", chosenProviders: "eth-tenderly", message: "Choosing providers" }),
     at(1000, { GUID: "1", provider: "eth-tenderly", error_name: "NODE_ERR", chain_id: "ETH1", message: "received node error reply from provider" }),
-    at(1001, { GUID: "1", served_by: "eth-tenderly", has_reply: "true", message: "relay finished" }),
     at(980, { GUID: "2", path: "/", body: '{"method":"eth_getLogs"}', message: RECEIVED }),
     at(981, { GUID: "2", chosenProviders: "eth-publicnode", message: "Choosing providers" }),
     at(985, { GUID: "2", provider: "eth-publicnode", error_name: "NODE_ERR", chain_id: "ETH1", message: "received node error reply from provider" }),
-    at(986, { GUID: "2", served_by: "eth-publicnode", has_reply: "true", message: "relay finished" }),
   ];
 
   it("lists a request whose lines sit between a kept request's first and last - one per read", async () => {
@@ -861,7 +818,6 @@ describe("which chain a request was on", () => {
     at(1, { GUID: guid, path: "/", body: '{"method":"eth_call"}', message: RECEIVED }),
     at(2, { GUID: guid, validAddresses: pool, chosenProviders: "publicnode", message: "Choosing providers" }),
     at(3, { GUID: guid, endpoint: "publicnode", error: "HTTP 503", message: "direct RPC relay failed in goroutine" }),
-    at(4, { GUID: guid, served_by: "", has_reply: "false", error: "failed relay", message: "relay finished" }),
   ];
 
   it("the pool the router chose from settles a shared name", () => {
@@ -961,17 +917,15 @@ describe("the Failed requests count", () => {
     const { loki, queries } = counter(2);
     const svc = new ErrorRequestsService(loki, SEL, cfg);
     expect(await svc.failedCount("1h", undefined, "btc")).toEqual({ available: true, value: 2 });
-    expect(queries[0]).toContain("| ep=~`BTC(jsonrpc|rest|tendermintrpc|grpc)`");
+    expect(queries[0]).toContain('|= `"chain":"BTC"`');
     expect(await svc.failedCount("1h", undefined, "eth-a")).toEqual({ available: false, reason: "shared-chain", value: null });
     expect(queries).toHaveLength(1);
   });
 
-  it("where the log agent labels relay_end lines, the relay_end leg reads only their streams; the older lines' leg reads every line", async () => {
+  it("where the log agent labels relay_end lines, the count reads only their streams", async () => {
     const { loki, queries } = counter(2, 0, true);
     expect(await new ErrorRequestsService(loki, SEL, cfg).failedCount("1h")).toEqual({ available: true, value: 2 });
-    const [lines, events] = queries[0]!.split(" + ");
-    expect(lines).toContain(`count_over_time(${SEL} |~`);
-    expect(events).toContain('count_over_time({service="router", relay_end="1"} |= `"event":"relay_end"`');
+    expect(queries[0]).toContain('count_over_time({service="router", relay_end="1"} |= `"event":"relay_end"`');
   });
 
   it("a chain the values file doesn't serve is zero, without reading the logs", async () => {
@@ -1130,10 +1084,13 @@ describe("GET /api/error-requests - ranges it can't read", () => {
 
 describe("a request no upstream could be chosen for", () => {
   // With an empty pool the router returns before "Choosing providers": the
-  // request's only lines are its arrival and its end, which names the listener.
+  // request's only lines are its arrival and its relay_end, which names the chain.
   const SENT_NOWHERE = [
     at(9000, { GUID: "404", path: "/", body: '{"jsonrpc":"2.0","id":1,"method":"eth_call"}', message: RECEIVED }),
-    at(9001, { GUID: "404", endpoint: "ETH1jsonrpc", error: "no pairings available {GUID:404}", message: "failed getting responses from RPC endpoints" }),
+    ev(9001, {
+      GUID: "404", method: "eth_call", chain: "ETH1", outcome: "rejected_before_dispatch", stop_reason: "", served_by: "", status: 0, has_reply: false, latency_ms: 1,
+      error_code: "PROTOCOL_NO_PROVIDERS", error: "no pairings available {GUID:404}", attempts: [],
+    }),
   ];
   /** A Loki stub that applies the query's own line filters, as regexes. */
   const realLoki = (lines: LokiLine[]) => ({
@@ -1148,7 +1105,7 @@ describe("a request no upstream could be chosen for", () => {
     },
   }) as unknown as LokiClient;
 
-  it("takes its chain from the listener on its end line", () => {
+  it("takes its chain from its relay_end", () => {
     expect(rowsOf(SENT_NOWHERE)[0]).toMatchObject({ spec: "ETH1", result: "failed", error: "no pairings available", attempts: [] });
   });
 
