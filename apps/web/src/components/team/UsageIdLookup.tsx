@@ -60,7 +60,7 @@ export function UsageIdLookup({ isAdmin }: { isAdmin: boolean }) {
       }}
     >
       <span>{body}</span>
-      <Link href="/team" className="gw-btn gw-btn--ghost" style={{ padding: "2px 8px", fontSize: 11 }}>
+      <Link data-track="team.usage_lookup_close" href="/team" className="gw-btn gw-btn--ghost" style={{ padding: "2px 8px", fontSize: 11 }}>
         Close
       </Link>
     </div>

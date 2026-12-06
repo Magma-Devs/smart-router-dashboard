@@ -25,16 +25,31 @@
  */
 import type { AutocaptureConfig, Config, Mixpanel } from "mixpanel-browser";
 import {
+  askTopicOf,
   cleanUsageProps,
   USAGE_ASK_ERRORS,
+  type AskPageContext,
   type AskRun,
   type Role,
+  type TenantType,
   type UsageEventName,
   type UsageProps,
 } from "@sr/shared";
 import { apiGet } from "./api-client";
 import { getIdlePhase, subscribeIdle } from "./idle-store";
 import { redactProfileUpdate, redactUsageEvent, redactUsageProps } from "./usage-redact";
+import {
+  isLastTab,
+  newVisit,
+  tabsFrom,
+  visitEndProps,
+  visitFrom,
+  visitIdle,
+  visitOnStart,
+  visitTouch,
+  type Visit,
+  type VisitEnd,
+} from "./usage-visit";
 
 /**
  * The consent banner's wording this release asks under. An answer stored
@@ -60,6 +75,8 @@ export type UsageConfig =
       token: string;
       apiHost: string;
       tenant: string;
+      /** What kind of deployment this is: customer, internal_test or demo. */
+      tenantType: TenantType;
       deploymentMode: "managed" | "onprem";
       version: string;
       viewer: UsageViewer;
@@ -90,11 +107,12 @@ export function pageOf(pathname: string): "metrics" | "upstreams" | "team" | "au
  * readable: a staff member's address, else `<tenant> · <role> · <id prefix>`.
  * `$email` is set for staff only, so a customer's profile never holds one.
  */
-export function profileOf(c: { tenant: string; viewer: UsageViewer }): Record<string, string | boolean> {
+export function profileOf(c: { tenant: string; tenantType?: TenantType; viewer: UsageViewer }): Record<string, string | boolean> {
   const v = c.viewer;
   const out: Record<string, string | boolean> = {
     $name: v.staff && v.email ? v.email : `${c.tenant} · ${v.role} · ${v.id.slice(0, 8)}`,
     tenant: c.tenant,
+    tenant_type: c.tenantType ?? "customer",
     staff: v.staff,
     role: v.role,
   };
@@ -103,6 +121,22 @@ export function profileOf(c: { tenant: string; viewer: UsageViewer }): Record<st
   if (typeof v.twoFactor === "boolean") out.two_factor = v.twoFactor;
   if (v.signIn) out.sign_in = v.signIn;
   return out;
+}
+
+/**
+ * What every event carries, set before the first one is sent: the tenant and
+ * what kind of deployment it is, the version, and who the viewer is (role,
+ * our own staff or not).
+ */
+export function superPropsOf(c: OnConfig): Record<string, string | boolean> {
+  return {
+    tenant: c.tenant,
+    tenant_type: c.tenantType ?? "customer",
+    deployment_mode: c.deploymentMode,
+    dashboard_version: c.version,
+    staff: c.viewer.staff,
+    role: c.viewer.role,
+  };
 }
 
 export function tabOf(pathname: string, search: string): string {
@@ -116,10 +150,11 @@ export function tabOf(pathname: string, search: string): string {
  * and how many sections and evidence rows the answer had. Never the question
  * or the answer's text. Null for a run that has not ended.
  */
-export function askAnswerProps(run: Pick<AskRun, "status" | "createdAt" | "completedAt" | "error" | "answer">): UsageProps | null {
+export function askAnswerProps(run: Pick<AskRun, "status" | "createdAt" | "completedAt" | "error" | "answer"> & { chatId?: string }): UsageProps | null {
   if (run.status !== "succeeded" && run.status !== "failed" && run.status !== "cancelled" && run.status !== "interrupted") return null;
   const code = run.error?.code;
   const props: UsageProps = { result: run.status };
+  if (run.chatId) props.conversation_id = run.chatId;
   if (code) props.error = (USAGE_ASK_ERRORS as readonly string[]).includes(code) ? code : "other";
   const seconds = run.completedAt ? (Date.parse(run.completedAt) - Date.parse(run.createdAt)) / 1000 : NaN;
   if (Number.isFinite(seconds) && seconds >= 0) props.seconds = seconds;
@@ -127,6 +162,43 @@ export function askAnswerProps(run: Pick<AskRun, "status" | "createdAt" | "compl
     props.sections = run.answer.sections.length;
     props.evidence = run.answer.evidence.length;
   }
+  return props;
+}
+
+/** Where a person was before Ask: the page, and the chain and time window they had picked there. */
+export interface AskOrigin {
+  page: string;
+  chain: string | null;
+  window: string | null;
+}
+
+/**
+ * `ask_question`'s fields: the conversation, the question's length and topic
+ * (decided here, from its words: only the topic is sent), where the person
+ * came from, and how the question was sent. Never the question.
+ */
+export function askQuestionProps(q: {
+  conversationId: string;
+  question: string;
+  newChat: boolean;
+  context: Pick<AskPageContext, "page" | "chain">;
+  origin: AskOrigin | null;
+}): UsageProps {
+  const props: UsageProps = {
+    view: "full",
+    page: q.context.page,
+    new_chat: q.newChat,
+    chain: Boolean(q.context.chain),
+    conversation_id: q.conversationId,
+    question_length: q.question.length,
+    topic: askTopicOf(q.question),
+  };
+  if (q.origin) {
+    props.from_page = q.origin.page;
+    if (q.origin.chain) props.selected_chain = q.origin.chain;
+    if (q.origin.window) props.selected_window = q.origin.window;
+  }
+  if (q.context.chain) props.selected_chain = q.context.chain;
   return props;
 }
 
@@ -153,6 +225,9 @@ export function usageAllowed(available: boolean | null, consent: UsageConsent | 
  * ids and the signed-in person's address.
  */
 export const AUTOCAPTURE = {
+  // Each clicked element's stable name (`data-track`), so a click, dead
+  // click or rage click says which element it was; never its text.
+  capture_extra_attrs: ["data-track"],
   pageview: "url-with-path",
   click: true,
   dead_click: true,
@@ -262,6 +337,9 @@ const problemsSeen = new Set<string>();
 export function track(name: UsageEventName, props: UsageProps = {}): void {
   if (typeof window === "undefined") return;
   if (name === "tab_change") viewOpened("metrics", String(props.to ?? "metrics"));
+  if (name === "chain_pick") noteSelection({ chain: typeof props.chain === "string" && props.from !== "cleared" ? props.chain : null });
+  if (name === "time_range_change" && typeof props.to === "string") noteSelection({ window: props.to });
+  if (name === "ask_question" || name === "ask_answer" || name === "ask_feedback") noteAsk(name, props);
   const clean = cleanUsageProps(name, props);
   if (!clean) return;
   if (sdk && recording) {
@@ -296,10 +374,191 @@ function load(c: OnConfig): Promise<Mixpanel> {
     }
     unscrub ??= scrubber.installReplayScrubber(c.apiHost, window.location.origin);
     mixpanel.init(c.token, { ...sdkOptions(c, window.location.origin), record_sessions_percent: replayHolds > 0 ? 0 : 100 });
+    // Before anything can be sent: every event carries who and where.
+    mixpanel.register(superPropsOf(c));
     sdk = mixpanel;
     return mixpanel;
   });
   return loading;
+}
+
+/* Where the person is, and was before Ask: the page, with the chain and
+   time window picked on it (from its address, else the saved window), kept
+   up to date by the chain and window events. */
+let here: AskOrigin = { page: "other", chain: null, window: null };
+let beforeAsk: AskOrigin | null = null;
+
+function selectionOfAddress(): Pick<AskOrigin, "chain" | "window"> {
+  const q = new URLSearchParams(window.location.search);
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem("sr:window");
+  } catch {
+    /* storage blocked */
+  }
+  return { chain: q.get("chain"), window: q.get("window") ?? saved };
+}
+
+function noteSelection(change: Partial<Pick<AskOrigin, "chain" | "window">>) {
+  here = { ...here, ...change };
+  if (here.page !== "ask") beforeAsk = here;
+}
+
+/** The page, chain and window the person had open before Ask; null when they opened Ask first. */
+export const askOrigin = (): AskOrigin | null => beforeAsk;
+
+/* A stay on Ask, from opening it to leaving it, for `ask_follow_up` and
+   `ask_leave`: the conversation last asked in, when the last answer came,
+   how many came, and whether one was rated. Nothing is sent for a stay with
+   no question in it. */
+interface AskStay {
+  since: number;
+  conversation: string | null;
+  lastAnswerAt: number | null;
+  answers: number;
+  rated: boolean;
+}
+let askStay: AskStay | null = null;
+
+/** The seconds since this stay's last answer, when a question follows one in the same conversation; else null. */
+export function followUpSeconds(stay: Pick<AskStay, "conversation" | "lastAnswerAt"> | null, conversation: string, now: number): number | null {
+  if (!stay || stay.conversation !== conversation || stay.lastAnswerAt === null) return null;
+  return Math.max(0, (now - stay.lastAnswerAt) / 1000);
+}
+
+function noteAsk(name: "ask_question" | "ask_answer" | "ask_feedback", props: UsageProps) {
+  const conversation = typeof props.conversation_id === "string" ? props.conversation_id : null;
+  if (!conversation) return;
+  const now = Date.now();
+  askStay ??= { since: now, conversation: null, lastAnswerAt: null, answers: 0, rated: false };
+  if (name === "ask_question") {
+    if (props.new_chat === false) {
+      const seconds = followUpSeconds(askStay, conversation, now);
+      if (seconds !== null) track("ask_follow_up", { conversation_id: conversation, seconds });
+    }
+    if (askStay.conversation !== conversation) askStay = { ...askStay, conversation, lastAnswerAt: null };
+  } else if (name === "ask_answer") {
+    if (askStay.conversation === conversation) {
+      askStay.answers += 1;
+      askStay.lastAnswerAt = now;
+    }
+  } else if (askStay.conversation === conversation) askStay.rated = true;
+}
+
+/** Leaving Ask, for another page or by closing it: `ask_leave`, once, when a question was asked during the stay. */
+function leaveAsk(toPage: string) {
+  const stay = askStay;
+  askStay = null;
+  if (!stay?.conversation) return;
+  track("ask_leave", {
+    conversation_id: stay.conversation,
+    seconds: (Date.now() - stay.since) / 1000,
+    answers: stay.answers,
+    rated: stay.rated,
+    to_page: toPage,
+  });
+}
+
+/* The visit (`usage-visit.ts`): kept per viewer in localStorage, so every tab
+   and reload adds to one visit, and sent once when it ends. */
+const visitKey = (viewer: string) => `sr:usage-visit:${viewer}`;
+const tabsKey = (viewer: string) => `sr:usage-tabs:${viewer}`;
+const sentKey = (viewer: string) => `sr:usage-visit-sent:${viewer}`;
+const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2);
+let visitViewer: string | null = null;
+let lastTouch = 0;
+
+function readStore(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeStore(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    /* storage blocked: the visit lives in this page only */
+  }
+}
+
+function saveVisit(v: Visit | null) {
+  if (visitViewer) writeStore(visitKey(visitViewer), v ? JSON.stringify(v) : null);
+}
+
+/** Sends a visit that ended, once, whichever tab sees its end first. */
+function endVisit(v: Visit, endedBy: VisitEnd) {
+  const mp = sdk;
+  if (!visitViewer || !mp || !recording) return;
+  if (readStore(sentKey(visitViewer)) === v.id) return;
+  writeStore(sentKey(visitViewer), v.id);
+  saveVisit(null);
+  const props: Record<string, string | number | boolean> = cleanUsageProps("visit_end", visitEndProps(v, endedBy)) ?? {};
+  // A visit seen over only now is sent at the time it ended.
+  if (endedBy === "late") props.time = Math.round(v.last / 1000);
+  try {
+    mp.track("visit_end", props, endedBy === "closed" ? { transport: "sendBeacon", send_immediately: true } : undefined);
+  } catch {
+    /* the SDK's own failure: nothing is sent */
+  }
+}
+
+function markTab(present: boolean) {
+  if (!visitViewer) return;
+  const now = Date.now();
+  const tabs = tabsFrom(readStore(tabsKey(visitViewer)), now);
+  if (present) tabs[TAB_ID] = now;
+  else delete tabs[TAB_ID];
+  writeStore(tabsKey(visitViewer), JSON.stringify(tabs));
+  return tabs;
+}
+
+function touchVisit(view?: { page: string; tab: string }) {
+  if (!visitViewer || !recording) return;
+  const now = Date.now();
+  if (!view && now - lastTouch < 10_000) return;
+  lastTouch = now;
+  const stored = visitFrom(readStore(visitKey(visitViewer)));
+  if (stored && visitIdle(stored, now)) endVisit(stored, "idle");
+  const current = stored && !visitIdle(stored, now) ? stored : newVisit(crypto.randomUUID(), now, here.page, "none");
+  saveVisit(visitTouch(current, now, view));
+}
+
+function startVisit(c: OnConfig) {
+  if (visitViewer === c.viewer.id) return;
+  visitViewer = c.viewer.id;
+  const now = Date.now();
+  const { visit, ended } = visitOnStart(visitFrom(readStore(visitKey(c.viewer.id))), now, crypto.randomUUID());
+  if (ended) endVisit(ended, "late");
+  saveVisit(visitTouch(visit, now, { page: here.page, tab: tabOf(window.location.pathname, window.location.search) }));
+  markTab(true);
+  const activity = () => touchVisit();
+  for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(type, activity, { passive: true });
+  if (typeof document !== "undefined")
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") touchVisit();
+    });
+  setInterval(() => {
+    if (!visitViewer || !recording) return;
+    markTab(true);
+    const v = visitFrom(readStore(visitKey(visitViewer)));
+    if (v && visitIdle(v, Date.now())) endVisit(v, "idle");
+  }, 30_000);
+  window.addEventListener("pagehide", () => {
+    if (!visitViewer || !recording) return;
+    const tabs = markTab(false) ?? {};
+    if (!isLastTab(tabs, TAB_ID, Date.now())) return;
+    const v = visitFrom(readStore(visitKey(visitViewer)));
+    if (v) endVisit(v, "closed");
+  });
+  window.addEventListener("pageshow", (e) => {
+    if ((e as PageTransitionEvent).persisted) {
+      markTab(true);
+      touchVisit();
+    }
+  });
 }
 
 /** Starts usage data: loads the SDK if need be, names the viewer, opts in, and sends what waited. */
@@ -314,7 +573,7 @@ async function begin(): Promise<void> {
   }
   // Answered "no" while the SDK loaded.
   if (!usageAllowed(state.available, state.consent) || recording) return;
-  mp.register({ tenant: c.tenant, deployment_mode: c.deploymentMode, dashboard_version: c.version, staff: c.viewer.staff, role: c.viewer.role });
+  mp.register(superPropsOf(c));
   mp.identify(c.viewer.id);
   // A new acceptance after a "no" on this page: the scrubber went with the "no".
   unscrub ??= replay!.installReplayScrubber(c.apiHost, window.location.origin);
@@ -327,6 +586,7 @@ async function begin(): Promise<void> {
   for (const [name, props] of pending) mp.track(name, props);
   pending = [];
   listen();
+  startVisit(c);
 }
 
 /** The page's own listeners, set up once and quiet while usage data is off. */
@@ -341,7 +601,10 @@ function listen() {
     setTimeout(() => { leaving = false; }, 3_000);
   });
   window.addEventListener("pageshow", () => { leaving = false; });
-  window.addEventListener("pagehide", () => { leaving = true; });
+  window.addEventListener("pagehide", () => {
+    leaving = true;
+    if (here.page === "ask") leaveAsk("closed");
+  });
   let wasPaused = false;
   subscribeIdle(() => {
     const paused = getIdlePhase() === "paused";
@@ -353,8 +616,8 @@ function listen() {
   });
 }
 
-/** Where the SDK keeps what it records: these localStorage / sessionStorage key prefixes and IndexedDB databases. */
-const SDK_KEY = /^(mp_|__mp)/;
+/** Where the SDK keeps what it records: these localStorage / sessionStorage key prefixes and IndexedDB databases; and the visit's own state (`usage-visit.ts`). */
+const SDK_KEY = /^(mp_|__mp|sr:usage-(visit|tabs|visit-sent):)/;
 export const SDK_DATABASES = ["mixpanelBrowserDb", "mixpanelFlagsDb"] as const;
 
 function forgetKeys(store: Storage) {
@@ -466,6 +729,10 @@ export function holdReplay(): () => void {
  */
 export function usageSignOut(): void {
   pending = [];
+  const v = visitViewer ? visitFrom(readStore(visitKey(visitViewer))) : null;
+  if (v) endVisit(v, "closed");
+  if (visitViewer) markTab(false);
+  visitViewer = null;
   recording = false;
   const mp = sdk;
   if (mp) {
@@ -593,6 +860,15 @@ let lastView = { key: "", at: 0 };
 
 /** A page or a tab opened: times it until its reads have answered. The same view twice in a row is one. */
 export function viewOpened(page: string, tab: string): void {
+  if (typeof window !== "undefined") {
+    if (page !== here.page) {
+      if (here.page === "ask") leaveAsk(page);
+      if (page === "ask") askStay = { since: Date.now(), conversation: null, lastAnswerAt: null, answers: 0, rated: false };
+      here = page === "ask" ? { ...here, page } : { page, ...selectionOfAddress() };
+      if (page !== "ask") beforeAsk = here;
+    }
+    touchVisit({ page, tab });
+  }
   const now = Date.now();
   const key = `${page}|${tab}`;
   if (key === lastView.key && now - lastView.at < 2_000) return;

@@ -243,3 +243,34 @@ describe("a profile update", () => {
     });
   });
 });
+
+describe("a clicked element's stable name", () => {
+  const origin = "https://dash.example";
+  it("keeps data-track when it has a name's form, and sends the nearest one as data_track", () => {
+    const out = redactUsageProps(
+      {
+        $event_type: "click",
+        "$el_attr__data-track": "upstreams.endpoint_copy",
+        "$el_attr__data-secret": "0xabc",
+        $elements: [
+          { $tag_name: "button", "$attr-data-track": "upstreams.endpoint_copy", "$attr-title": "ops@client.example" },
+          { $tag_name: "div", "$attr-data-track": "Not A Name 0xabc" },
+        ],
+      },
+      origin,
+    );
+    expect(out["$el_attr__data-track"]).toBe("upstreams.endpoint_copy");
+    expect(out).not.toHaveProperty("$el_attr__data-secret");
+    expect(out.data_track).toBe("upstreams.endpoint_copy");
+    expect(out.$elements).toEqual([{ $tag_name: "button", "$attr-data-track": "upstreams.endpoint_copy" }, { $tag_name: "div" }]);
+  });
+
+  it("a click on unnamed text takes the name of the named element around it", () => {
+    const out = redactUsageProps({ $elements: [{ $tag_name: "span" }, { $tag_name: "tr", "$attr-data-track": "errors.request_row" }] }, origin);
+    expect(out.data_track).toBe("errors.request_row");
+  });
+
+  it("sends no name when nothing clicked has one, and never one an event set itself", () => {
+    expect(redactUsageProps({ $elements: [{ $tag_name: "p" }], data_track: "x.y" }, origin)).not.toHaveProperty("data_track");
+  });
+});

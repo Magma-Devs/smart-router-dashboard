@@ -15,6 +15,12 @@ import { WINDOWS } from "./windows.js";
 
 export const USAGE_PAGES = ["metrics", "upstreams", "team", "audit", "account", "standalone", "ask", "other"] as const;
 export const USAGE_TABS = ["metrics", "upstreams", "errors", "transactions", "none"] as const;
+/** What kind of deployment an event comes from, set per deployment (`USAGE_TENANT_TYPE`): our own tests and demos are left out of customer reports. */
+export const TENANT_TYPES = ["customer", "internal_test", "demo"] as const;
+export type TenantType = (typeof TENANT_TYPES)[number];
+/** What an Ask question is about, decided in the browser from its words (`askTopicOf`): the words themselves are never sent. */
+export const ASK_TOPICS = ["chain", "provider", "error", "usage", "config", "other"] as const;
+export type AskTopic = (typeof ASK_TOPICS)[number];
 const LISTS = ["errors", "transactions"] as const;
 /** The page an Ask question was asked about (`AskPageContext.page`). */
 const ASK_PAGES = ["overview", "dashboard", "metrics", "upstreams", "ask"] as const;
@@ -37,6 +43,15 @@ export const USAGE_ASK_ERRORS = [
   "other",
 ] as const;
 
+/**
+ * A clickable element's stable name (`data-track`), sent with Mixpanel's
+ * clicks, dead clicks and rage clicks: `<area>.<element>`, lower case and
+ * underscores, the same for every row of a list. A name, never a value: no
+ * id, chain, address or typed text in it.
+ */
+export const TRACK_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$/;
+export const isTrackName = (v: unknown): v is string => typeof v === "string" && v.length <= 64 && TRACK_NAME.test(v);
+
 /** How one field is checked. */
 export type UsageField =
   | readonly string[]
@@ -45,7 +60,8 @@ export type UsageField =
   | "seconds"
   | "chain"
   | "window"
-  | "view";
+  | "view"
+  | "id";
 
 export const USAGE_EVENTS = {
   tab_change: { from: USAGE_TABS, to: USAGE_TABS },
@@ -71,10 +87,57 @@ export const USAGE_EVENTS = {
   idle_paused: { page: USAGE_PAGES, tab: USAGE_TABS },
   /** A read that failed (network or server error), or answered after 10 seconds. */
   view_problem: { view: "view", problem: ["did-not-load", "slow"], seconds: "seconds" },
-  /** A question sent to Ask: about which page, in a new chat or an existing one. `view` is always `full` since Ask became one page. Never the question. */
-  ask_question: { view: ["panel", "full"], page: ASK_PAGES, new_chat: "bool", chain: "bool" },
+  /**
+   * A question sent to Ask: which conversation, how long it was, what it is
+   * about (`topic`, decided in the browser), and where the person came from:
+   * the page, chain and time window they had open before Ask. `page` is
+   * always `ask` since Ask became one page, and `chain` only says whether the
+   * question was sent with a chain. Never the question.
+   */
+  ask_question: {
+    view: ["panel", "full"],
+    page: ASK_PAGES,
+    new_chat: "bool",
+    chain: "bool",
+    conversation_id: "id",
+    question_length: "count",
+    topic: ASK_TOPICS,
+    from_page: USAGE_PAGES,
+    selected_chain: "chain",
+    selected_window: "window",
+  },
   /** A question this tab sent came to an end: how, why not, and the seconds from sending it. Never the answer. */
-  ask_answer: { result: ["succeeded", "failed", "cancelled", "interrupted"], error: USAGE_ASK_ERRORS, seconds: "seconds", sections: "count", evidence: "count" },
+  ask_answer: {
+    result: ["succeeded", "failed", "cancelled", "interrupted"],
+    error: USAGE_ASK_ERRORS,
+    seconds: "seconds",
+    sections: "count",
+    evidence: "count",
+    conversation_id: "id",
+  },
+  /** Thumbs up or down on an answer. */
+  ask_feedback: { conversation_id: "id", rating: ["up", "down"] },
+  /** Another question in a conversation that already has an answer: seconds since the last answer ended. */
+  ask_follow_up: { conversation_id: "id", seconds: "seconds" },
+  /** An answer copied with its Copy button. */
+  ask_copy: { conversation_id: "id" },
+  /** The person left the Ask page, or closed the tab on it, after asking: how long they stayed, how many answers they got, whether they rated one. */
+  ask_leave: { conversation_id: "id", seconds: "seconds", answers: "count", rated: "bool", to_page: [...USAGE_PAGES, "closed"] },
+  /**
+   * One per visit: a visit ends when the last tab of the dashboard closes, or
+   * after 30 minutes with no activity. `seconds` from its first activity to
+   * its last; the page and tab it ended on; how many pages and tabs it
+   * opened. `ended_by` says which: `closed`, `idle`, or `late` for a visit
+   * whose end was only seen at the next one (sent then, at the time it ended).
+   */
+  visit_end: {
+    visit_id: "id",
+    seconds: "seconds",
+    exit_page: USAGE_PAGES,
+    exit_tab: USAGE_TABS,
+    views: "count",
+    ended_by: ["closed", "idle", "late"],
+  },
 } as const satisfies Record<string, Record<string, UsageField>>;
 
 export type UsageEventName = keyof typeof USAGE_EVENTS;
@@ -85,6 +148,8 @@ export type UsageProps = Record<string, string | number | boolean | null | undef
 export const USAGE_EVENT_NAMES = Object.keys(USAGE_EVENTS) as UsageEventName[];
 
 const CHAIN = /^[A-Z0-9]{2,24}$/;
+/** An opaque id of ours: a chat's or a visit's UUID. */
+const ID = /^[a-f0-9][a-f0-9-]{7,63}$/;
 const MAX_SECONDS = 86_400;
 const MAX_COUNT = 100_000;
 
@@ -172,6 +237,8 @@ function cleanValue(field: UsageField, v: unknown): string | number | boolean | 
       return typeof v === "string" && Object.prototype.hasOwnProperty.call(WINDOWS, v) ? v : undefined;
     case "view":
       return typeof v === "string" ? usageViewOf(v) ?? undefined : undefined;
+    case "id":
+      return typeof v === "string" && ID.test(v) ? v : undefined;
     default:
       return undefined;
   }
@@ -192,4 +259,23 @@ export function cleanUsageProps(name: string, props: unknown): Record<string, st
     }
   }
   return out;
+}
+
+/**
+ * Words that file a question under a topic, checked in this order: a
+ * question about a failing provider is an error question first. Whole words,
+ * any case. A question that matches none is `other`.
+ */
+const TOPIC_WORDS: [AskTopic, RegExp][] = [
+  ["error", /\b(errors?|fail(s|ed|ing|ures?)?|timeouts?|timed out|down|outages?|incidents?|reject(s|ed|ions?)?|refused|broken|5\d\d|429|unhealthy|wrong|problems?|issues?)\b/i],
+  ["provider", /\b(providers?|upstreams?|nodes?|endpoints?|vendors?|backups?|failover)\b/i],
+  ["config", /\b(config(uration)?|settings?|routing|routes?|retr(y|ies)|hedg(e|ing)|cach(e|ing)|cross.?validation|quorum|set ?up|enable|disable|add|remove)\b/i],
+  ["usage", /\b(traffic|requests?|rps|volume|usage|how many|count|latency|slow(er|est)?|fast(er|est)?|p9[59]|p50|throughput|transactions?|calls?)\b/i],
+  ["chain", /\b(chains?|blocks?|heights?|sync(ed|ing)?|lag(ging)?|mainnet|testnet|networks?|ethereum|eth|solana|bitcoin|polygon|arbitrum|base|cosmos|tron|sui)\b/i],
+];
+
+/** What an Ask question is about, from its words. Only the topic leaves the browser. */
+export function askTopicOf(question: string): AskTopic {
+  for (const [topic, words] of TOPIC_WORDS) if (words.test(question)) return topic;
+  return "other";
 }

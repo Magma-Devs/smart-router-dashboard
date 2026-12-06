@@ -47,7 +47,7 @@ export function TwoFactorCard() {
             <span className="dot-ok" /> On
           </span>
         ) : (
-          <Link
+          <Link data-track="account.two_factor_set_up"
             href="/account/two-factor"
             className="gw-btn gw-btn--primary"
             style={{ textDecoration: "none", whiteSpace: "nowrap" }}

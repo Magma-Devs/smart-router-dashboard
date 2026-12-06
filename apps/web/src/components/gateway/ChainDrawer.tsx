@@ -146,7 +146,7 @@ export function ChainDrawer() {
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chains" aria-label="Search chains"
           onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }} />
         {query && (
-          <button type="button" onClick={() => setQuery("")} aria-label="Clear search" title="Clear search">×</button>
+          <button type="button" data-track="chains.clear_search_button" onClick={() => setQuery("")} aria-label="Clear search" title="Clear search">×</button>
         )}
       </label>
       <div className="gw-chains__cols" aria-hidden>
@@ -154,7 +154,7 @@ export function ChainDrawer() {
         <span>Error rate</span>
       </div>
       <nav className="gw-chains__list" aria-label="Chains">
-        <a href={chainHref(null)} onClick={pick(null)} className={`gw-chain-row${chain === null ? " active" : ""}`} aria-current={chain === null ? "page" : undefined}>
+        <a href={chainHref(null)} data-track="chains.all_chains_row" onClick={pick(null)} className={`gw-chain-row${chain === null ? " active" : ""}`} aria-current={chain === null ? "page" : undefined}>
           <span className="gw-chain-row__all" aria-hidden>
             {rows.slice(0, 3).map((r) => <span key={r.spec} style={{ background: buildChainMetaByIndex(r.spec).color }} />)}
           </span>
@@ -181,7 +181,7 @@ export function ChainDrawer() {
                   {open && routers && (
                     <div className="gw-chain-subrows">
                       {routers.map((rt) => (
-                        <a key={rt.id} href={chainHref(r.spec, rt.id)} onClick={pickRouter(rt.id)}
+                        <a key={rt.id} href={chainHref(r.spec, rt.id)} data-track="chains.router_row" onClick={pickRouter(rt.id)}
                           className={`gw-chain-subrow${routerId === rt.id ? " active" : ""}`}
                           aria-current={routerId === rt.id ? "page" : undefined}>
                           <span className="id gw-mono">{rt.id}</span>
@@ -222,7 +222,7 @@ function ChainRow({ row, routers, active, open, loading, onPick }: {
 }) {
   const health = row.health === "unknown" ? HEALTH_UNKNOWN_HINT : HEALTH_LABEL[row.health];
   return (
-    <a href={chainHref(row.spec)} onClick={onPick} aria-current={active ? "page" : undefined}
+    <a href={chainHref(row.spec)} data-track="chains.chain_row" onClick={onPick} aria-current={active ? "page" : undefined}
       className={`gw-chain-row${active ? " active" : ""}${open ? " open" : ""}${row.noTraffic ? " muted" : ""}`}>
       <ChainBadge spec={row.spec} size={18} />
       <span className="meta">

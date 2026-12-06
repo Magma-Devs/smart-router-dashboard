@@ -222,7 +222,7 @@ export function LoginForm({
 
             <FormError message={error} />
 
-            <button
+            <button data-track="auth.sign_in_button"
               className="gw-btn gw-btn--primary"
               type="submit"
               disabled={busy}
@@ -234,7 +234,7 @@ export function LoginForm({
               to ask an administrator. Shown in both shapes rather than hidden
               on-prem — somebody who cannot sign in needs a next step, and a
               missing link is not one. */}
-            <a
+            <a data-track="auth.forgot_password_link"
               href="/forgot-password"
               style={{
                 fontSize: 12,
@@ -273,14 +273,14 @@ export function LoginForm({
 
             <FormError message={error} />
 
-            <button
+            <button data-track="auth.two_factor_verify"
               className="gw-btn gw-btn--primary"
               type="submit"
               disabled={busy || code.length !== TOTP_DIGITS}
             >
               {busy ? "Checking…" : "Verify"}
             </button>
-            <button
+            <button data-track="auth.two_factor_back"
               type="button"
               className="gw-btn gw-btn--ghost"
               onClick={() => restart(null)}
@@ -312,7 +312,7 @@ export function LoginForm({
             </div>
             <div style={{ display: "grid", gap: 8 }}>
               {providerBadges.map((p) => (
-                <button
+                <button data-track="auth.sign_in_provider"
                   key={p.id}
                   type="button"
                   className="gw-btn gw-btn--ghost"

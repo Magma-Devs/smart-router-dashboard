@@ -60,10 +60,10 @@ export function ChangeRoleModal({
       title={`Change role · ${member?.name || member?.email || ""}`}
       footer={
         <>
-          <button className="gw-btn" onClick={onClose}>
+          <button data-track="team.change_role_cancel" className="gw-btn" onClick={onClose}>
             Cancel
           </button>
-          <button
+          <button data-track="team.change_role_save"
             className="gw-btn gw-btn--primary"
             disabled={busy || role === member?.role}
             onClick={() => void save()}

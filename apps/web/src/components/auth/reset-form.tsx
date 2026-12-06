@@ -120,7 +120,7 @@ export function ResetDone({ email }: { email: string | null }) {
         <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>
           Your password has been changed. You have been signed out everywhere else.
         </p>
-        <a
+        <a data-track="auth.reset_go_to_sign_in"
           className="gw-btn gw-btn--primary"
           href="/login"
           style={{ justifyContent: "center", width: "100%" }}
@@ -161,7 +161,7 @@ export function ResetDead({ managed }: { managed: boolean }) {
         </p>
         {/* Managed goes to the form that issues a link; on-prem has nowhere to
             request one, so it goes to sign in. */}
-        <a
+        <a data-track="auth.reset_dead_link_next"
           className="gw-btn gw-btn--primary"
           href={managed ? "/forgot-password" : "/login"}
           style={{ justifyContent: "center", width: "100%" }}

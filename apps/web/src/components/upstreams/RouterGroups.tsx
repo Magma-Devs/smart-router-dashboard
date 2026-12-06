@@ -174,7 +174,7 @@ export function RouterGroups({
                     const cnt = upstreamCount(ep);
                     const hovered = hoverId === ep.id;
                     return (
-                      <div key={ep.id}
+                      <div data-track="upstreams.endpoint_row" key={ep.id}
                         className="gw-row"
                         onClick={() => setDetailId(ep.id)}
                         onMouseEnter={() => setHoverId(ep.id)}
@@ -222,7 +222,7 @@ export function RouterGroups({
                           />
                         )}
                         {url !== null && (
-                          <span onClick={(e) => e.stopPropagation()}>
+                          <span data-track="upstreams.endpoint_copy" onClick={(e) => e.stopPropagation()}>
                             <CopyButton text={url} />
                           </span>
                         )}

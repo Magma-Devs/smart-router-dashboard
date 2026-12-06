@@ -156,7 +156,7 @@ export function InviteForm({
         {providerBadges.length > 0 && (
           <>
             {providerBadges.map((p) => (
-              <button
+              <button data-track="auth.invite_provider_button"
                 key={p.id}
                 className="gw-btn"
                 style={{
@@ -251,7 +251,7 @@ export function InviteDead() {
           It may already have been used, or it may have expired. Ask an administrator to send you a
           new one.
         </p>
-        <a className="gw-btn" href="/login" style={{ justifyContent: "center" }}>
+        <a data-track="auth.invite_go_to_sign_in" className="gw-btn" href="/login" style={{ justifyContent: "center" }}>
           Go to sign in
         </a>
       </div>
@@ -307,7 +307,7 @@ export function InviteSignedIn({
         <div style={{ display: "grid", gap: 8 }}>
           <SignOutAndReturn token={token} />
           {!sameAddress && (
-            <a
+            <a data-track="auth.invite_stay_signed_in"
               className="gw-btn"
               href={HOME_PATH}
               style={{ justifyContent: "center", fontSize: 12.5 }}
@@ -323,7 +323,7 @@ export function InviteSignedIn({
 
 function SignOutAndReturn({ token }: { token: string }) {
   return (
-    <button
+    <button data-track="auth.invite_sign_out_and_accept"
       className="gw-btn gw-btn--primary"
       style={{ justifyContent: "center" }}
       onClick={() => void signOut({ redirectTo: `/invite/${token}` })}

@@ -58,10 +58,10 @@ export function ResetTwoFactorModal({
       title="Reset 2FA"
       footer={
         <>
-          <button className="gw-btn" onClick={onClose}>
+          <button data-track="team.reset_two_factor_cancel" className="gw-btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="gw-btn gw-btn--danger" disabled={busy} onClick={() => void reset()}>
+          <button data-track="team.reset_two_factor_confirm" className="gw-btn gw-btn--danger" disabled={busy} onClick={() => void reset()}>
             {busy ? "Resetting…" : "Reset 2FA"}
           </button>
         </>

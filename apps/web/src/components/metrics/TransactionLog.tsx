@@ -391,7 +391,7 @@ export function TransactionLog({ chainFilter, win }: { chainFilter: string | nul
                 const toggle = () => { if (open !== r.guid) track("row_open", { list: "transactions", result: r.outcome }); toggleRow(r.guid); };
                 return (
                   <Fragment key={r.guid}>
-                    <tr tabIndex={0} aria-expanded={isOpen} className={`gw-logrow${isOpen ? " is-open" : ""}`} onClick={toggle} onKeyDown={onRowKey(toggle)}>
+                    <tr data-track="transactions.row" tabIndex={0} aria-expanded={isOpen} className={`gw-logrow${isOpen ? " is-open" : ""}`} onClick={toggle} onKeyDown={onRowKey(toggle)}>
                       <td style={{ maxWidth: 0, verticalAlign: "top" }}>
                         <svg className="gw-logrow-chev" viewBox="0 0 12 12" aria-hidden><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
 <WhenCell time={r.time} customer={r.customer} />

@@ -1230,6 +1230,7 @@ API (`apps/api/src/config.ts` is the source of truth):
 | `MIXPANEL_TOKEN` | unset | the Mixpanel project's token, from a Secret; handed to a signed-in browser only while usage data is on, since the browser SDK sends with it |
 | `MIXPANEL_API_HOST` | `https://api-eu.mixpanel.com` | the one host the browser SDK sends events, profiles and session replays to (the project keeps its data in the EU); https only, http for a loopback mock |
 | `USAGE_TENANT` | `TENANT_ID` | the tenant every usage event and profile carries, so Mixpanel splits reports per client |
+| `USAGE_TENANT_TYPE` | `customer` | `customer` / `internal_test` / `demo`, set per deployment and carried as `tenant_type` on every usage event and profile, so our own test deployments are left out of customer reports; any other value turns usage data off. Every event is listed in [`docs/analytics.md`](docs/analytics.md) |
 | `USAGE_STAFF_DOMAINS` | `magmadevs.com` | a user whose email is at one of these (anyone `@magmadevs.com`) is marked `staff: true` (with their `role`), so our own use can be left out; a staff member's profile carries their address, a customer's never does |
 | `LOG_LEVEL` | `info` | |
 | `SHUTDOWN_TIMEOUT_MS` | `20000` | from SIGTERM to a forced exit 1. In-flight requests and running Ask answers get all but the last 8 s of it (`SHUTDOWN_CLOSE_RESERVE_MS`), which is left for interrupted runs' terminal writes and the pool's 5 s end. Keep it under the pod's grace period less any preStop. See "Deploying to Kubernetes" |

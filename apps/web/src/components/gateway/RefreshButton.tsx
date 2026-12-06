@@ -55,6 +55,7 @@ export function RefreshButton() {
       <button
         type="button"
         className="gw-btn gw-btn--ghost"
+        data-track="header.refresh_button"
         onClick={refresh}
         disabled={busy}
         aria-label="Refresh data"

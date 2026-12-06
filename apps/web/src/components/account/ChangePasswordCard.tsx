@@ -87,7 +87,7 @@ export function ChangePasswordCard() {
         {done && (
           <div style={{ fontSize: 12, color: "var(--ok, var(--text-2))" }}>Password changed.</div>
         )}
-        <BusyButton
+        <BusyButton data-track="account.change_password_save"
           className="gw-btn gw-btn--primary"
           style={{ alignSelf: "flex-start" }}
           busy={busy}

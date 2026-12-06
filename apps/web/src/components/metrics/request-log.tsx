@@ -279,7 +279,7 @@ export function TimeRangeControl({ range, onChange, windowLabel, windowMs }: {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--text-3)" }}>
         Last {windowLabel}
-        <button style={link} onClick={() => { const now = Date.now(); setLatest(toLocalInputValue(now)); setDraft({ from: toLocalInputValue(now - windowMs), to: toLocalInputValue(now) }); }}>
+        <button data-track="request_log.pick_times" style={link} onClick={() => { const now = Date.now(); setLatest(toLocalInputValue(now)); setDraft({ from: toLocalInputValue(now - windowMs), to: toLocalInputValue(now) }); }}>
           Pick exact times
         </button>
       </div>
@@ -289,8 +289,8 @@ export function TimeRangeControl({ range, onChange, windowLabel, windowMs }: {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--text-3)" }}>
         <span className="gw-mono" style={{ color: "var(--text)" }}>{rangeWords(range)}</span>
-        <button style={link} onClick={() => { setLatest(toLocalInputValue(Date.now())); setDraft({ from: toLocalInputValue(range.from), to: toLocalInputValue(range.to) }); }}>Change</button>
-        <button style={link} onClick={() => onChange(null)}>Back to the last {windowLabel}</button>
+        <button data-track="request_log.change_times" style={link} onClick={() => { setLatest(toLocalInputValue(Date.now())); setDraft({ from: toLocalInputValue(range.from), to: toLocalInputValue(range.to) }); }}>Change</button>
+        <button data-track="request_log.back_to_window" style={link} onClick={() => onChange(null)}>Back to the last {windowLabel}</button>
       </div>
     );
   }
@@ -313,8 +313,8 @@ export function TimeRangeControl({ range, onChange, windowLabel, windowMs }: {
       to <input type="datetime-local" aria-label="To" value={shown.to} max={latest} onChange={(e) => apply({ ...shown, to: e.target.value })} style={input} />
       {bad && <span style={{ color: "var(--err)" }}>{bad}</span>}
       {/* The times already apply as they change; Done folds the fields back to one line. */}
-      <button style={link} onClick={() => setDraft(null)}>Done</button>
-      <button style={link} onClick={() => { setDraft(null); onChange(null); }}>Back to the last {windowLabel}</button>
+      <button data-track="request_log.times_done" style={link} onClick={() => setDraft(null)}>Done</button>
+      <button data-track="request_log.back_to_window" style={link} onClick={() => { setDraft(null); onChange(null); }}>Back to the last {windowLabel}</button>
     </div>
   );
 }
@@ -370,9 +370,9 @@ export function TxHash({ hash, spec, full = false }: { hash: string; spec: strin
   const text = full ? hash : shortHash(hash);
   const style: React.CSSProperties = { fontSize: full ? 11.5 : 10.5, wordBreak: full ? "break-all" : undefined, whiteSpace: full ? undefined : "nowrap" };
   return (
-    <span onClick={keepClick} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, maxWidth: "100%" }}>
+    <span data-track="request_log.tx_hash" onClick={keepClick} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, maxWidth: "100%" }}>
       {url
-        ? <a className="gw-mono" href={url} target="_blank" rel="noopener noreferrer" title={`${hash} - on the chain's explorer`} style={{ ...style, color: "var(--brand)", textDecoration: "none" }}>{text}{full ? "" : " ↗"}</a>
+        ? <a data-track="request_log.explorer_link" className="gw-mono" href={url} target="_blank" rel="noopener noreferrer" title={`${hash} - on the chain's explorer`} style={{ ...style, color: "var(--brand)", textDecoration: "none" }}>{text}{full ? "" : " ↗"}</a>
         : <span className="gw-mono" title={hash} style={{ ...style, color: "var(--text-3)" }}>{text}</span>}
       <CopyButton text={hash} />
     </span>
@@ -384,7 +384,7 @@ export function RequestLogsLink({ id, startMs, tookMs }: { id: string; startMs: 
   const grafana = useGrafanaUrl();
   if (!grafana) return null;
   return (
-    <a href={requestLogsHref(grafana, id, startMs, tookMs)} target="_blank" rel="noopener noreferrer"
+    <a data-track="request_log.grafana_logs_link" href={requestLogsHref(grafana, id, startMs, tookMs)} target="_blank" rel="noopener noreferrer"
       title="Every line the router wrote for this request, on the Grafana logs board"
       style={{ color: "var(--brand)", fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}>
       Logs ↗
@@ -401,7 +401,7 @@ export function IdSearch({ onFind }: { onFind: (id: string) => void }) {
       <input aria-label="Request ID" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Request ID or tx hash"
         title="Smart Router's request ID, or a transaction's hash"
         className="gw-mono" style={{ ...filterSelectStyle, width: 240, fontSize: 11.5 }} />
-      <button type="submit" disabled={!id} style={{ ...filterSelectStyle, cursor: id ? "pointer" : "default", color: id ? "var(--text)" : "var(--text-4)" }}>Find</button>
+      <button data-track="request_log.find_button" type="submit" disabled={!id} style={{ ...filterSelectStyle, cursor: id ? "pointer" : "default", color: id ? "var(--text)" : "var(--text-4)" }}>Find</button>
     </form>
   );
 }
@@ -417,7 +417,7 @@ export function LookupFrame({ id, found, tag, onClose, children }: { id: string;
         </span>
         {tag}
         <span style={{ flex: 1 }} />
-        <button onClick={onClose} aria-label="Close" style={{ border: "none", background: "none", color: "var(--text-3)", cursor: "pointer", fontSize: 14, padding: 0, fontFamily: "inherit" }}>✕</button>
+        <button data-track="request_log.close_lookup" onClick={onClose} aria-label="Close" style={{ border: "none", background: "none", color: "var(--text-3)", cursor: "pointer", fontSize: 14, padding: 0, fontFamily: "inherit" }}>✕</button>
       </div>
       <div style={{ padding: "0 16px 12px", fontSize: 12 }}>{children}</div>
     </div>
@@ -447,7 +447,7 @@ export function NotFound({ id, rangeWords, wide, onWiden }: { id: string; rangeW
       {minted !== null ? (
         <span>Its ID dates it to <LocalTime t={minted * 1000} format="dateTime" />, and the logs around then don&apos;t have it either.</span>
       ) : !wide && (
-        <button onClick={onWiden} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+        <button data-track="request_log.search_30_days" onClick={onWiden} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
           Search the last 30 days
         </button>
       )}
@@ -504,7 +504,7 @@ export function NewRowsStrip({ count, noun, onShow }: { count: number; noun: str
   return (
     <LogStrip>
       {fmtComma(count)} new {count === 1 ? noun : `${noun}s`} ·{" "}
-      <button type="button" onClick={onShow} style={{ border: "none", background: "none", padding: 0, color: "var(--brand)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Show</button>
+      <button data-track="request_log.show_new_rows" type="button" onClick={onShow} style={{ border: "none", background: "none", padding: 0, color: "var(--brand)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Show</button>
     </LogStrip>
   );
 }
@@ -623,13 +623,13 @@ export function Pager({ page, pageCount, total, perPage, noun, onPage, more }: {
       </span>
       <div style={{ display: "flex", gap: 6 }}>
         {more && (
-          <button onClick={more.onLoad} disabled={more.loading} style={{ ...btn(more.loading), marginRight: 6 }}>
+          <button data-track="request_log.load_older" onClick={more.onLoad} disabled={more.loading} style={{ ...btn(more.loading), marginRight: 6 }}>
             {more.loading ? "Loading…" : more.failed ? "Couldn't load - try again" : "Load older"}
           </button>
         )}
-        <button onClick={() => onPage(Math.max(0, page - 1))} disabled={page === 0} style={btn(page === 0)}>Prev</button>
+        <button data-track="request_log.prev_page" onClick={() => onPage(Math.max(0, page - 1))} disabled={page === 0} style={btn(page === 0)}>Prev</button>
         <span style={{ fontSize: 11.5, color: "var(--text-3)", alignSelf: "center", minWidth: 54, textAlign: "center" }}>Page {page + 1} / {pageCount}</span>
-        <button onClick={() => onPage(Math.min(pageCount - 1, page + 1))} disabled={page === pageCount - 1} style={btn(page === pageCount - 1)}>Next</button>
+        <button data-track="request_log.next_page" onClick={() => onPage(Math.min(pageCount - 1, page + 1))} disabled={page === pageCount - 1} style={btn(page === pageCount - 1)}>Next</button>
       </div>
     </div>
   );
