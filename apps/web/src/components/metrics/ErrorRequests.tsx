@@ -236,17 +236,19 @@ function LookupPanel({ id, rangeQ, rangeWords, onClose }: { id: string; rangeQ: 
   );
 }
 
-export function Seg<T extends string>({ value, onChange, options, atLeast = false }: {
+export function Seg<T extends string>({ value, onChange, options, atLeast = false, track }: {
   value: T;
   onChange: (v: T) => void;
   options: { key: T; label: string; count?: number; color?: string; title?: string }[];
   /** The counts cover only the rows loaded so far, older ones not yet read: "300+", never a bare "300" that reads as the total. A zero stays "0"; its hover says the same. */
   atLeast?: boolean;
+  /** The buttons' `data-track` name (docs/analytics.md). */
+  track?: string;
 }) {
   return (
     <div className="gw-segctl">
       {options.map((o) => (
-        <button key={o.key} title={o.title} className={value === o.key ? "on" : ""} onClick={() => onChange(o.key)} style={{ padding: "5px 11px", whiteSpace: "nowrap" }}>
+        <button data-track={track ?? "errors.segment"} key={o.key} title={o.title} className={value === o.key ? "on" : ""} onClick={() => onChange(o.key)} style={{ padding: "5px 11px", whiteSpace: "nowrap" }}>
           {o.color && <span style={{ display: "inline-block", width: 7, height: 7, borderRadius: 999, background: o.color, marginRight: 6, verticalAlign: "middle" }} />}
           {o.label}
           {o.count != null && <span className="gw-tnum" title={atLeast ? "In the requests loaded so far. Load older ones below the list to count more." : undefined} style={{ marginLeft: 6, color: "var(--text-4)" }}>{fmtComma(o.count)}{atLeast && o.count > 0 ? "+" : ""}</span>}
@@ -457,6 +459,7 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
             <span style={{ marginLeft: 8, display: "inline-flex" }}><Refreshing show={log.refreshing} label="Reading newer requests" /></span>
           </span>
           <Seg
+            track="errors.result_filter"
             value={result}
             onChange={reset(setResult)}
             atLeast={log.more}
@@ -473,6 +476,7 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
           <span style={{ fontSize: 11, color: "var(--text-4)" }}>View</span>
           <Seg
+            track="errors.view_toggle"
             value={grouped ? "grouped" : "every"}
             onChange={(v) => { track("filter_use", { list: "errors", filter: "view" }); setGrouped(v === "grouped"); setGroupKey(null); setPage(0); }}
             options={[
@@ -541,7 +545,7 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
           <span style={{ color: "var(--text-3)" }}>One group:</span>
           <span style={{ color: "var(--text)", fontWeight: 600 }}>{groupTitle(openGroup)}</span>
           <span className="gw-tnum" style={{ color: "var(--text-4)" }}>{fmtComma(openGroup.count)} request{openGroup.count === 1 ? "" : "s"}</span>
-          <button ref={backRef} className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5 }} onClick={() => { setGroupKey(null); setPage(0); }}>← All groups</button>
+          <button data-track="errors.back_to_groups" ref={backRef} className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5 }} onClick={() => { setGroupKey(null); setPage(0); }}>← All groups</button>
         </div>
       )}
       {showGroups && span ? (
@@ -578,7 +582,7 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
               const toggle = () => { if (open !== r.guid) track("row_open", { list: "errors", result: r.result }); toggleRow(r.guid); };
               return (
                 <Fragment key={r.guid}>
-                  <tr tabIndex={0} aria-expanded={isOpen} className={`gw-logrow${isOpen ? " is-open" : ""}`} onClick={toggle} onKeyDown={onRowKey(toggle)}>
+                  <tr data-track="errors.request_row" tabIndex={0} aria-expanded={isOpen} className={`gw-logrow${isOpen ? " is-open" : ""}`} onClick={toggle} onKeyDown={onRowKey(toggle)}>
                     <td style={{ maxWidth: 0, verticalAlign: "top" }}>
                       <svg className="gw-logrow-chev" viewBox="0 0 12 12" aria-hidden><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
 <WhenCell time={r.time} customer={r.customer} />
@@ -749,7 +753,7 @@ function ErrorGroupsTable({ groups, rows, span, partial, windowLabel, hiddenReco
               const open = () => onOpen(g.key);
               const methods = g.methods.length === 1 ? g.methods[0]!.method : `${g.methods.length} methods`;
               return (
-                <tr key={g.key} data-group={g.key} tabIndex={0} className="gw-logrow" onClick={open} onKeyDown={onRowKey(open)} title="Show these requests">
+                <tr data-track="errors.group_row" key={g.key} data-group={g.key} tabIndex={0} className="gw-logrow" onClick={open} onKeyDown={onRowKey(open)} title="Show these requests">
                   <td style={{ maxWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                       {g.spec && <span style={{ display: "flex", flexShrink: 0 }}><ChainBadge spec={g.spec} size={16} /></span>}
@@ -792,12 +796,12 @@ function ErrorGroupsTable({ groups, rows, span, partial, windowLabel, hiddenReco
         <div style={{ padding: "9px 16px", fontSize: 12, color: "var(--text-2)", borderTop: "1px solid var(--line)", display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--ok)", flexShrink: 0 }} />
           Also {fmtComma(hiddenRecovered)} recovered request{hiddenRecovered === 1 ? "" : "s"} in {fmtComma(hiddenRecoveredGroups)} group{hiddenRecoveredGroups === 1 ? "" : "s"}: a provider failed and the router answered from another.
-          <button className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5 }} onClick={onShowRecovered}>Show them</button>
+          <button data-track="errors.show_recovered" className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5 }} onClick={onShowRecovered}>Show them</button>
         </div>
       )}
       {more && (
         <div style={{ display: "flex", justifyContent: "flex-end", padding: "10px 16px", borderTop: "1px solid var(--line)" }}>
-          <button className="gw-btn" style={{ padding: "3px 10px", fontSize: 11.5 }} onClick={more.onLoad} disabled={more.loading}>
+          <button data-track="errors.load_older" className="gw-btn" style={{ padding: "3px 10px", fontSize: 11.5 }} onClick={more.onLoad} disabled={more.loading}>
             {more.loading ? "Loading…" : more.failed ? "Couldn't load - try again" : "Load older"}
           </button>
         </div>

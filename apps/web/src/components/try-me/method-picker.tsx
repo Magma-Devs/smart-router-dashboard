@@ -395,7 +395,7 @@ export function MethodPicker({
 
   return (
     <div ref={wrapRef} style={{ position: "relative" }}>
-      <button
+      <button data-track="try_me.method_picker"
         ref={triggerRef}
         type="button"
         role="combobox"
@@ -511,7 +511,7 @@ export function MethodPicker({
                 const active = at === activeAt;
                 if (block.kind === "show-all") {
                   return (
-                    <div
+                    <div data-track="try_me.show_all_methods"
                       key={block.id}
                       data-id={block.id}
                       role="option"
@@ -543,7 +543,7 @@ export function MethodPicker({
                 const id = commandKey(iface, row.cmd);
                 const kind = runnabilityOf(row.cmd);
                 return (
-                  <div
+                  <div data-track="try_me.method_option"
                     key={block.id}
                     data-id={block.id}
                     role="option"

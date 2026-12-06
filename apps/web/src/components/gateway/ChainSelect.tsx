@@ -44,7 +44,7 @@ export function ChainSelect({ value, onChange, chains: unsorted }: ChainSelectPr
   const cur = value === "all" ? null : chains.find((c) => c.spec === value);
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button onClick={() => setOpen((o) => !o)} style={{ height: 32, padding: "0 9px", borderRadius: 8, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 7 }}>
+      <button data-track="filters.chain_select" onClick={() => setOpen((o) => !o)} style={{ height: 32, padding: "0 9px", borderRadius: 8, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 7 }}>
         {cur
           ? <ChainBadge spec={cur.spec} size={16} />
           : <span style={{ display: "inline-flex", gap: 1.5 }}>
@@ -55,12 +55,12 @@ export function ChainSelect({ value, onChange, chains: unsorted }: ChainSelectPr
       </button>
       {open && (
         <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 120, minWidth: 180, padding: 4, borderRadius: 9, background: "var(--surface-2)", border: "1px solid var(--line-2)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", maxHeight: 300, overflowY: "auto" }}>
-          <button onClick={() => { onChange("all"); setOpen(false); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: value === "all" ? "var(--hover)" : "transparent", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+          <button data-track="filters.all_chains_option" onClick={() => { onChange("all"); setOpen(false); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: value === "all" ? "var(--hover)" : "transparent", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
             <span style={{ display: "inline-flex", gap: 1.5 }}>{chains.slice(0, 3).map((c) => <span key={c.spec} style={{ width: 4, height: 10, borderRadius: 1, background: c.color }} />)}</span>
             All chains
           </button>
           {chains.map((c) => (
-            <button key={c.spec} onClick={() => { onChange(c.spec); setOpen(false); }} title={c.hint} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: value === c.spec ? "var(--hover)" : "transparent", color: c.muted ? "var(--text-3)" : "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+            <button key={c.spec} data-track="filters.chain_option" onClick={() => { onChange(c.spec); setOpen(false); }} title={c.hint} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: value === c.spec ? "var(--hover)" : "transparent", color: c.muted ? "var(--text-3)" : "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
               <ChainBadge spec={c.spec} size={16} />
               <span style={{ opacity: c.muted ? 0.75 : 1 }}>{c.name}</span>
               {/* A chain this page can't populate is still selectable — dimmed

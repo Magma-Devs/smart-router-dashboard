@@ -49,10 +49,10 @@ export function RemoveMemberModal({
       title="Remove member"
       footer={
         <>
-          <button className="gw-btn" onClick={onClose}>
+          <button data-track="team.remove_member_cancel" className="gw-btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="gw-btn gw-btn--danger" disabled={busy} onClick={() => void remove()}>
+          <button data-track="team.remove_member_confirm" className="gw-btn gw-btn--danger" disabled={busy} onClick={() => void remove()}>
             {busy ? "Removing…" : `Remove ${member?.name || member?.email || ""}`}
           </button>
         </>

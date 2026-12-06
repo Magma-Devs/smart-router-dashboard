@@ -110,7 +110,7 @@ export function RowActions({ label, actions }: { label: string; actions: RowActi
 
   return (
     <>
-      <button
+      <button data-track="team.row_actions_menu"
         ref={trigger}
         type="button"
         className="gw-btn gw-btn--ghost"
@@ -160,7 +160,7 @@ export function RowActions({ label, actions }: { label: string; actions: RowActi
             }}
           >
             {actions.map((a, i) => (
-              <button
+              <button data-track="team.row_action"
                 key={a.label}
                 ref={(el) => {
                   items.current[i] = el;

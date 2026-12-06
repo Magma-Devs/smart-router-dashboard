@@ -19,11 +19,14 @@
  *   a clicked element its tag, classes, place among its siblings, role, type
  *                    and name, our own static ids (`gw-…`) and its link
  *                    target as above; titles, labels and text are dropped,
- *                    in `$elements`, in the click's `$target` and in `$el_id`
+ *                    in `$elements`, in the click's `$target` and in `$el_id`;
+ *                    its stable name (`data-track`, docs/analytics.md) kept
+ *                    when it has the name's form, and the nearest named
+ *                    element's name sent as `data_track`
  *
  * Pure, so it is tested without a browser (`__tests__/usage-redact.test.ts`).
  */
-import { AUDIT_GROUPS, isKnownSpecIndex, isMetricWindow, USAGE_TABS } from "@sr/shared";
+import { AUDIT_GROUPS, isKnownSpecIndex, isMetricWindow, isTrackName, USAGE_TABS } from "@sr/shared";
 
 /** Every fixed segment of the dashboard's routes (`src/app`). Any other segment reads `:id`. */
 export const USAGE_PATH_SEGMENTS = [
@@ -124,8 +127,24 @@ function redactElement(el: unknown, origin: string): unknown {
     if (ELEMENT_KEEP.has(key)) out[key] = value;
     else if (key === "$attr-href") out[key] = redactUrl(value, origin);
     else if (key === "$id" && typeof value === "string" && OWN_ID.test(value)) out[key] = value;
+    else if (key === TRACK_ATTR && isTrackName(value)) out[key] = value;
   }
   return out;
+}
+
+const TRACK_ATTR = "$attr-data-track";
+const TRACK_PROP = "$el_attr__data-track";
+
+/** The clicked element's own name, else the nearest named element around it (`$elements` runs from the target outwards). */
+export function trackNameOf(props: Record<string, unknown>): string | null {
+  if (isTrackName(props[TRACK_PROP])) return props[TRACK_PROP] as string;
+  const elements = props.$elements;
+  if (!Array.isArray(elements)) return null;
+  for (const el of elements) {
+    const name = el && typeof el === "object" ? (el as Record<string, unknown>)[TRACK_ATTR] : undefined;
+    if (isTrackName(name)) return name as string;
+  }
+  return null;
 }
 
 /**
@@ -139,7 +158,13 @@ function redactElement(el: unknown, origin: string): unknown {
  */
 export function redactUsageProps(props: Record<string, unknown>, origin: string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  const track = trackNameOf(props);
   for (const [key, value] of Object.entries(props)) {
+    if (key === TRACK_PROP) {
+      if (isTrackName(value)) out[key] = value;
+      continue;
+    }
+    if (key === "data_track") continue;
     if (key === "$el_text" || (key.startsWith("$el_attr__") && key !== "$el_attr__href")) continue;
     if (MARKETING_KEY.test(key)) continue;
     if (key === "$el_id" && !(typeof value === "string" && OWN_ID.test(value))) continue;
@@ -151,6 +176,7 @@ export function redactUsageProps(props: Record<string, unknown>, origin: string)
     else if (typeof value === "string" && /^https?:\/\//i.test(value)) out[key] = redactUrl(value, origin);
     else out[key] = value;
   }
+  if (track) out.data_track = track;
   return out;
 }
 

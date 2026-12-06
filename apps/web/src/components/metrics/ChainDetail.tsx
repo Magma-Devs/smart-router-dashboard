@@ -113,7 +113,7 @@ export function ChainDetail({ r, onChainClick, win, tile: selKey, onTile: setSel
           {metrics.map((x) => {
             const on = x.key === m.key;
             return (
-              <button key={x.key} onClick={() => { track("panel_open", { panel: "chart-tile" }); setSelKey(x.key); }} style={{
+              <button data-track="chain_detail.metric_tile" key={x.key} onClick={() => { track("panel_open", { panel: "chart-tile" }); setSelKey(x.key); }} style={{
                 display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3, minWidth: 104,
                 padding: "7px 11px", borderRadius: 8, cursor: "pointer", fontFamily: "inherit", textAlign: "left",
                 border: "1px solid " + (on ? x.color : "var(--line)"), background: on ? x.color + "1a" : "var(--bg)",
@@ -144,7 +144,7 @@ export function ChainDetail({ r, onChainClick, win, tile: selKey, onTile: setSel
           )}
         </div>
         <div style={{ marginTop: 10, display: "flex", justifyContent: "flex-end" }}>
-          <button onClick={(e) => { e.stopPropagation(); onChainClick(r.spec); }} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", padding: 0 }}>View upstreams →</button>
+          <button data-track="chain_detail.view_upstreams" onClick={(e) => { e.stopPropagation(); onChainClick(r.spec); }} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", padding: 0 }}>View upstreams →</button>
         </div>
       </div>
     </td>

@@ -59,7 +59,7 @@ export function AskHistory({ onSelect }: { onSelect?: () => void }) {
         {feed.error ? (
           <div role="alert">
             <p>History couldn’t load.</p>
-            <button className="gw-btn" onClick={() => void feed.mutate()}>
+            <button data-track="ask.retry_history" className="gw-btn" onClick={() => void feed.mutate()}>
               Retry history
             </button>
           </div>
@@ -75,7 +75,7 @@ export function AskHistory({ onSelect }: { onSelect?: () => void }) {
             <ul>
               {group.chats.map((chat) => (
                 <li key={chat.id}>
-                  <button
+                  <button data-track="ask.history_item"
                     aria-current={ask.chatId === chat.id ? "true" : undefined}
                     onClick={() => {
                       ask.select(chat.id);
@@ -92,7 +92,7 @@ export function AskHistory({ onSelect }: { onSelect?: () => void }) {
           </section>
         ))}
         {feed.data?.at(-1)?.nextCursor ? (
-          <button
+          <button data-track="ask.history_load_more"
             className="gw-btn ask-load-more"
             disabled={feed.isValidating}
             onClick={() => void feed.setSize(feed.size + 1)}

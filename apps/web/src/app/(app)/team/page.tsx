@@ -153,11 +153,11 @@ export default function TeamPage() {
       >
         <h1 style={{ margin: 0 }}>Team</h1>
         <div className="gw-row" style={{ gap: 8 }}>
-          <button className="gw-btn" onClick={() => void exportCsv()}>
+          <button data-track="team.export_csv" className="gw-btn" onClick={() => void exportCsv()}>
             Export CSV
           </button>
           {isAdmin && (
-            <button className="gw-btn gw-btn--primary" onClick={() => setShowInvite(true)}>
+            <button data-track="team.invite_button" className="gw-btn gw-btn--primary" onClick={() => setShowInvite(true)}>
               Invite
             </button>
           )}
@@ -211,7 +211,7 @@ export default function TeamPage() {
             }}
           >
             <span>{notice.text}</span>
-            <button
+            <button data-track="team.notice_dismiss"
               className="gw-btn gw-btn--ghost"
               style={{ padding: 2, fontSize: 11 }}
               aria-label="Dismiss"
@@ -246,7 +246,7 @@ export default function TeamPage() {
         style={{ gap: 0, borderBottom: "1px solid var(--line)", marginBottom: 20 }}
       >
         {TABS.filter((t) => t === "members" || isAdmin).map((t) => (
-          <button
+          <button data-track="team.tab"
             key={t}
             onClick={() => setTab(t)}
             style={{
@@ -559,7 +559,7 @@ export default function TeamPage() {
               <div className="gw-empty" style={{ minHeight: "30vh" }}>
                 <h2>No pending invitations</h2>
                 <p>Invite a teammate to give them access.</p>
-                <button className="gw-btn gw-btn--primary" onClick={() => setShowInvite(true)}>
+                <button data-track="team.invite_empty_state_button" className="gw-btn gw-btn--primary" onClick={() => setShowInvite(true)}>
                   Invite teammate
                 </button>
               </div>

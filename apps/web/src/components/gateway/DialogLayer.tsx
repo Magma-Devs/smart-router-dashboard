@@ -38,6 +38,9 @@ export interface DialogLayerProps {
   dismissible?: boolean;
   /** The id of the element holding the dialog's title. */
   labelledBy?: string;
+  /** The panel's `data-track` name: what Mixpanel reports a click on the
+   *  dialog's unnamed parts as. */
+  panelTrack?: string;
   children: ReactNode;
 }
 
@@ -50,6 +53,7 @@ export function DialogLayer({
   onDismiss,
   dismissible = true,
   labelledBy,
+  panelTrack,
   children,
 }: DialogLayerProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -58,13 +62,14 @@ export function DialogLayer({
   useDialogLayer(panelRef, { active: onClient, onEscape: dismissible ? onDismiss : null });
   if (!onClient) return null;
   return createPortal(
-    <div className={backdropClassName} onClick={dismissible ? onDismiss : undefined}>
+    <div className={backdropClassName} data-track="dialog.backdrop" onClick={dismissible ? onDismiss : undefined}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
+        data-track={panelTrack ?? "dialog.panel"}
         className={panelClassName}
         style={panelStyle}
         // React events bubble through the component tree, not the DOM, so a

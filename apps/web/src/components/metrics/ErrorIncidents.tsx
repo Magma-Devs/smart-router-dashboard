@@ -119,7 +119,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
         {hasBursts && (
           <div className="gw-segctl">
             {(["all", "failed", "reply", "disagreed"] as const).map((k) => (
-              <button key={k} className={kind === k ? "on" : ""} onClick={() => { setKind(k); setAll(false); }} style={{ padding: "5px 11px", whiteSpace: "nowrap" }}
+              <button data-track="errors.burst_kind_filter" key={k} className={kind === k ? "on" : ""} onClick={() => { setKind(k); setAll(false); }} style={{ padding: "5px 11px", whiteSpace: "nowrap" }}
                 title={k === "all" ? undefined : KIND[k].hint}>
                 {k !== "all" && <span style={{ display: "inline-block", width: 7, height: 7, borderRadius: 2, background: KIND[k].color, marginRight: 6, verticalAlign: "middle" }} />}
                 {k === "all" ? "All" : KIND[k].label}
@@ -162,7 +162,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
               const open = () => onOpen(l, step);
               return (
                 <div key={l.key} role="listitem">
-                  <div role="button" tabIndex={0} data-line={l.key} aria-current={isOpen || undefined}
+                  <div data-track="errors.burst_line" role="button" tabIndex={0} data-line={l.key} aria-current={isOpen || undefined}
                     aria-label={`${SHAPE[l.shape].label}: ${lineTitle(l)}. ${fmtComma(l.count)} ${KIND[l.kind].noun}, ${rangeWords({ from: (l.start - step) * 1000, to: l.end * 1000 })}${l.ongoing ? ", still going" : ""}. Open its requests.`}
                     className={`gw-lane${isOpen ? " is-open" : ""}`} onClick={open}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}
@@ -205,7 +205,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
             })}
           </div>
           {lines.length > FIRST_LANES && (
-            <button className="gw-btn" onClick={() => setAll(!all)} style={{ margin: "8px 16px 10px", padding: "3px 10px", fontSize: 11.5 }}>
+            <button data-track={all ? "errors.show_fewer_bursts" : "errors.show_all_bursts"} className="gw-btn" onClick={() => setAll(!all)} style={{ margin: "8px 16px 10px", padding: "3px 10px", fontSize: 11.5 }}>
               {all ? "Show fewer" : `Show all ${fmtComma(lines.length)}`}
             </button>
           )}
@@ -234,7 +234,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
       )}
       {data && steady.length > 0 && (
         <div style={{ borderTop: "1px solid var(--line)" }}>
-          <button className="gw-disclosure" onClick={() => setSteadyOpen(!steadyOpen)} aria-expanded={steadyOpen}
+          <button data-track="errors.always_present_toggle" className="gw-disclosure" onClick={() => setSteadyOpen(!steadyOpen)} aria-expanded={steadyOpen}
             style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 16px", fontSize: 12, color: "var(--text-2)", width: "calc(100% - 32px)" }}>
             <span style={{ display: "inline-block", transform: steadyOpen ? "rotate(90deg)" : "none", transition: "transform 80ms" }}>›</span>
             Always present <span className="gw-tnum" style={{ color: "var(--text-4)" }}>{steady.length}</span>
