@@ -40,11 +40,11 @@ export function AskTeamSwitch() {
         {error && !confirming ? <span role="alert">{error}</span> : null}
       </div>
       {ask.off ? (
-        <button type="button" className="gw-btn" disabled={busy} onClick={() => void set(false)}>
+        <button data-track="team.ask_turn_on" type="button" className="gw-btn" disabled={busy} onClick={() => void set(false)}>
           {busy ? "Turning on…" : "Turn on"}
         </button>
       ) : (
-        <button
+        <button data-track="team.ask_turn_off"
           type="button"
           className="gw-btn"
           onClick={() => {
@@ -61,10 +61,10 @@ export function AskTeamSwitch() {
         title="Turn Ask off for everyone?"
         footer={
           <>
-            <button className="gw-btn" onClick={() => setConfirming(false)}>
+            <button data-track="team.ask_turn_off_cancel" className="gw-btn" onClick={() => setConfirming(false)}>
               Cancel
             </button>
-            <button
+            <button data-track="team.ask_turn_off_confirm"
               className="gw-btn gw-btn--danger"
               disabled={busy}
               onClick={() => void set(true)}
@@ -101,7 +101,7 @@ export function AskOffNotice() {
       {ask.canSwitch ? (
         <>
           {" "}
-          <Link href="/team">Turn it back on in Team</Link>
+          <Link data-track="ask.turn_on_in_team_link" href="/team">Turn it back on in Team</Link>
         </>
       ) : null}
     </p>

@@ -89,7 +89,7 @@ export function ForgotForm() {
             >
               Nothing has changed yet. Your current password still works until you use the link.
             </p>
-            <a className="gw-btn" href="/login" style={{ justifyContent: "center", width: "100%" }}>
+            <a data-track="auth.back_to_sign_in" className="gw-btn" href="/login" style={{ justifyContent: "center", width: "100%" }}>
               Back to sign in
             </a>
           </>
@@ -111,7 +111,7 @@ export function ForgotForm() {
 
             <FormError message={error} />
 
-            <button
+            <button data-track="auth.send_reset_link"
               className="gw-btn gw-btn--primary"
               type="submit"
               disabled={busy || !email}
@@ -119,7 +119,7 @@ export function ForgotForm() {
             >
               {busy ? "Sending…" : "Send reset link"}
             </button>
-            <a
+            <a data-track="auth.back_to_sign_in"
               href="/login"
               style={{
                 fontSize: 12,

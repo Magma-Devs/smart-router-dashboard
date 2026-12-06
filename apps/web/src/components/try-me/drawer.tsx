@@ -358,7 +358,7 @@ function Tabs({
       {tabs.map((t) => {
         const on = active === t;
         return (
-          <button
+          <button data-track="try_me.code_tab"
             key={t}
             onClick={() => setActive(t)}
             style={{
@@ -1096,7 +1096,7 @@ export function TryMeDrawer({
           transition: "opacity 0.24s ease",
         }}
       />
-      <div
+      <div data-track="try_me.panel"
         ref={panelRef}
         role="dialog"
         aria-modal="true"
@@ -1191,7 +1191,7 @@ export function TryMeDrawer({
               browser) — the chain's Prometheus health can't tell you whether
               the upgrade is served. Click to re-check. */}
           {onWs ? (
-            <button
+            <button data-track="try_me.ws_recheck"
               type="button"
               onClick={() => setProbeNonce((n) => n + 1)}
               className={
@@ -1219,7 +1219,7 @@ export function TryMeDrawer({
               <HealthTag health={health} />
             )
           )}
-          <button
+          <button data-track="try_me.close_button"
             ref={closeButtonRef}
             type="button"
             className="gw-btn gw-btn--ghost"
@@ -1248,7 +1248,7 @@ export function TryMeDrawer({
                 {(["http", "ws"] as const).map((t) => {
                   const active = t === transport;
                   return (
-                    <button
+                    <button data-track="try_me.transport_toggle"
                       key={t}
                       type="button"
                       onClick={() => switchTransport(t)}
@@ -1377,7 +1377,7 @@ export function TryMeDrawer({
                         // on it would never be shown — and the whole point of
                         // turning this one off is that the reader can ask why.
                         <span key={t} title={hint} style={{ display: "inline-flex" }}>
-                        <button
+                        <button data-track="try_me.route_toggle"
                           type="button"
                           disabled={disabled}
                           aria-label={`${t === "router" ? "Via router" : "Direct to upstream"} — ${hint}`}
@@ -1459,7 +1459,7 @@ export function TryMeDrawer({
                   const active = tier === selectedTier;
                   const label = tier[0]?.toUpperCase() + tier.slice(1);
                   return (
-                    <button
+                    <button data-track="try_me.tier_tab"
                       key={tier}
                       type="button"
                       onClick={() => handleTierChange(tier)}
@@ -1643,7 +1643,7 @@ export function TryMeDrawer({
                   }
                   style={{ display: "inline-flex" }}
                 >
-                <button
+                <button data-track="try_me.send_button"
                   type="button"
                   className="gw-btn gw-btn--primary"
                   onClick={send}
@@ -1676,7 +1676,7 @@ export function TryMeDrawer({
                     upstream, so there is no pair to put side by side — the
                     control is absent rather than present-and-refusing. */}
                 {onDirect && !pinRefusal && !directPathRefusal && (
-                  <button
+                  <button data-track="try_me.compare_button"
                     type="button"
                     className="gw-btn gw-btn--ghost"
                     onClick={compareBoth}

@@ -31,14 +31,16 @@ export interface ThColProps<K extends string = string> {
   sortKey?: K;
   sort?: SortState<K> | null;
   onSort?: (key: K) => void;
+  /** The sort header's `data-track` name. */
+  track?: string;
 }
 
-export function ThCol<K extends string = string>({ children, align, tip, sortKey, sort, onSort }: ThColProps<K>) {
+export function ThCol<K extends string = string>({ children, align, tip, sortKey, sort, onSort, track }: ThColProps<K>) {
   const sortable = !!sortKey && !!onSort;
   const active = sortable && !!sort && sort.key === sortKey;
   return (
     <th style={{ textAlign: align || "left" }}>
-      <span onClick={sortKey && onSort ? () => onSort(sortKey) : undefined}
+      <span data-track={track ?? "table.sort_header"} onClick={sortKey && onSort ? () => onSort(sortKey) : undefined}
         style={{ display: "inline-flex", alignItems: "center", cursor: sortable ? "pointer" : "default", userSelect: "none" }}>
         {children}{tip && <Tip text={tip} />}
         {sortable && <SortArrow active={active} dir={active && sort ? sort.dir : null} />}

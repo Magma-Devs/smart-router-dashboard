@@ -36,7 +36,7 @@ export function ReportIncidentButton({ enabled }: { enabled: boolean }) {
     <>
       {/* The label folds away in a narrow top bar (`.gw-top__label`); the
           button keeps its name for a screen reader. */}
-      <button className="gw-btn" onClick={() => setOpen(true)} title="Report an incident to Magma's engineers" aria-label="Report incident">
+      <button className="gw-btn" data-track="topbar.report_incident_button" onClick={() => setOpen(true)} title="Report an incident to Magma's engineers" aria-label="Report incident">
         <IconAlert size={14} />
         <span className="gw-top__label">Report incident</span>
       </button>
@@ -125,6 +125,8 @@ function ReportIncidentModal({ open, onClose }: { open: boolean; onClose: () => 
   const critical = draft.severity === "critical";
   return (
     <Modal
+      data-track="incident.dialog"
+      closeTrack="incident.close_button"
       open={open}
       onClose={close}
       md
@@ -132,11 +134,11 @@ function ReportIncidentModal({ open, onClose }: { open: boolean; onClose: () => 
       title={sent ? "Report sent" : "Report an incident"}
       footer={
         sent ? (
-          <button className="gw-btn gw-btn--primary" onClick={close}>Done</button>
+          <button className="gw-btn gw-btn--primary" data-track="incident.done_button" onClick={close}>Done</button>
         ) : (
           <>
-            <button className="gw-btn" disabled={busy} onClick={close}>Cancel</button>
-            <button className="gw-btn gw-btn--primary" disabled={busy || missing} onClick={() => void submit()}>
+            <button className="gw-btn" data-track="incident.cancel_button" disabled={busy} onClick={close}>Cancel</button>
+            <button className="gw-btn gw-btn--primary" data-track="incident.submit_button" disabled={busy || missing} onClick={() => void submit()}>
               {busy ? "Sending…" : critical ? "Send and call the on-call" : "Send report"}
             </button>
           </>
@@ -168,6 +170,7 @@ function ReportIncidentModal({ open, onClose }: { open: boolean; onClose: () => 
                 return (
                   <button
                     key={s}
+                    data-track="incident.severity_option"
                     role="radio"
                     aria-checked={on}
                     onClick={() => set({ severity: s })}

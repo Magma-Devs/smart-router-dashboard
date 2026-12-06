@@ -36,14 +36,17 @@ export function BusyButton({
   busyLabel,
   disabled,
   children,
+  track,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   busy: boolean;
   busyLabel: string;
   children: ReactNode;
+  /** The `data-track` name Mixpanel reports clicks on it under. */
+  track?: string;
 }) {
   return (
-    <button {...rest} disabled={busy || disabled} aria-busy={busy || undefined}>
+    <button data-track={track ?? "common.busy_button"} {...rest} disabled={busy || disabled} aria-busy={busy || undefined}>
       {busy ? (
         <>
           <Spinner /> {busyLabel}

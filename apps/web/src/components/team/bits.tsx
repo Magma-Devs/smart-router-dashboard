@@ -74,7 +74,7 @@ export function RolePicker({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap }}>
       {ROLES.map((r) => (
-        <button
+        <button data-track="team.role_option"
           key={r}
           type="button"
           aria-pressed={value === r}

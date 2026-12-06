@@ -65,7 +65,7 @@ export function SessionsCard() {
       <div className="gw-row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
         <div style={{ fontSize: 13, fontWeight: 600 }}>Active sessions</div>
         {sessions.length > 1 && (
-          <button className="gw-btn" style={{ fontSize: 11, padding: "4px 9px" }}
+          <button data-track="account.sign_out_everywhere" className="gw-btn" style={{ fontSize: 11, padding: "4px 9px" }}
             disabled={busy === "all"} onClick={() => void revokeAll()}>
             Sign out everywhere
           </button>
@@ -88,7 +88,7 @@ export function SessionsCard() {
               </div>
             </div>
             {!s.current && (
-              <button className="gw-btn" style={{ fontSize: 11, padding: "4px 9px" }}
+              <button data-track="account.sign_out_device" className="gw-btn" style={{ fontSize: 11, padding: "4px 9px" }}
                 disabled={busy === s.id} onClick={() => void revoke(s.id)}>
                 Sign out
               </button>

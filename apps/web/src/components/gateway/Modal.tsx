@@ -17,6 +17,10 @@ export interface ModalProps {
    *  one-time link, so a stray click outside or a stray Escape cannot lose it.
    *  The close button still works. */
   dismissible?: boolean;
+  /** The close button's `data-track` name. */
+  closeTrack?: string;
+  /** The dialog's own `data-track` name, set on its panel. */
+  "data-track"?: string;
 }
 
 export function Modal({
@@ -27,6 +31,8 @@ export function Modal({
   md,
   footer,
   dismissible = true,
+  closeTrack,
+  "data-track": panelTrack,
 }: ModalProps) {
   const titleId = useId();
   if (!open) return null;
@@ -38,10 +44,11 @@ export function Modal({
       onDismiss={onClose}
       dismissible={dismissible}
       labelledBy={titleId}
+      panelTrack={panelTrack}
     >
       <div className="gw-modal__head">
         <div className="gw-modal__title" id={titleId}>{title}</div>
-        <button className="gw-btn gw-btn--ghost" style={{ padding: 5 }} onClick={onClose} aria-label="Close">
+        <button className="gw-btn gw-btn--ghost" data-track={closeTrack ?? "dialog.close_button"} style={{ padding: 5 }} onClick={onClose} aria-label="Close">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>

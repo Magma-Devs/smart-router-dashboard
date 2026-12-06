@@ -42,6 +42,7 @@ export function ThemeToggle() {
   return (
     <button
       className="gw-btn gw-btn--ghost"
+      data-track="nav.theme_toggle"
       style={{ padding: 6 }}
       onClick={toggle}
       aria-label="Toggle theme"
@@ -93,6 +94,7 @@ function Sidebar({ grafanaDashboardUrl, grafanaCustomerUsageDashboardUrl }: {
       <Link
         href="/"
         className="gw-side__brand"
+        data-track="nav.logo_link"
         style={{ textDecoration: "none", color: "inherit" }}
         onClick={toAllChains}
         title={compact ? "Smart Router" : undefined}
@@ -115,6 +117,7 @@ function Sidebar({ grafanaDashboardUrl, grafanaCustomerUsageDashboardUrl }: {
           <button
             type="button"
             className="gw-nav-item gw-side__toggle"
+            data-track="nav.collapse_toggle"
             onClick={() => setMenuCollapsed(!compact)}
             aria-label={compact ? "Expand menu" : "Collapse menu"}
             aria-expanded={!compact}
@@ -137,6 +140,7 @@ function Sidebar({ grafanaDashboardUrl, grafanaCustomerUsageDashboardUrl }: {
                     key={item.label}
                     href={item.href}
                     className="gw-nav-item"
+                    data-track={item.track}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${item.label} (opens in a new tab)`}
@@ -153,6 +157,7 @@ function Sidebar({ grafanaDashboardUrl, grafanaCustomerUsageDashboardUrl }: {
                   key={item.href}
                   href={item === ASK_NAV_ITEM ? ask.href : item.href}
                   className={`gw-nav-item${active ? " active" : ""}`}
+                  data-track={item.track}
                   onClick={item.href === CHAIN_DRAWER_PATH ? toAllChains : undefined}
                   // The label is hidden while folded, and a hidden label names nothing.
                   aria-label={compact ? item.label : undefined}
@@ -245,6 +250,7 @@ export function SidebarUser() {
             className="gw-btn gw-btn--ghost"
             style={{ padding: 6 }}
             title="Sign out"
+            data-track="nav.sign_out_button"
             onClick={() => {
               usageSignOut();
               void signOut({ redirectTo: "/login" });
@@ -257,6 +263,7 @@ export function SidebarUser() {
             className="gw-btn gw-btn--ghost"
             style={{ padding: 6 }}
             title="No auth on self-hosted deployments"
+            data-track="nav.sign_out_button"
             disabled
           >
             {logoutIcon}

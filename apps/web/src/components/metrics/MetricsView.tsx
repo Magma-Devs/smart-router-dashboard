@@ -181,7 +181,7 @@ export function MetricsView() {
       <div style={{ display: "flex", borderBottom: "1px solid var(--line)", marginBottom: 24, overflowX: "auto", overflowY: "hidden" }}>
         {([["metrics", "Overview"], ["upstreams", "Upstreams"], ["errors", "Errors"], ["transactions", "Transactions"]] as [Tab, string][]).map(([k, l]) => (
           // A request in the URL is the tab's it was opened on (`?request=`): another tab drops it.
-          <button key={k} onClick={() => pickTab(k)} style={{
+          <button data-track="metrics.tab" key={k} onClick={() => pickTab(k)} style={{
             whiteSpace: "nowrap", flexShrink: 0,
             padding: "8px 20px", border: "none", background: "transparent",
             fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
@@ -200,7 +200,7 @@ export function MetricsView() {
           <ChainBadge spec={activeChain} size={16} />
           <span style={{ fontSize: 13, color: "var(--text-2)" }}>Viewing <strong style={{ color: "var(--text)" }}>{chainObj ? chainObj.name : activeChain}</strong> - clear to see all chains.</span>
           <span style={{ flex: 1 }} />
-          <button onClick={() => selectChain(null)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }}>Clear filter</button>
+          <button data-track="metrics.clear_chain_filter" onClick={() => selectChain(null)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }}>Clear filter</button>
         </div>
       )}
 
@@ -219,7 +219,7 @@ export function MetricsView() {
               : " - every panel is scoped to it."}
           </span>
           <span style={{ flex: 1 }} />
-          <button onClick={() => selectRouter(null)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }}>Clear filter</button>
+          <button data-track="metrics.clear_router_filter" onClick={() => selectRouter(null)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }}>Clear filter</button>
         </div>
       )}
 

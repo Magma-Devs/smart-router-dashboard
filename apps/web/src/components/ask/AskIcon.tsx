@@ -12,7 +12,9 @@ type IconName =
   | "sources"
   | "alert"
   | "retry"
-  | "edit";
+  | "edit"
+  | "up"
+  | "down";
 
 const paths: Record<IconName, ReactNode> = {
   send: <path d="M12 19V5m-6 6 6-6 6 6" />,
@@ -31,6 +33,8 @@ const paths: Record<IconName, ReactNode> = {
   ),
   retry: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4" />,
+  up: <path d="M7 11v9H4v-9h3Zm0 0 4-8a2 2 0 0 1 2.5 2.5L12.5 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7" />,
+  down: <path d="M7 13V4H4v9h3Zm0 0 4 8a2 2 0 0 0 2.5-2.5L12.5 14H18a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 16.8 4H7" />,
   search: (
     <>
       <circle cx="10.5" cy="10.5" r="6.5" />

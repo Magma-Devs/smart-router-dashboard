@@ -100,7 +100,7 @@ export function TryNowButton({
 
   return (
     <>
-      <button
+      <button data-track="try_me.open_button"
         type="button"
         className="gw-btn gw-btn--ghost"
         onClick={(e) => {

@@ -53,10 +53,10 @@ export function RevokeInviteModal({
       title="Revoke invitation"
       footer={
         <>
-          <button className="gw-btn" onClick={onClose}>
+          <button data-track="team.revoke_invite_cancel" className="gw-btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="gw-btn gw-btn--danger" disabled={busy} onClick={() => void revoke()}>
+          <button data-track="team.revoke_invite_confirm" className="gw-btn gw-btn--danger" disabled={busy} onClick={() => void revoke()}>
             {busy ? "Revoking…" : "Revoke invitation"}
           </button>
         </>

@@ -409,6 +409,21 @@
     opacity: 1;
   }
 }
+.ask-rate {
+  display: flex;
+  gap: 2px;
+}
+.ask-rate button {
+  padding: 5px 6px;
+  color: var(--text-3);
+}
+.ask-rate button:hover,
+.ask-rate button.is-on {
+  color: var(--text);
+}
+.ask-rate button.is-on {
+  background: var(--surface-2, var(--bg-2));
+}
 .ask-copy {
   display: flex;
   align-items: flex-start;

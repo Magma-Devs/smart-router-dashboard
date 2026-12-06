@@ -5,8 +5,8 @@
  *  - `GET /api/usage/config`: what the web starts Mixpanel's browser SDK
  *    with. `{ enabled: false }` unless accounts are on, the deployment's
  *    switch is on, it holds a token, and a signed-in user is on the request.
- *    Then `{ enabled: true, token, apiHost, tenant, deploymentMode, version,
- *    viewer }`, where `viewer` is `services/usage.ts`'s `UsageViewer`.
+ *    Then `{ enabled: true, token, apiHost, tenant, tenantType, deploymentMode,
+ *    version, viewer }`, where `viewer` is `services/usage.ts`'s `UsageViewer`.
  *  - `GET /api/usage/viewers/:id`: admins only. The member of this deployment
  *    a usage id (Mixpanel's distinct id) belongs to, or `{ member: null }`.
  *    An admin already sees every member on the Team page; this only says
@@ -41,6 +41,7 @@ export async function usageRoutes(app: FastifyInstance, opts: UsageRoutesOptions
       token: settings.token,
       apiHost: settings.host,
       tenant: settings.tenant,
+      tenantType: settings.tenantType,
       deploymentMode: settings.deploymentMode,
       version: settings.version,
       viewer,

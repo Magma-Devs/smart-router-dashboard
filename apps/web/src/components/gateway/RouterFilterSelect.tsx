@@ -50,7 +50,7 @@ export function RouterFilterSelect() {
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button onClick={() => setOpen((o) => !o)}
+      <button data-track="filters.router_select" onClick={() => setOpen((o) => !o)}
         aria-label="Filter by router"
         title={scopeUnavailable
           ? "Filters the upstream roster, which is keyed per upstream. Chain-level panels stay deployment-wide: the router labels its series with the chain, and this collector attaches no per-router label to split them."
@@ -62,12 +62,12 @@ export function RouterFilterSelect() {
       </button>
       {open && (
         <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 120, minWidth: 220, padding: 4, borderRadius: 9, background: "var(--surface-2)", border: "1px solid var(--line-2)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", maxHeight: 320, overflowY: "auto" }}>
-          <button onClick={() => select(null)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: routerId === null ? "var(--hover)" : "transparent", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+          <button data-track="filters.all_routers_option" onClick={() => select(null)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: routerId === null ? "var(--hover)" : "transparent", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
             <IconRouter />
             All routers
           </button>
           {choices.map((r) => (
-            <button key={r.id} onClick={() => select(r.id)}
+            <button key={r.id} data-track="filters.router_option" onClick={() => select(r.id)}
               style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: routerId === r.id ? "var(--hover)" : "transparent", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
               <ChainBadge spec={r.spec} size={16} />
               <span className="gw-mono" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.id}</span>

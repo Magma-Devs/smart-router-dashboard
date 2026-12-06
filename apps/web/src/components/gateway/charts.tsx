@@ -728,6 +728,7 @@ export function ColumnChart({
   highlightSpikes = false,
   id = "col",
   onBarClick,
+  barTrack,
   selected = null,
   tooltip,
   integerY = false,
@@ -749,6 +750,8 @@ export function ColumnChart({
   id?: string;
   /** Makes the bars clickable - the index of the bar clicked. */
   onBarClick?: (i: number) => void;
+  /** The clickable bars' `data-track` name. */
+  barTrack?: string;
   /** A bar to keep highlighted (the one last clicked). */
   selected?: number | null;
   /** What hovering bar i shows, in a card beside it. */
@@ -860,6 +863,7 @@ export function ColumnChart({
           let cum = 0;
           return (
             <g key={i}
+              data-track={barTrack ?? "chart.bar"}
               onMouseEnter={() => { if (!controlled) setHov(i); report(timed ? (timed.xs[i] ?? 0) - barSpan / 2 : i); }}
               onMouseLeave={() => { if (!controlled) setHov(null); report(null); }}
               onClick={onBarClick ? () => onBarClick(i) : undefined} style={onBarClick ? { cursor: "pointer" } : undefined}>

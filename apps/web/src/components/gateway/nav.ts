@@ -13,11 +13,13 @@ export interface NavItem {
   requiresAuth?: boolean;
   /** Opens the configured URL in a new tab, outside the dashboard's router. */
   external?: boolean;
+  /** Its `data-track` name, so Mixpanel's clicks say which entry it was. */
+  track: string;
 }
 
 /** The chat page. In the menu only where this person can use Ask (a managed
  *  deployment with it on), so it is not in `NAV_SECTIONS`. */
-export const ASK_NAV_ITEM: NavItem = { href: "/ask", label: "Ask your data", icon: IconAsk };
+export const ASK_NAV_ITEM: NavItem = { href: "/ask", label: "Ask your data", icon: IconAsk, track: "nav.ask_link" };
 
 export interface NavSection {
   label: string | null;
@@ -32,22 +34,22 @@ export const NAV_SECTIONS: NavSection[] = [
       // Metrics is where the dashboard opens (HOME_PATH). Endpoints is gone:
       // the Upstreams page's "By router" grouping is that surface, on the
       // same config the other two groupings read.
-      { href: "/metrics", label: "Metrics", icon: IconChart },
-      { href: "/upstreams", label: "Upstreams", icon: IconServer },
+      { href: "/metrics", label: "Metrics", icon: IconChart, track: "nav.metrics_link" },
+      { href: "/upstreams", label: "Upstreams", icon: IconServer, track: "nav.upstreams_link" },
     ],
   },
   {
     label: "Account",
     items: [
-      { href: "/team", label: "Team", icon: IconUsers, requiresAuth: true },
+      { href: "/team", label: "Team", icon: IconUsers, requiresAuth: true, track: "nav.team_link" },
       // Everyone's, not just an admin's — the audit log is readable by every
       // role, which is why it sits beside Team rather than inside it. Gone
       // without accounts: its routes only exist under AUTH_MODE=enabled.
-      { href: "/audit", label: "Audit log", icon: IconLedger, requiresAuth: true },
+      { href: "/audit", label: "Audit log", icon: IconLedger, requiresAuth: true, track: "nav.audit_link" },
       // Account stays without accounts: most of it is the build provenance an
       // operator reads off a self-hosted deployment. The page hides its own
       // credential cards — see `(app)/account/page.tsx`.
-      { href: "/account", label: "Account", icon: IconSettings },
+      { href: "/account", label: "Account", icon: IconSettings, track: "nav.account_link" },
     ],
   },
 ];
@@ -75,8 +77,8 @@ export function visibleNavSections(
   const url = normalizeGrafanaDashboardUrl(grafanaDashboardUrl);
   const usageUrl = normalizeGrafanaDashboardUrl(grafanaCustomerUsageDashboardUrl);
   const items: NavItem[] = [];
-  if (url) items.push({ href: url, label: "Logs & Metrics", icon: IconReport, external: true });
-  if (usageUrl) items.push({ href: usageUrl, label: "Customer Usage", icon: IconReport, external: true });
+  if (url) items.push({ href: url, label: "Logs & Metrics", icon: IconReport, external: true, track: "nav.grafana_reports_link" });
+  if (usageUrl) items.push({ href: usageUrl, label: "Customer Usage", icon: IconReport, external: true, track: "nav.grafana_usage_link" });
   if (items.length) sections.push({ label: "Advanced", items });
   return sections;
 }

@@ -99,15 +99,15 @@ export function ResetLinkModal({
       title={result ? "Reset link created" : "Generate a reset link"}
       footer={
         result ? (
-          <button className="gw-btn gw-btn--primary" onClick={close}>
+          <button data-track="team.reset_link_done" className="gw-btn gw-btn--primary" onClick={close}>
             Done
           </button>
         ) : (
           <>
-            <button className="gw-btn" disabled={busy} onClick={close}>
+            <button data-track="team.reset_link_cancel" className="gw-btn" disabled={busy} onClick={close}>
               Cancel
             </button>
-            <button
+            <button data-track="team.reset_link_generate"
               className="gw-btn gw-btn--primary"
               disabled={busy || !member}
               onClick={() => void generate()}
@@ -139,7 +139,7 @@ export function ResetLinkModal({
           >
             {result.url}
           </div>
-          <button className="gw-btn" onClick={() => void copyLink(result.url)}>
+          <button data-track="team.reset_link_copy" className="gw-btn" onClick={() => void copyLink(result.url)}>
             {copied === "copied" ? "Copied" : "Copy link"}
           </button>
           {copied === "failed" && (

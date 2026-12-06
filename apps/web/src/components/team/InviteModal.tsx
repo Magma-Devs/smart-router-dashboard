@@ -90,15 +90,15 @@ export function InviteModal({
       title={result ? "Invitation created" : "Invite teammate"}
       footer={
         result ? (
-          <button className="gw-btn gw-btn--primary" onClick={close}>
+          <button data-track="team.invite_done" className="gw-btn gw-btn--primary" onClick={close}>
             Done
           </button>
         ) : (
           <>
-            <button className="gw-btn" disabled={busy} onClick={close}>
+            <button data-track="team.invite_cancel" className="gw-btn" disabled={busy} onClick={close}>
               Cancel
             </button>
-            <button
+            <button data-track="team.invite_create"
               className="gw-btn gw-btn--primary"
               disabled={busy || !email}
               onClick={() => void submit()}
@@ -148,7 +148,7 @@ export function InviteModal({
               >
                 {result.url}
               </div>
-              <button className="gw-btn" onClick={() => void copyLink(result.url!)}>
+              <button data-track="team.invite_copy_link" className="gw-btn" onClick={() => void copyLink(result.url!)}>
                 {copied === "copied" ? "Copied" : "Copy link"}
               </button>
               {copied === "failed" && (

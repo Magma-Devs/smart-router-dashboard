@@ -75,7 +75,7 @@ export function DeploymentHealthBadge({
   const more = (counts?.unhealthy ?? 0) + (counts?.unknown ?? 0) - attention.length;
   return (
     <div ref={box} style={{ position: "relative" }}>
-      <button type="button" className="pill" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}
+      <button type="button" className="pill" data-track="topbar.health_pill" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}
         style={{ color: summary.color, background: "none", cursor: "pointer", fontFamily: "inherit" }}>
         {dot}{summary.label}
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden style={{ transform: open ? "rotate(180deg)" : "none" }}><polyline points="6 9 12 15 18 9" /></svg>
@@ -91,7 +91,7 @@ export function DeploymentHealthBadge({
             const since = unhealthy ? sinceWords(p.since, p.sinceOrEarlier) : null;
             const word = unhealthy ? `${healthLabel(p.health)}${since ? ` ${since}` : ""}` : CAUSE_SHORT[p.cause] ?? healthLabel(p.health);
             return (
-              <Link key={`${p.spec}|${p.endpointId}`} href={providerHref(p)} role="menuitem" onClick={(e) => { setOpen(false); openOnThisPage(e, providerHref(p), pathname); }} className="gw-attn-row"
+              <Link key={`${p.spec}|${p.endpointId}`} href={providerHref(p)} data-track="topbar.attention_provider_link" role="menuitem" onClick={(e) => { setOpen(false); openOnThisPage(e, providerHref(p), pathname); }} className="gw-attn-row"
                 title={p.reason} style={{ display: "block", padding: "7px 10px", borderRadius: 7, textDecoration: "none" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
                   <span style={{ width: 6, height: 6, borderRadius: 999, background: healthColor(p.health), flexShrink: 0 }} />

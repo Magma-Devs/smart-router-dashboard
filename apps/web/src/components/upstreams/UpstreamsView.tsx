@@ -332,11 +332,11 @@ export function UpstreamsView() {
             <span style={{ fontSize: 13, flex: 1 }}>
               <strong>{upstreamName}</strong> is your first upstream for <strong>{chain.name}</strong>.
             </span>
-            <button className="gw-btn gw-btn--primary" style={{ fontSize: 12, padding: "5px 12px", flexShrink: 0 }}
+            <button data-track="upstreams.view_endpoints" className="gw-btn gw-btn--primary" style={{ fontSize: 12, padding: "5px 12px", flexShrink: 0 }}
               onClick={() => { setGroupBy("router"); setNewChainCtas((fc) => fc.filter((c) => c.chainId !== chainId)); }}>
               View endpoints →
             </button>
-            <button className="gw-btn gw-btn--ghost" style={{ padding: "4px 6px", flexShrink: 0 }}
+            <button data-track="upstreams.dismiss_new_chain" className="gw-btn gw-btn--ghost" style={{ padding: "4px 6px", flexShrink: 0 }}
               onClick={() => setNewChainCtas((fc) => fc.filter((c) => c.chainId !== chainId))}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
@@ -369,7 +369,7 @@ export function UpstreamsView() {
         <RouterFilterSelect />
         <div className="gw-segctl">
           {([["all", "All"], ["mainnet", "Mainnet"], ["testnet", "Testnet"]] as const).map(([val, lbl]) => (
-            <button key={val} className={netFilter === val ? "on" : ""} onClick={() => setNetFilter(val)}>{lbl}</button>
+            <button data-track="upstreams.network_filter" key={val} className={netFilter === val ? "on" : ""} onClick={() => setNetFilter(val)}>{lbl}</button>
           ))}
         </div>
         {/* An auto margin, not a flex spacer: it takes only what the search box
@@ -387,7 +387,7 @@ export function UpstreamsView() {
             default leads. */}
         <div className="gw-segctl">
           {([["chain", "By chain"], ["router", "By router"], ["upstream", "By upstream"]] as const).map(([val, lbl]) => (
-            <button key={val} className={groupBy === val ? "on" : ""} onClick={() => setGroupBy(val)}>{lbl}</button>
+            <button data-track="upstreams.group_by" key={val} className={groupBy === val ? "on" : ""} onClick={() => setGroupBy(val)}>{lbl}</button>
           ))}
         </div>
       </div>
@@ -396,7 +396,7 @@ export function UpstreamsView() {
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12, padding: "8px 14px", borderRadius: 8, background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.18)", fontSize: 12, color: "var(--warn)" }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           Showing unhealthy upstreams only -{" "}
-          <button onClick={() => setUnhealthyOnly(false)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>clear filter</button>
+          <button data-track="upstreams.clear_unhealthy_filter" onClick={() => setUnhealthyOnly(false)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>clear filter</button>
         </div>
       )}
 

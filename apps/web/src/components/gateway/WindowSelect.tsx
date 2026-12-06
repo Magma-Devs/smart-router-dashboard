@@ -30,6 +30,7 @@ export function WindowSelect({
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button
+        data-track="filters.window_select"
         onClick={() => setOpen((o) => !o)}
         style={{
           height: 32, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line-2)",
@@ -49,6 +50,7 @@ export function WindowSelect({
           {WINDOW_OPTIONS.map((v) => (
             <button
               key={v}
+              data-track="filters.window_option"
               onClick={() => { if (v !== value) track("time_range_change", { from: value, to: v }); onChange(v); setOpen(false); }}
               style={{
                 width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 10px",

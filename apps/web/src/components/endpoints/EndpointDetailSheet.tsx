@@ -105,7 +105,7 @@ export function EndpointDetailSheet({ open, ep, onClose, upstreams }: {
             </p>
           </div>
         </div>
-        <button className="gw-btn gw-btn--ghost" style={{ padding: 5, flexShrink: 0 }} onClick={onClose} aria-label="Close">
+        <button data-track="endpoint_sheet.close_button" className="gw-btn gw-btn--ghost" style={{ padding: 5, flexShrink: 0 }} onClick={onClose} aria-label="Close">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -141,11 +141,11 @@ export function EndpointDetailSheet({ open, ep, onClose, upstreams }: {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 7 }}>
               <div style={{ fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.07em", color: "var(--text-3)" }}>Served by</div>
               {!editingUpstreams
-                ? <button className="gw-btn" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => setEditingUpstreams(true)}>Edit</button>
+                ? <button data-track="endpoint_sheet.edit_upstreams" className="gw-btn" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => setEditingUpstreams(true)}>Edit</button>
                 : <div style={{ display: "flex", gap: 6 }}>
-                    <button className="gw-btn" style={{ fontSize: 11, padding: "2px 8px" }}
+                    <button data-track="endpoint_sheet.cancel_edit" className="gw-btn" style={{ fontSize: 11, padding: "2px 8px" }}
                       onClick={() => { setEditingUpstreams(false); setLocalUpstreamIds(nodeGroups.map((n) => n.name)); }}>Cancel</button>
-                    <button className="gw-btn gw-btn--primary" style={{ fontSize: 11, padding: "2px 8px" }}
+                    <button data-track="endpoint_sheet.save_upstreams" className="gw-btn gw-btn--primary" style={{ fontSize: 11, padding: "2px 8px" }}
                       disabled title={READONLY_MSG}>Save</button>
                   </div>
               }
@@ -164,9 +164,9 @@ export function EndpointDetailSheet({ open, ep, onClose, upstreams }: {
                 return (
                   <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 5 }}>
                     <div style={{ display: "flex", gap: 8, marginBottom: 4 }}>
-                      <button className="gw-btn" style={{ fontSize: 10, padding: "2px 8px" }}
+                      <button data-track="endpoint_sheet.select_all" className="gw-btn" style={{ fontSize: 10, padding: "2px 8px" }}
                         onClick={() => setLocalUpstreamIds(compatible.map((p) => p.id))}>Select all</button>
-                      <button className="gw-btn" style={{ fontSize: 10, padding: "2px 8px" }}
+                      <button data-track="endpoint_sheet.deselect_all" className="gw-btn" style={{ fontSize: 10, padding: "2px 8px" }}
                         onClick={() => setLocalUpstreamIds([])}>Deselect all</button>
                     </div>
                     {compatible.length === 0 ? (
@@ -174,7 +174,7 @@ export function EndpointDetailSheet({ open, ep, onClose, upstreams }: {
                     ) : compatible.map((pv) => {
                       const on = localUpstreamIds.includes(pv.id);
                       return (
-                        <button key={pv.id} onClick={() => toggle(pv.id)} style={{
+                        <button data-track="endpoint_sheet.upstream_toggle" key={pv.id} onClick={() => toggle(pv.id)} style={{
                           display: "flex", alignItems: "center", gap: 10, padding: "9px 12px",
                           borderRadius: 8, cursor: "pointer", fontFamily: "inherit", textAlign: "left", width: "100%",
                           border: "1px solid " + (on ? "rgba(255,57,0,0.3)" : "var(--line)"),
@@ -264,11 +264,11 @@ export function EndpointDetailSheet({ open, ep, onClose, upstreams }: {
                 </span>
               </div>
               <div style={{ display: "flex", gap: 7 }}>
-                <button className="gw-btn" style={{ fontSize: 12, padding: "5px 11px" }}
+                <button data-track="endpoint_sheet.reissue_token" className="gw-btn" style={{ fontSize: 12, padding: "5px 11px" }}
                   disabled title={JWT_CLOUD_MSG}>
                   Reissue token
                 </button>
-                <button className="gw-btn gw-btn--danger" style={{ fontSize: 12, padding: "5px 11px" }}
+                <button data-track="endpoint_sheet.revoke_token" className="gw-btn gw-btn--danger" style={{ fontSize: 12, padding: "5px 11px" }}
                   disabled title={JWT_CLOUD_MSG}>
                   Revoke
                 </button>
@@ -284,7 +284,7 @@ export function EndpointDetailSheet({ open, ep, onClose, upstreams }: {
           is no delete action; edit the values file to remove one. */}
       <div className="gw-sheet__foot">
         <span style={{ fontSize: 11, color: "var(--text-4)", flex: 1 }}>Defined in the mounted values file · read-only</span>
-        <button className="gw-btn gw-btn--primary" onClick={onClose}>Done</button>
+        <button data-track="endpoint_sheet.done_button" className="gw-btn gw-btn--primary" onClick={onClose}>Done</button>
       </div>
 
     </DialogLayer>

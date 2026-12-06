@@ -12,6 +12,8 @@ import {
 import { AskIcon } from "./AskIcon";
 import { AskMarkdown } from "./AskMarkdown";
 import { LocalTime } from "@/components/gateway/LocalTime";
+import { track } from "@/lib/usage";
+import { readRating, saveRating, type AskRating } from "./ask-rating";
 
 /** A time in the dashboard's one format: today's as a time, an older one with
  * its day. `withDay` shows the day on today's too. */
@@ -19,7 +21,39 @@ export function AskTime({ value, withDay = false }: { value: string; withDay?: b
   const today = new Date(value).toDateString() === new Date().toDateString();
   return <LocalTime t={value} format={today && !withDay ? "time" : "dayTime"} />;
 }
-function CopyAnswer({ answer }: { answer: Answer }) {
+/** Whether the answer helped: one rating per answer, kept in this browser, sent as `ask_feedback`. */
+function RateAnswer({ messageId, conversationId }: { messageId: string; conversationId: string }) {
+  const [rating, setRating] = useState<AskRating | null>(null);
+  useEffect(() => setRating(readRating(messageId)), [messageId]);
+  const rate = (value: AskRating) => {
+    if (rating === value) return;
+    setRating(value);
+    saveRating(messageId, value);
+    track("ask_feedback", { conversation_id: conversationId, rating: value });
+  };
+  return (
+    <div className="ask-rate" role="group" aria-label="Did this answer help?">
+      {(["up", "down"] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          data-track={value === "up" ? "ask.answer_helpful" : "ask.answer_not_helpful"}
+          className={`gw-btn gw-btn--ghost${rating === value ? " is-on" : ""}`}
+          aria-pressed={rating === value}
+          aria-label={value === "up" ? "This helped" : "This didn’t help"}
+          title={value === "up" ? "This helped" : "This didn’t help"}
+          onClick={() => rate(value)}
+        >
+          <AskIcon name={value} size={14} />
+        </button>
+      ))}
+      <span className="ask-sr" role="status">
+        {rating ? "Thanks, noted" : ""}
+      </span>
+    </div>
+  );
+}
+function CopyAnswer({ answer, conversationId }: { answer: Answer; conversationId?: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -31,6 +65,7 @@ function CopyAnswer({ answer }: { answer: Answer }) {
   return (
     <div className="ask-copy">
       <button
+        data-track="ask.copy_answer"
         className="gw-btn gw-btn--ghost"
         aria-label={status === "copied" ? "Copied" : "Copy answer"}
         title={status === "copied" ? "Copied" : "Copy answer"}
@@ -38,6 +73,7 @@ function CopyAnswer({ answer }: { answer: Answer }) {
           try {
             await navigator.clipboard.writeText(answerText(answer));
             setStatus("copied");
+            if (conversationId) track("ask_copy", { conversation_id: conversationId });
           } catch {
             setStatus("failed");
           }
@@ -95,7 +131,16 @@ function LegacyAnswer({ answer }: { answer: Answer }) {
     </>
   );
 }
-export function AskAnswer({ answer, messageId }: { answer: Answer; messageId?: string }) {
+export function AskAnswer({
+  answer,
+  messageId,
+  conversationId,
+}: {
+  answer: Answer;
+  messageId?: string;
+  /** The chat this answer is in; without it the answer is shown, not rated or tracked. */
+  conversationId?: string;
+}) {
   const partial = answerHasGap(answer);
   const sources = answer.evidence.length;
   return (
@@ -109,7 +154,7 @@ export function AskAnswer({ answer, messageId }: { answer: Answer; messageId?: s
       <div className="ask-answer-foot">
         {sources ? (
           <details className="ask-evidence">
-            <summary>
+            <summary data-track="ask.sources_toggle">
               <AskIcon name="sources" size={13} />
               <span>
                 {sources} {sources === 1 ? "source" : "sources"}
@@ -175,7 +220,8 @@ export function AskAnswer({ answer, messageId }: { answer: Answer; messageId?: s
           </details>
         ) : null}
         <div className="ask-answer-actions">
-          <CopyAnswer answer={answer} />
+          {messageId && conversationId ? <RateAnswer messageId={messageId} conversationId={conversationId} /> : null}
+          <CopyAnswer answer={answer} conversationId={conversationId} />
           <AskTime value={answer.answeredAt} />
         </div>
       </div>
