@@ -5,6 +5,19 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.99.4]
+
+### Changed
+
+- **The error code, category and retryability pivots read
+  `source="client"`** (MAG-6034). smart-router #894 (MAG-6003) makes
+  `smartrouter_errors_total` count each failed attempt once, and counts a
+  client request whose attempts all failed once more under
+  `source="request"`. The pivots read the clients' attempts alone, one count
+  each. A router that writes no `source` label has no rows in the code and
+  retryability pivots, and the category pivot falls back to the node and
+  transport classes. `docs/METRICS-MAPPING.md` says what one count is.
+
 ## [0.99.3]
 
 ### Removed

@@ -209,6 +209,17 @@ client requests) against the live router:
   **`consistency_success_total`** = checks that PASSED; stale responses caught
   = **`consistency_failed_total`** (lazily registered — absent family means
   zero failures, not "unknown").
+- **`smartrouter_errors_total` counts each failed attempt once** (smart-router
+  MAG-6003), under the name the router's `relay_end` gives that attempt
+  (`attempts[].error_code`). `source` says whose attempt it was: `client` is a
+  customer's; `probe`, `boot`, `reverify`, `poll` and `subscription` are the
+  router's own. `source="request"` counts a client request whose attempts all
+  failed with a classified error once more, under the request's own
+  `error_code`, so a reader of the clients' attempts selects `source="client"`
+  and never `source=~"client|request"`, which counts that request twice. A
+  request that timed out with no attempt back, one answered with a node's error
+  reply, and a cross-validated request that missed its quorum have no
+  `request` count; `relay_end` carries every request's `error_code`.
 - Unknown methods are forwarded and minted as `Default-<method>` label values
   (unbounded caller-controlled cardinality — flagged to the router team).
 
@@ -224,7 +235,7 @@ client requests) against the live router:
 | Error count (derived, whole) | `qErrorCount` = `round(clamp_min(total − success, 0))` |
 | Errors by chain/method/provider | `qErrorsBy(label)` — rounded; the `or … * 0` keeps all-error groups whose success series is absent |
 | Node error counts | `qLabelledErrorsTotal` / `qLabelledErrorsBy` over `smartrouter_node_errors_total` `{spec, apiInterface, provider_address, method}` |
-| Classified error pivots (code / category / retryability) | `qClassifiedErrorsBy(label)` over `smartrouter_errors_total` `{chain_id, error_category ∈ internal\|external, error_name, retryable, apiInterface, source}` — ⚠ `chain_id`, not `spec`; NO provider label. Reads `source=~"client\|"`: the clients' own attempts, not the router's probes, boot checks, reverifies, polls or WebSocket subscription errors (smart-router MAG-5598); `""` matches a router that doesn't emit `source` yet |
+| Classified error pivots (code / category / retryability) | `qClassifiedErrorsBy(label)` over `smartrouter_errors_total` `{chain_id, error_category ∈ internal\|external, error_name, retryable, apiInterface, source}` — ⚠ `chain_id`, not `spec`; NO provider label. Reads `source="client"`: the clients' own attempts, one count each, not a failed request's `source="request"` count nor the router's probes, boot checks, reverifies, polls or WebSocket subscription errors (smart-router MAG-5598, MAG-6003) |
 | P50/P95/P99 latency | `qLatencyQuantile(q, spec, window)` = `histogram_quantile(q, sum by (le) (rate(…_bucket[$w])))` - grouped by `le` only, so with no chain it is every chain as one distribution, one series for `scalar()`. Per-chain lines: `qPerSpecLatencySeriesExpr(q, step)`; the overall line: `qLatencySeriesExpr(q, step, spec)` |
 | **Per-method P95** | `qMethodLatencyQuantile(q, window, spec)` — the histogram's method label is named **`function`** (the "no method label" note in the design doc was wrong) |
 | RPS (client-scoped) | `qClientRps` / `qClientRpsSeriesExpr(step, spec)` = `sum(rate(…latency_milliseconds_count[step]))` |
