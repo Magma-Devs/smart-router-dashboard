@@ -160,41 +160,34 @@ describe("MetricsDetailService.retries", () => {
   });
 });
 
-describe("MetricsDetailService error classes (MAG-3847)", () => {
-  const protocolExprs: string[] = [];
+describe("MetricsDetailService error classes (MAG-6031)", () => {
+  const sent: string[] = [];
   /**
-   * The router books a protocol error on an attempt it also counts in
-   * requests_failed_total, so the attempt is already inside total − success.
-   * The classes must stay disjoint: transport = failed − protocol.
+   * Two disjoint classes: a node's error reply is a successful attempt, so
+   * transport (total − success) is every failed attempt. The router has no
+   * protocol error counter; a family it never writes is not read.
    */
-  function classProm(counts: {
-    failed: number;
-    protocol: number | null;
-    node: number | null;
-  }): PrometheusClient {
+  function classProm(counts: { failed: number; node: number | null }): PrometheusClient {
     const present = (n: number | null) => (n === null ? null : 1);
     return {
-      async query() {
+      async query(expr: string) {
+        sent.push(expr);
         return [];
       },
-      async queryRange() {
+      async queryRange(expr: string) {
+        sent.push(expr);
         return [];
       },
       async scalar(expr: string) {
-        if (expr === 'count({__name__="smartrouter_protocol_errors_total"})')
-          return present(counts.protocol);
+        sent.push(expr);
         if (expr === 'count({__name__="smartrouter_node_errors_total"})')
           return present(counts.node);
         // Derived failed attempts: total − success, the transport expression and qErrorCount alike.
         if (expr.startsWith("round(clamp_min(sum(increase(smartrouter_requests_total"))
           return counts.failed;
-        // Counted from birth, so the first error on a fresh series is not lost.
-        if (expr.startsWith("round(sum((increase(smartrouter_protocol_errors_total")) {
-          protocolExprs.push(expr);
-          return counts.protocol;
-        }
         if (expr.startsWith("round(sum(increase(smartrouter_node_errors_total")) return counts.node;
-        return null;
+        // Anything else, a protocol family included, reads as present and full.
+        return 7;
       },
       async ping() {
         return true;
@@ -203,62 +196,42 @@ describe("MetricsDetailService error classes (MAG-3847)", () => {
   }
   const ref = { spec: "ETH1", endpointId: "vendor-a" };
 
-  it("N dropped connections and nothing else: N errors, all under protocol (the ticket's done-when)", async () => {
-    const service = new MetricsDetailService(classProm({ failed: 7, protocol: 7, node: null }));
+  it("transport is every failed attempt, beside the node errors", async () => {
+    const service = new MetricsDetailService(classProm({ failed: 10, node: 3 }));
 
     const detail = await service.upstreamDetail(ref, "1d");
-    expect(detail.errorSplit).toEqual({ node: 0, protocol: 7, transport: 0 });
-
-    const report = await service.errors("1d", "ETH1");
-    expect(report.pivots.category.map((c) => [c.key, c.errors, c.share])).toEqual([
-      ["protocol-error", 7, 1],
-    ]);
-  });
-
-  it("transport keeps the failed attempts the protocol class does not cover", async () => {
-    const service = new MetricsDetailService(classProm({ failed: 10, protocol: 4, node: 3 }));
-
-    const detail = await service.upstreamDetail(ref, "1d");
-    expect(detail.errorSplit).toEqual({ node: 3, protocol: 4, transport: 6 });
+    expect(detail.errorSplit).toEqual({ node: 3, transport: 10 });
 
     const report = await service.errors("1d", "ETH1");
     expect(report.total).toBe(10);
-    const classes = Object.fromEntries(report.pivots.category.map((c) => [c.key, c.errors]));
-    expect(classes).toEqual({ "node-error": 3, "protocol-error": 4, transport: 6 });
+    expect(report.pivots.category.map((c) => [c.key, c.errors])).toEqual([
+      ["node-error", 3],
+      ["transport", 10],
+    ]);
     const shares = report.pivots.category.reduce((sum, c) => sum + (c.share ?? 0), 0);
     expect(shares).toBeCloseTo(1, 10);
+    expect(Object.keys(report.families).sort()).toEqual(["nodeErrorsTotal", "requestsFailedTotal"]);
   });
 
-  it("before the router emits protocol errors, transport is every failed attempt", async () => {
-    const service = new MetricsDetailService(classProm({ failed: 5, protocol: null, node: null }));
+  it("N dropped connections and nothing else: N errors, all under transport", async () => {
+    const service = new MetricsDetailService(classProm({ failed: 7, node: null }));
 
-    expect((await service.upstreamDetail(ref, "1d")).errorSplit).toEqual({
-      node: 0,
-      protocol: 0,
-      transport: 5,
-    });
+    expect((await service.upstreamDetail(ref, "1d")).errorSplit).toEqual({ node: 0, transport: 7 });
     const report = await service.errors("1d", "ETH1");
-    expect(report.pivots.category.map((c) => [c.key, c.errors])).toEqual([["transport", 5]]);
+    expect(report.pivots.category.map((c) => [c.key, c.errors, c.share])).toEqual([["transport", 7, 1]]);
   });
 
-  it("transport never goes negative when increase() extrapolation puts protocol above failed", async () => {
-    const service = new MetricsDetailService(classProm({ failed: 6, protocol: 7, node: null }));
-
-    expect((await service.upstreamDetail(ref, "1d")).errorSplit.transport).toBe(0);
-    const report = await service.errors("1d", "ETH1");
-    expect(report.pivots.category.find((c) => c.key === "transport")).toBeUndefined();
-  });
-
-  it("counts protocol errors from birth, so a burst on a fresh series is not left in transport", async () => {
-    protocolExprs.length = 0;
-    const service = new MetricsDetailService(classProm({ failed: 3, protocol: 3, node: null }));
+  it("reads no protocol error family", async () => {
+    sent.length = 0;
+    const service = new MetricsDetailService(classProm({ failed: 3, node: 1 }));
 
     await service.upstreamDetail(ref, "1d");
     await service.errors("1d", "ETH1");
-    expect(protocolExprs).toHaveLength(2);
-    for (const expr of protocolExprs) expect(expr).toContain("min_over_time(smartrouter_protocol_errors_total");
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.filter((q) => q.includes("protocol_errors"))).toEqual([]);
   });
 });
+
 
 describe("MetricsDetailService classified error pivots (MAG-5598)", () => {
   // smartrouter_errors_total gains `source` (client, probe, boot, reverify,

@@ -489,7 +489,7 @@ describe("api routes", () => {
     expect(body.total).toBe(3);
     expect(body.pivots.chain[0]).toMatchObject({ key: "ETH1", errors: 3 });
     expect(body.pivots.method[0]).toMatchObject({ key: "eth_blockNumber", errors: 3 });
-    // Error classes are real: node/protocol families absent ⇒ transport only.
+    // Error classes are real: node family absent ⇒ transport only.
     expect(body.pivots.category).toEqual([
       { key: "transport", label: "Transport / routing failures", errors: 3, share: 1 },
     ]);
@@ -500,7 +500,6 @@ describe("api routes", () => {
     expect(body.families).toEqual({
       requestsFailedTotal: false,
       nodeErrorsTotal: false,
-      protocolErrorsTotal: false,
     });
   });
 

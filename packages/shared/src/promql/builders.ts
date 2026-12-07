@@ -427,8 +427,8 @@ export function qRequestsBy(
 
 /**
  * Labelled error counters grouped by a label (whole numbers). Valid for
- * `smartrouter_node_errors_total` / `smartrouter_protocol_errors_total`
- * ({spec, apiInterface, provider_address, method}) once the family exists.
+ * `smartrouter_node_errors_total` ({spec, apiInterface, provider_address,
+ * method}) once the family exists.
  */
 export function qLabelledErrorsBy(
   metricName: string,

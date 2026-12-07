@@ -517,14 +517,13 @@ export interface UpstreamDetail {
     last7d: number | null;
   };
   /**
-   * Whole-number error split over the window, three disjoint classes.
-   * `transport` = derived relay failures (total − success) less `protocol`:
-   * the router books a protocol error on an attempt it also counts as
-   * failed. `node`/`protocol` come from the lazily-registered labelled
-   * counters — an absent family means the event never fired since boot, so
-   * 0 is the honest value.
+   * Whole-number error split over the window, two disjoint classes.
+   * `transport` = derived relay failures (total − success), every failed
+   * attempt. `node` comes from the lazily-registered labelled counter (a
+   * node's error reply is a successful attempt) — an absent family means the
+   * event never fired since boot, so 0 is the honest value.
    */
-  errorSplit: { node: number; protocol: number; transport: number };
+  errorSplit: { node: number; transport: number };
   /** Node errors by method for this upstream (real once the family fires). */
   nodeErrorsByMethod: { method: string; count: number }[];
   /** Cross-validation participation: how often this upstream agreed. */
@@ -589,7 +588,6 @@ export interface ErrorsReport {
   families: {
     requestsFailedTotal: boolean;
     nodeErrorsTotal: boolean;
-    protocolErrorsTotal: boolean;
   };
 }
 
@@ -1267,7 +1265,7 @@ export interface DashboardData {
   internalAvailability: TimePoint[] | null;
   /** No series is built for it; the hero card carries the cache figure — null. */
   cacheHitRate: TimePoint[] | null;
-  /** Labelled error-class layers — null until node/protocol counters exist
+  /** Labelled error-class layers — null until the node-error counter exists
    *  (series.errorRate carries the single derived "unclassified" layer). */
   errorClasses: DashboardStackLayer[] | null;
   /** Intervention-category breakdown (failover/hedge/consistency/cache) — null. */
