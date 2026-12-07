@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { originFrom } from "@/lib/request-origin";
 import "@/styles/globals.css";
 import "@/styles/ask.css";
 
@@ -38,21 +39,9 @@ const DESCRIPTION = "Live status of your RPC traffic";
 
 // The share preview (opengraph-image.png beside this file) needs an absolute
 // URL, and one image serves every host, so the origin is the request's own.
-async function requestOrigin(): Promise<URL | undefined> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host")?.split(",")[0]?.trim() || h.get("host");
-  if (!host) return undefined;
-  const proto = h.get("x-forwarded-proto")?.split(",")[0]?.trim() || "http";
-  try {
-    return new URL(`${proto}://${host}`);
-  } catch {
-    return undefined;
-  }
-}
-
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    metadataBase: await requestOrigin(),
+    metadataBase: originFrom(await headers()),
     title: TITLE,
     description: DESCRIPTION,
     icons: { icon: "/magma-mark.svg" },

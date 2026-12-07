@@ -20,6 +20,6 @@ export const config = {
     // Run on everything except static assets, the auth-callback endpoint
     // itself (Auth.js handles those internally) and the share preview image,
     // which a chat app's link bot fetches without signing in.
-    "/((?!_next/static|_next/image|favicon.ico|api/auth|opengraph-image).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/auth|opengraph-image\\.png$).*)",
   ],
 };
