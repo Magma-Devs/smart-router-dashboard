@@ -647,8 +647,6 @@ const GRPC_HINTS = [
   { m: "sui.rpc.v2.LedgerService/GetServiceInfo", p: "{}", d: "Returns chain id, epoch and checkpoint height.", only: ["SUI"] },
   { m: "sui.rpc.v2.LedgerService/GetEpoch", p: "{}", d: "Returns the current epoch — first checkpoint, reference gas price.", only: ["SUI"] },
   { m: "sui.rpc.v2.LedgerService/GetCheckpoint", p: "{}", d: "Returns the latest checkpoint when no sequence number is given.", only: ["SUI"] },
-  { m: "sui.rpc.v2.LedgerService/ListCheckpoints", p: "{}", d: "Lists checkpoints from the oldest available watermark.", only: ["SUI"] },
-  { m: "sui.rpc.v2.LedgerService/ListEvents", p: "{}", d: "Lists recent events.", only: ["SUI"] },
 ];
 
 /**

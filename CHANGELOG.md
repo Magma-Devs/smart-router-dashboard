@@ -5,6 +5,22 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.99.2]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-6154).** lava-specs
+  #210 (MAG-5178) switches off the gRPC methods that answer with a stream of
+  replies, which the router refuses with UNIMPLEMENTED. They leave Try it:
+  - CONCORDIUM: `concordium.v2.Queries/DryRun`, `GetAccountList`,
+    `GetAncestors`, `GetBakerList` and `GetBlockItems`. None had a ready
+    command.
+  - SUI and SUID: `sui.rpc.v2.LedgerService/ListCheckpoints`, `ListEvents`
+    and `ListTransactions`. The first two were ready commands; their hints
+    are removed.
+
+  293 chains, 251 with an explorer, 205 primaries linking a height.
+
 ## [0.99.1]
 
 ### Fixed
