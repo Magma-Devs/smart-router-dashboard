@@ -283,3 +283,44 @@ describe("never an empty page that means something else", () => {
     expect(junk.statusCode).toBe(400);
   });
 });
+
+/** The query with every string literal emptied: what a value can't change if it only ever sits inside one. */
+const structure = (query: string): string => query.replace(/"(?:[^"\\]|\\.)*"|`[^`]*`/g, '""');
+
+describe("a filter value reaches the logs as one literal, or is a 400 (MAG-5284)", () => {
+  const FILTERS = ["provider", "chain", "method", "reason", "request_id"];
+  const enc = encodeURIComponent;
+
+  it("a backtick or an over-long value is a 400 before any read", async () => {
+    const queries: string[] = [];
+    app = await buildAuthedApp({ loki: lokiWithOneRecord(false, RECORD, queries) });
+    const { secret } = await mint();
+    for (const param of FILTERS) {
+      for (const v of ["ETH1`", "ETH1 |~ `.*`", "x".repeat(129)]) {
+        const res = await app.inject({ method: "GET", url: `${URL_}?${param}=${enc(v)}`, headers: auth(secret) });
+        expect(res.statusCode, `${param}=${JSON.stringify(v)}`).toBe(400);
+      }
+    }
+    expect(queries).toEqual([]);
+  });
+
+  it("any other value changes only what is inside a literal", async () => {
+    const queries: string[] = [];
+    app = await buildAuthedApp({ loki: lokiWithOneRecord(false, RECORD, queries) });
+    const { secret } = await mint();
+    expect((await app.inject({ method: "GET", url: `${URL_}?chain=ETH1&order=desc`, headers: auth(secret) })).statusCode).toBe(200);
+    const narrowed = structure(queries[0]!);
+    expect(narrowed).toBe('{component=""} |= "" |= ""');
+    // What the router's JSON writes escaped is not narrowed by: the record's key alone.
+    const keyOnly = '{component=""} |= ""';
+    const values = ['ETH1"}', 'ETH1"} | json | x="', "ETH1{}", "ETH1\\", 'ETH1 |= "x"', ".*", "ETH1|BASE", "(?i)eth", "a b"];
+    for (const [i, v] of values.entries()) {
+      queries.length = 0;
+      const param = FILTERS[i % FILTERS.length]!;
+      const res = await app.inject({ method: "GET", url: `${URL_}?${param}=${enc(v)}&order=desc`, headers: auth(secret) });
+      expect(res.statusCode, `${param}=${JSON.stringify(v)}`).toBe(200);
+      expect(queries.length, `${param}=${JSON.stringify(v)}`).toBeGreaterThan(0);
+      for (const query of queries) expect([keyOnly, narrowed], `${param}=${JSON.stringify(v)}: ${query}`).toContain(structure(query));
+    }
+  });
+});
