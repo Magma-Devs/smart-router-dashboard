@@ -63,13 +63,16 @@ function EmptyState({
   title,
   body,
   action,
+  "data-track": track,
 }: {
   title: string;
   body: string;
   action?: React.ReactNode;
+  /** Its `data-track` name, when it offers an action. */
+  "data-track"?: string;
 }) {
   return (
-    <div className="gw-empty" style={{ minHeight: 280 }}>
+    <div className="gw-empty" data-track={track} style={{ minHeight: 280 }}>
       <h2>{title}</h2>
       <p style={{ fontSize: 13, color: "var(--text-3)", maxWidth: 460, margin: "0 0 14px" }}>
         {body}
@@ -129,6 +132,7 @@ function Pager({
             {AUDIT_PAGE_SIZES.map((size) => (
               <button
                 key={size}
+                data-track="audit.page_size_option"
                 className={size === location.size ? "on" : ""}
                 aria-pressed={size === location.size}
                 onClick={() => move(withPageSize(location, size))}
@@ -141,6 +145,7 @@ function Pager({
         ) : null}
         <button
           className="gw-btn"
+          data-track="audit.newest_button"
           onClick={() => move(newestPage(location))}
           disabled={busy || page.atNewest}
         >
@@ -148,6 +153,7 @@ function Pager({
         </button>
         <button
           className="gw-btn"
+          data-track="audit.newer_button"
           onClick={() => {
             // Page 1 with entries above it: those are what Newer would show,
             // and the newest page shows them whole.
@@ -160,6 +166,7 @@ function Pager({
         </button>
         <button
           className="gw-btn"
+          data-track="audit.older_button"
           onClick={() => page.endCursor && move(olderPage(location, page.endCursor))}
           disabled={busy || !page.hasOlder || !page.endCursor}
         >
@@ -219,6 +226,7 @@ export function AuditView() {
               quietly incomplete record. */}
           <button
             className="gw-btn"
+            data-track="audit.export_button"
             onClick={async () => {
               setExporting(true);
               setExportError(null);
@@ -237,6 +245,7 @@ export function AuditView() {
           </button>
           <button
             className="gw-btn"
+            data-track="audit.refresh_button"
             onClick={feed.refresh}
             disabled={feed.loading}
             title="Re-read this page"
@@ -314,7 +323,7 @@ export function AuditView() {
 
         {filtered ? (
           <div className="gw-row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
-            <button className="gw-btn gw-btn--ghost" onClick={clear}>
+            <button className="gw-btn gw-btn--ghost" data-track="audit.clear_filters_button" onClick={clear}>
               Clear filters
             </button>
           </div>
@@ -331,6 +340,7 @@ export function AuditView() {
           <EmptyState title="Could not load the audit log" body={feed.error} />
         ) : (
           <EmptyState
+            data-track="audit.empty_state"
             title="Could not open this page of the log"
             body={
               feed.badPosition
@@ -338,7 +348,7 @@ export function AuditView() {
                 : feed.error
             }
             action={
-              <button className="gw-btn" onClick={() => move(newestPage(location))}>
+              <button className="gw-btn" data-track="audit.go_to_newest_button" onClick={() => move(newestPage(location))}>
                 Go to the newest entries
               </button>
             }
@@ -350,10 +360,11 @@ export function AuditView() {
         </div>
       ) : feed.items.length === 0 && !atNewest ? (
         <EmptyState
+          data-track="audit.empty_state"
           title="Nothing on this page"
           body="No entries lie past this point with these filters."
           action={
-            <button className="gw-btn" onClick={() => move(newestPage(location))}>
+            <button className="gw-btn" data-track="audit.go_to_newest_button" onClick={() => move(newestPage(location))}>
               Go to the newest entries
             </button>
           }
@@ -364,10 +375,11 @@ export function AuditView() {
            audit log must never imply. */
         filtered ? (
           <EmptyState
+            data-track="audit.empty_state"
             title="No events match these filters"
             body="Nothing was recorded for this combination. Widen the range or clear the filters to see the whole log."
             action={
-              <button className="gw-btn" onClick={clear}>
+              <button className="gw-btn" data-track="audit.clear_filters_button" onClick={clear}>
                 Clear filters
               </button>
             }
@@ -395,6 +407,7 @@ export function AuditView() {
               <span style={{ fontSize: 13 }}>{arrivedLine(feed.page.arrived)}</span>
               <button
                 className="gw-btn gw-btn--primary"
+                data-track="audit.show_new_entries_button"
                 onClick={() => move(newestPage(location))}
                 disabled={feed.loading}
               >
@@ -436,6 +449,7 @@ export function AuditView() {
                   // row rather than floating as a sibling.
                   <tbody key={event.id}>
                     <tr
+                      data-track="audit.event_row"
                       onClick={open}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -483,7 +497,7 @@ export function AuditView() {
                       </td>
                     </tr>
                     {event.changes.length > 0 ? (
-                      <tr onClick={open} style={{ cursor: "pointer" }}>
+                      <tr data-track="audit.event_changes_row" onClick={open} style={{ cursor: "pointer" }}>
                         <td />
                         <td colSpan={3} style={{ paddingTop: 0, paddingBottom: 12 }}>
                           <ChangeList changes={event.changes} />
@@ -506,6 +520,8 @@ export function AuditView() {
       )}
 
       <SideSheet
+        data-track="audit.detail_sheet"
+        closeTrack="audit.detail_close_button"
         open={selected !== null}
         onClose={() => setSelected(null)}
         title={heading?.title ?? ""}

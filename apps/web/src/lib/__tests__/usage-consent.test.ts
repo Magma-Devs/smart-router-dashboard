@@ -205,18 +205,19 @@ describe("accepting", () => {
       store_google: false,
       skip_first_touch_marketing: true,
     });
-    expect(h.calls).toEqual(["init", "register", "identify", "opt_in_tracking", "set_config", "people.set"]);
+    expect(h.calls).toEqual(["init", "register", "register", "identify", "opt_in_tracking", "set_config", "people.set"]);
     // The replay scrubber wraps fetch before init, where a stored opt-in starts the recording.
     expect(wrappedAtInit).toBe(true);
     expect(wrappedAtOptIn).toBe(true);
     // Whose the SDK's storage is.
     expect(local.kept.get("sr:usage-sdk-viewer")).toBe(ON.viewer.id);
     expect(h.sdk.identify).toHaveBeenCalledWith(ON.viewer.id);
-    expect(h.sdk.register).toHaveBeenCalledWith({ tenant: "tenant-a", deployment_mode: "managed", dashboard_version: "0.71.0", staff: false, role: "admin" });
+    expect(h.sdk.register).toHaveBeenCalledWith({ tenant: "tenant-a", tenant_type: "customer", deployment_mode: "managed", dashboard_version: "0.71.0", staff: false, role: "admin" });
     expect(h.sdk.people.set).toHaveBeenCalledWith({
       $name: "tenant-a · admin · 6f1e0c2a",
       $created: "2026-03-01T00:00:00",
       tenant: "tenant-a",
+      tenant_type: "customer",
       staff: false,
       role: "admin",
       two_factor: true,
@@ -474,12 +475,13 @@ describe("signing out", () => {
     const usage = await load(ON, "accepted");
     h.calls.length = 0;
     usage.usageSignOut();
-    expect(h.calls).toEqual(["set_config", "stop_session_recording", "reset"]);
+    // The visit ends with the session: its one `visit_end` goes first.
+    expect(h.calls).toEqual(["track", "set_config", "stop_session_recording", "reset"]);
     expect(h.sdk.set_config).toHaveBeenLastCalledWith({ record_sessions_percent: 0, autocapture: false });
     expect(local.kept.has("sr:usage-sdk-viewer")).toBe(false);
     expect(local.kept.get(KEY)).toBe("accepted");
     usage.track("load_older", { list: "errors" });
-    expect(tracked()).toEqual([]);
+    expect(tracked()).toEqual(["visit_end"]);
   });
 
   it("is wired to every way out: the sidebar, the enrolment gate, sign out everywhere, and a session ended elsewhere", () => {

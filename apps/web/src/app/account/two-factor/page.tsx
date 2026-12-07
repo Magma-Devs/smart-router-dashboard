@@ -32,7 +32,7 @@ export default function TwoFactorSetupPage() {
             You&rsquo;re asked for a code from your authenticator app each time you sign in. Lost
             your phone? Ask an admin to reset your 2FA.
           </p>
-          <button className="gw-btn gw-btn--primary" onClick={() => router.push(HOME_PATH)}>
+          <button data-track="account.two_factor_back_to_dashboard" className="gw-btn gw-btn--primary" onClick={() => router.push(HOME_PATH)}>
             Back to the dashboard
           </button>
         </div>

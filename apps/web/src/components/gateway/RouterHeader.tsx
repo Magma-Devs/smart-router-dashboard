@@ -56,7 +56,7 @@ export function PageActions({ timeWindow, setTimeWindow, chainFilter }: {
       {/* View full logs — links to the Grafana logs board (base URL from
           /api/config → DASHBOARD_GRAFANA_URL), scoped to the current window.
           Hidden when no Grafana is configured. */}
-      {logsHref && <a className="gw-btn gw-btn--primary" href={logsHref} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, padding: "5px 12px", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
+      {logsHref && <a className="gw-btn gw-btn--primary" data-track="header.full_logs_link" href={logsHref} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, padding: "5px 12px", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
         View full logs ↗
       </a>}
     </div>

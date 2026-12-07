@@ -121,7 +121,7 @@ function UsageNote() {
         {usageNoteText(on, doNotTrack())}{" "}
         See our <PolicyLinks />.
       </p>
-      <button type="button" className="gw-btn" style={{ flexShrink: 0, padding: "7px 12px", fontSize: 12 }} onClick={() => setUsageConsent(on ? "rejected" : "accepted")}>
+      <button data-track="account.usage_data_toggle" type="button" className="gw-btn" style={{ flexShrink: 0, padding: "7px 12px", fontSize: 12 }} onClick={() => setUsageConsent(on ? "rejected" : "accepted")}>
         {on ? "Turn off" : "Turn on"}
       </button>
     </div>

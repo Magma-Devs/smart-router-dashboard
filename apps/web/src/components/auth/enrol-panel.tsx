@@ -58,7 +58,7 @@ export type CopyState = "idle" | "copied" | "failed";
 export function CopyKeyButton({ state, onCopy }: { state: CopyState; onCopy: () => void }) {
   return (
     <div style={{ marginTop: 8 }}>
-      <button
+      <button data-track="auth.copy_setup_key"
         type="button"
         className="gw-btn gw-btn--ghost"
         style={{ fontSize: 12 }}
@@ -267,7 +267,7 @@ export function EnrolPanel({
                   {error}
                 </div>
               )}
-              <button
+              <button data-track="auth.two_factor_enrol_submit"
                 className="gw-btn gw-btn--primary"
                 type="submit"
                 disabled={busy || code.length !== TOTP_DIGITS}

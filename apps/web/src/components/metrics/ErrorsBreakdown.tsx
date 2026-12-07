@@ -178,7 +178,7 @@ export function ErrorsBreakdown({ chainFilter, win, focus = null, onFocus }: {
             <span style={{ color: KIND[onLine.line.kind].color }}>{SHAPE[onLine.line.shape].label}</span>
             <span style={{ color: "var(--text)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{lineTitle(onLine.line)}</span>
             <span className="gw-tnum" style={{ color: "var(--text-4)", whiteSpace: "nowrap" }}>{rangeWords(onLine.range)}</span>
-            <button ref={backRef} className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5, whiteSpace: "nowrap" }} onClick={closeLine}>← Back to the timeline</button>
+            <button data-track="errors.back_to_timeline" ref={backRef} className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5, whiteSpace: "nowrap" }} onClick={closeLine}>← Back to the timeline</button>
           </div>
         )}
         <ErrorRequests chainFilter={chainFilter ?? lineSpec} win={win} upstream={upstream} onUpstream={pickUpstream}

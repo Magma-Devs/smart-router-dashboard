@@ -191,7 +191,7 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
         </span>
         <div className="gw-segctl">
           {([["all", "All"], ["mainnet", "Mainnet"], ["testnet", "Testnet"]] as const).map(([f, lbl]) => (
-            <button key={f} className={net === f ? "on" : ""} onClick={() => setNet(f)} style={{ padding: "4px 10px" }}>{lbl}</button>
+            <button data-track="metrics.network_filter" key={f} className={net === f ? "on" : ""} onClick={() => setNet(f)} style={{ padding: "4px 10px" }}>{lbl}</button>
           ))}
         </div>
       </div>
@@ -226,7 +226,7 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
             const isOpen = open === rowKey;
             return (
               <Fragment key={rowKey}>
-              <tr style={{ cursor: "pointer", background: isOpen ? "var(--hover)" : undefined }} onClick={() => { if (!isOpen) track("panel_open", { panel: "router-row" }); setOpen(isOpen ? null : rowKey); }}
+              <tr data-track="metrics.router_row" style={{ cursor: "pointer", background: isOpen ? "var(--hover)" : undefined }} onClick={() => { if (!isOpen) track("panel_open", { panel: "router-row" }); setOpen(isOpen ? null : rowKey); }}
                 title={`${r.routerId} on ${r.name} - click for chain health`}>
                 <td>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

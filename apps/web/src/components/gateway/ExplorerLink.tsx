@@ -75,6 +75,7 @@ export function ExplorerBlockLink({
       target="_blank"
       rel="noopener noreferrer"
       onClick={stop}
+      data-track="explorer.block_link"
       title={`Block ${block} on ${name}`}
       style={linkStyle}
       {...hoverProps}
@@ -135,6 +136,7 @@ export function ExplorerHomeLink({
       target="_blank"
       rel="noopener noreferrer"
       onClick={stop}
+      data-track="explorer.home_link"
       title={`Open ${name}`}
       // An explicit gap rather than `inherit`: the two tables space their chain
       // cells differently, and the arrow should sit the same distance from the

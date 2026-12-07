@@ -40,7 +40,7 @@ export function SignOutInstead() {
   return (
     <p style={{ textAlign: "center", fontSize: 12, color: "var(--text-3)", margin: "14px 0 0" }}>
       Not you, or no phone to hand?{" "}
-      <button
+      <button data-track="auth.two_factor_sign_out_instead"
         type="button"
         onClick={() => {
           usageSignOut();
@@ -204,7 +204,7 @@ export function TwoFactorCountdown() {
   const urgent = days <= 7;
 
   return (
-    <a
+    <a data-track="auth.two_factor_reminder"
       href="/account/two-factor"
       className="pill"
       style={{

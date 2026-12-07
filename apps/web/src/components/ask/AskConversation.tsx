@@ -245,7 +245,7 @@ export function AskConversation() {
       >
         <div className="ask-thread">
           {before ? (
-            <button
+            <button data-track="ask.load_earlier_messages"
               className="gw-btn ask-load-more"
               disabled={loadingOlder}
               onClick={() => void loadOlder()}
@@ -260,7 +260,7 @@ export function AskConversation() {
             <div className="ask-empty">
               <h2>Chat is temporarily unavailable</h2>
               <p>Your conversations stay private. Try connecting again in a moment.</p>
-              <button className="gw-btn" onClick={() => void ask.refresh()}>
+              <button data-track="ask.retry_connection" className="gw-btn" onClick={() => void ask.refresh()}>
                 Retry connection
               </button>
             </div>
@@ -278,10 +278,10 @@ export function AskConversation() {
                   : "This chat couldn’t load"}
               </h2>
               <p>It may have expired, or it may belong to another account.</p>
-              <button className="gw-btn" onClick={() => void feed.mutate()}>
+              <button data-track="ask.retry_chat" className="gw-btn" onClick={() => void feed.mutate()}>
                 Retry chat
               </button>
-              <button className="gw-btn gw-btn--ghost" onClick={() => ask.select(null)}>
+              <button data-track="ask.start_new_chat" className="gw-btn gw-btn--ghost" onClick={() => ask.select(null)}>
                 Start a new chat
               </button>
             </div>
@@ -296,7 +296,7 @@ export function AskConversation() {
               <ul className="ask-suggestions" aria-label="Suggested questions">
                 {SUGGESTIONS.map((question) => (
                   <li key={question}>
-                    <button type="button" disabled={blocked} onClick={() => send(question)}>
+                    <button data-track="ask.suggestion" type="button" disabled={blocked} onClick={() => send(question)}>
                       <span>{question}</span>
                       <AskIcon name="send" size={14} />
                     </button>
@@ -307,7 +307,7 @@ export function AskConversation() {
           ) : null}
           {messages.map((message) =>
             message.role === "assistant" && message.answer ? (
-              <AskAnswer key={message.id} messageId={message.id} answer={message.answer} />
+              <AskAnswer key={message.id} messageId={message.id} conversationId={ask.chatId ?? undefined} answer={message.answer} />
             ) : (
               <div className="ask-turn" key={message.id} data-ask-message={message.id}>
                 <div className="ask-question">
@@ -323,7 +323,7 @@ export function AskConversation() {
                     <div>
                       <p>{outcomes.get(message.runId)!.error!.message}</p>
                       <div className="ask-turn-error-actions">
-                        <button
+                        <button data-track="ask.ask_again"
                           type="button"
                           className="gw-btn"
                           disabled={blocked || !message.question}
@@ -332,7 +332,7 @@ export function AskConversation() {
                           <AskIcon name="retry" size={14} />
                           Ask again
                         </button>
-                        <button
+                        <button data-track="ask.edit_question"
                           type="button"
                           className="gw-btn gw-btn--ghost"
                           onClick={() => {
@@ -374,7 +374,7 @@ export function AskConversation() {
                         : processingText(ask.active)}
                   </span>
                   {ask.active && ask.active.chatId !== ask.chatId ? (
-                    <button
+                    <button data-track="ask.view_processing_question"
                       type="button"
                       className="ask-text-btn"
                       onClick={() => ask.select(ask.active!.chatId)}
@@ -383,7 +383,7 @@ export function AskConversation() {
                     </button>
                   ) : null}
                   {ask.active ? (
-                    <button
+                    <button data-track="ask.stop_button"
                       type="button"
                       className="ask-text-btn"
                       disabled={ask.active.status === "cancelling"}
@@ -431,7 +431,7 @@ export function AskConversation() {
             {ask.connectionLost
               ? "Connection lost. Reconnecting to check your question’s saved status."
               : "Checking whether a question is already running…"}{" "}
-            <button
+            <button data-track="ask.reconnect"
               type="button"
               className="gw-btn gw-btn--ghost"
               onClick={() => void ask.refresh()}
@@ -471,7 +471,7 @@ export function AskConversation() {
               }
             }}
           />
-          <button
+          <button data-track="ask.send_button"
             className="ask-send"
             type="submit"
             aria-label={ask.submitting ? "Sending…" : "Send"}

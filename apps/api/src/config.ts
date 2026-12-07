@@ -2,7 +2,7 @@
  * Single source of truth for env-var defaults. Parsed once at startup.
  * Every default is documented in the env-var table in the repo CLAUDE.md.
  */
-import { isMetricWindow, isValidScopeLabel, isValidScopeValue, type MetricScope, type MetricWindow } from "@sr/shared";
+import { isMetricWindow, isValidScopeLabel, isValidScopeValue, TENANT_TYPES, type MetricScope, type MetricWindow, type TenantType } from "@sr/shared";
 import { DEFAULT_DB_POOL, isTlsServername, type DbConnectOptions, type DbPoolOptions } from "@sr/db";
 
 function env(name: string): string | undefined {
@@ -553,6 +553,10 @@ export function readIncidentSettings(source: NodeJS.ProcessEnv = process.env): I
  *    at one of these (anyone `@magmadevs.com`) is marked `staff`, so our own
  *    use can be left out. A staff member's address goes out on their
  *    profile; a customer's never does.
+ *  - `USAGE_TENANT_TYPE` — `customer` (default), `internal_test` or `demo`:
+ *    what kind of deployment this is, on every event and profile, so our own
+ *    tests and demos are left out of customer reports whoever signs in to
+ *    them. Any other value turns usage data off and says why.
  *  - `USAGE_TENANT` — the tenant every event and profile carries, so the
  *    store splits everything per client. Default `TENANT_ID`, which the chart
  *    sets on every deployment; read here only as that label, never to pick
@@ -563,6 +567,8 @@ export interface UsageSettings {
   token: string | null;
   host: string;
   tenant: string;
+  /** What kind of deployment this is (`USAGE_TENANT_TYPE`). */
+  tenantType: TenantType;
   deploymentMode: "managed" | "onprem";
   version: string;
   /** Why it is off although the switch says on; null otherwise. */
@@ -594,11 +600,15 @@ export function readUsageSettings(source: NodeJS.ProcessEnv = process.env): Usag
   if (wanted && !accounts) problem = problem ?? "accounts are off (AUTH_MODE): usage data is sent only for signed-in users";
   if (wanted && !token) problem = problem ?? "MIXPANEL_TOKEN is not set";
   const tenant = (source.USAGE_TENANT?.trim() || source.TENANT_ID?.trim() || "unnamed").slice(0, 64);
+  const rawType = source.USAGE_TENANT_TYPE?.trim().toLowerCase() || "customer";
+  const tenantType = (TENANT_TYPES as readonly string[]).includes(rawType) ? (rawType as TenantType) : "customer";
+  if (rawType !== tenantType) problem = problem ?? "USAGE_TENANT_TYPE must be customer, internal_test or demo";
   return {
     enabled: wanted && accounts && !!token && problem === null,
     token,
     host,
     tenant,
+    tenantType,
     deploymentMode: mode,
     version: source.APP_VERSION?.trim() || "0.0.0",
     problem: wanted ? problem : null,

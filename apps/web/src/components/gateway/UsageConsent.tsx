@@ -19,11 +19,11 @@ export function useUsageState(): UsageState {
 export function PolicyLinks({ className, short }: { className?: string; short?: boolean }) {
   return (
     <span className={className}>
-      <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" aria-label="Privacy Policy">
+      <a href={PRIVACY_POLICY_URL} data-track="consent.privacy_link" target="_blank" rel="noopener noreferrer" aria-label="Privacy Policy">
         {short ? "Privacy" : "Privacy Policy"}
       </a>
       {short ? " · " : " and "}
-      <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" aria-label="Terms & Conditions">
+      <a href={TERMS_URL} data-track="consent.terms_link" target="_blank" rel="noopener noreferrer" aria-label="Terms & Conditions">
         {short ? "Terms" : <>Terms &amp; Conditions</>}
       </a>
     </span>
@@ -51,7 +51,7 @@ export function UsageConsentBar() {
           </svg>
         </span>
         <p id="gw-consent-title" className="gw-consent__title">Cookies &amp; analytics</p>
-        <button type="button" className="gw-consent__close" aria-label="Dismiss cookie banner" onClick={() => setUsageConsent("dismissed")}>
+        <button type="button" className="gw-consent__close" data-track="consent.dismiss_button" aria-label="Dismiss cookie banner" onClick={() => setUsageConsent("dismissed")}>
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
@@ -64,10 +64,10 @@ export function UsageConsentBar() {
       <div className="gw-consent__foot">
         <PolicyLinks short className="gw-consent__links" />
         <div className="gw-consent__actions">
-          <button type="button" className="gw-btn gw-consent__btn" onClick={() => setUsageConsent("rejected")}>
+          <button type="button" className="gw-btn gw-consent__btn" data-track="consent.decline_button" onClick={() => setUsageConsent("rejected")}>
             Decline
           </button>
-          <button type="button" className="gw-btn gw-btn--primary gw-consent__btn" onClick={() => setUsageConsent("accepted")}>
+          <button type="button" className="gw-btn gw-btn--primary gw-consent__btn" data-track="consent.accept_button" onClick={() => setUsageConsent("accepted")}>
             Accept
           </button>
         </div>

@@ -5,6 +5,27 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.102.0]
+
+### Added
+
+- **Usage data answers who used the dashboard and how, without a replay.**
+  Every event and profile carries `tenant_type` (`customer`, `internal_test`
+  or `demo`, from the new `USAGE_TENANT_TYPE`, set per deployment), set with
+  the tenant, role and staff flag before the first event, so our own test
+  deployments drop out of customer reports. Every button, link and clickable
+  element carries a stable `data-track` name, sent with each click, dead
+  click and rage click; a test fails on a clickable element without one.
+  One `visit_end` per visit, across tabs and reloads, with its length and the
+  page left from. `docs/analytics.md` lists every event, when it fires and
+  an example.
+- **Ask: whether an answer helped.** Thumbs up or down under each answer
+  (`ask_feedback`), shown while usage data is recorded, and `ask_follow_up`,
+  `ask_copy` and `ask_leave`.
+  `ask_question` now carries the conversation id, the question's length and
+  topic, and the page, chain and window the person came from; the question
+  itself stays in the dashboard's own database.
+
 ## [0.101.0]
 
 ### Removed

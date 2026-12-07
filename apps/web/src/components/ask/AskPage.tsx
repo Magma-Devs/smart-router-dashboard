@@ -25,7 +25,7 @@ export function AskPage() {
   return (
     <section className="ask-page" aria-label="Ask your data">
       <div className="ask-page-actions">
-        <button
+        <button data-track="ask.history_toggle"
           className="gw-btn gw-btn--ghost"
           aria-pressed={history}
           onClick={() => setHistory(!history)}
@@ -33,7 +33,7 @@ export function AskPage() {
           <AskIcon name={history ? "back" : "history"} size={14} />
           {history ? "Back to chat" : "History"}
         </button>
-        <button
+        <button data-track="ask.new_chat_button"
           className="gw-btn gw-btn--ghost"
           disabled={ask.submitting}
           onClick={() => {
@@ -50,7 +50,7 @@ export function AskPage() {
       ) : ask.invalidLink ? (
         <div className="ask-thread ask-empty" role="alert">
           <h2>This chat link is invalid</h2>
-          <button className="gw-btn" onClick={() => ask.select(null)}>
+          <button data-track="ask.start_new_chat" className="gw-btn" onClick={() => ask.select(null)}>
             Start a new chat
           </button>
         </div>

@@ -16,7 +16,14 @@ import useSWR, { useSWRConfig } from "swr";
 import type { AskCapabilities, AskPageContext, AskRun } from "@sr/shared";
 import { ApiError } from "@/lib/api-client";
 import { getAuthState, getAuthVersion, subscribeAuth } from "@/lib/auth-store";
-import { askAnswerProps, getUsageState, track, usageAllowed } from "@/lib/usage";
+import {
+  askAnswerProps,
+  askOrigin,
+  askQuestionProps,
+  getUsageState,
+  track,
+  usageAllowed,
+} from "@/lib/usage";
 import { askPoll, createAskApi } from "./ask-api";
 import { validChatId } from "./ask-display";
 
@@ -250,12 +257,16 @@ export function AskProvider({
         retry.current = null;
         patch({ pending: { ...optimistic, chatId: id, run } });
         asked.current.add(run.id);
-        track("ask_question", {
-          view: "full",
-          page: pending.context.page,
-          new_chat: newChat,
-          chain: Boolean(pending.context.chain),
-        });
+        track(
+          "ask_question",
+          askQuestionProps({
+            conversationId: id,
+            question,
+            newChat,
+            context: pending.context,
+            origin: askOrigin(),
+          }),
+        );
         if (given === undefined)
           patch((old) => ({ drafts: { ...old.drafts, [id!]: "", new: "" } }));
         void activity.mutate({ run }, false);

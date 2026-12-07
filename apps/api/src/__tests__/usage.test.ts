@@ -29,7 +29,7 @@ const ACCOUNTS = {
 };
 const KEYS = [
   ...Object.keys(ACCOUNTS),
-  "DEPLOYMENT_MODE", "USAGE_ANALYTICS", "MIXPANEL_TOKEN", "MIXPANEL_API_HOST", "USAGE_TENANT", "USAGE_STAFF_DOMAINS", "TENANT_ID", "APP_VERSION",
+  "DEPLOYMENT_MODE", "USAGE_ANALYTICS", "MIXPANEL_TOKEN", "MIXPANEL_API_HOST", "USAGE_TENANT", "USAGE_TENANT_TYPE", "USAGE_STAFF_DOMAINS", "TENANT_ID", "APP_VERSION",
 ];
 const HOSTED = { ...ACCOUNTS, DEPLOYMENT_MODE: "managed", MIXPANEL_TOKEN: TOKEN, TENANT_ID: "tenant-a", APP_VERSION: "0.71.0" };
 
@@ -90,6 +90,7 @@ describe("GET /api/usage/config on a deployment we host, accounts on", () => {
       token: TOKEN,
       apiHost: "https://api-eu.mixpanel.com",
       tenant: "tenant-a",
+      tenantType: "customer",
       deploymentMode: "managed",
       version: "0.71.0",
       viewer: { id: opaque("tenant-a", who.id), staff: false, role: "admin", created: MONTH, twoFactor: true, signIn: "password" },
@@ -141,6 +142,16 @@ describe("GET /api/usage/config on a deployment we host, accounts on", () => {
     expect(Object.keys(paths).filter((p) => p.startsWith("/api/usage")).sort()).toEqual(["/api/usage/config", "/api/usage/viewers/{id}"]);
     expect(Object.keys(paths["/api/usage/config"]!)).toEqual(["get"]);
     expect(Object.keys(paths["/api/usage/viewers/{id}"]!)).toEqual(["get"]);
+  });
+});
+
+describe("an internal test deployment", () => {
+  it("marks everyone on it internal_test, whatever their address", async () => {
+    await boot({ ...HOSTED, USAGE_TENANT_TYPE: "internal_test" });
+    const who = await signedIn("tester@gmail.example");
+    const body = (await get(who.headers)).json();
+    expect(body.tenantType).toBe("internal_test");
+    expect(body.viewer.staff).toBe(false);
   });
 });
 
@@ -219,6 +230,18 @@ describe("readUsageSettings", () => {
     expect(readUsageSettings({ DEPLOYMENT_MODE: "managed", MIXPANEL_TOKEN: TOKEN })).toMatchObject({ enabled: false, problem: null });
     expect(readUsageSettings({ AUTH_MODE: "disabled", DEPLOYMENT_MODE: "managed", MIXPANEL_TOKEN: TOKEN, USAGE_ANALYTICS: "on" }))
       .toMatchObject({ enabled: false, problem: "accounts are off (AUTH_MODE): usage data is sent only for signed-in users" });
+  });
+
+  it("says what kind of deployment it is: customer unless USAGE_TENANT_TYPE says otherwise", () => {
+    expect(readUsageSettings({}).tenantType).toBe("customer");
+    expect(readUsageSettings({ USAGE_TENANT_TYPE: "internal_test" }).tenantType).toBe("internal_test");
+    expect(readUsageSettings({ USAGE_TENANT_TYPE: " Demo " }).tenantType).toBe("demo");
+  });
+
+  it("turns usage data off for a USAGE_TENANT_TYPE it doesn't know, and says why", () => {
+    const s = readUsageSettings({ ...HOSTED, USAGE_TENANT_TYPE: "staging" });
+    expect(s.enabled).toBe(false);
+    expect(s.problem).toBe("USAGE_TENANT_TYPE must be customer, internal_test or demo");
   });
 
   it("names the tenant from USAGE_TENANT, else TENANT_ID", () => {

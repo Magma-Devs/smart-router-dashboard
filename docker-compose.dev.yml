@@ -231,6 +231,7 @@ services:
       - MIXPANEL_TOKEN=${MIXPANEL_TOKEN:-}
       - MIXPANEL_API_HOST=${MIXPANEL_API_HOST:-}
       - USAGE_TENANT=${USAGE_TENANT:-}
+      - USAGE_TENANT_TYPE=${USAGE_TENANT_TYPE:-}
       - USAGE_STAFF_DOMAINS=${USAGE_STAFF_DOMAINS:-magmadevs.com}
       # Deployment scope (see .env.example). Empty = unset = the whole store.
       - METRICS_SCOPE_LABEL=${METRICS_SCOPE_LABEL:-}

@@ -86,9 +86,10 @@ starts with usage data off.
 | `MIXPANEL_TOKEN` | unset | the project's token; handed to a signed-in browser only while usage data is on |
 | `MIXPANEL_API_HOST` | `https://api-eu.mixpanel.com` | the one host the browser sends to; https only (http for a loopback mock) |
 | `USAGE_TENANT` | `TENANT_ID` | the tenant on every event and profile |
+| `USAGE_TENANT_TYPE` | `customer` | `customer`, `internal_test` or `demo`, on every event and profile, so our own test deployments are left out of customer reports; any other value turns usage data off |
 | `USAGE_STAFF_DOMAINS` | `magmadevs.com` | a user whose address is at one of these (anyone `@magmadevs.com`) is `staff: true`, and their profile carries their address |
 
-The api reads all five when it starts; the web reads none. Docker Compose
+The api reads all six when it starts; the web reads none. Docker Compose
 (`docker-compose.yml`, `docker-compose.dev.yml`) passes each one to the api
 from the shell or `.env`.
 
@@ -127,7 +128,9 @@ cookies keep you signed in" stays true.
   clicks; that an input changed (`$mp_input_change`), never what it holds;
   scroll depth; form submits; leaving a page. A click names the element by
   its tag, classes, place among its siblings, role, type and name; never its
-  text (`capture_text_content: false`), and the SDK never reads its `title`,
+  text (`capture_text_content: false`), but with its stable name
+  (`data-track`, `capture_extra_attrs`; see [analytics.md](analytics.md)),
+  and the SDK never reads its `title`,
   `aria-label`, `aria-labelledby` or `aria-describedby` (`block_attrs`). The
   SDK copies no campaign tags or ad click ids out of the address
   (`track_marketing: false`, `store_google: false`,
@@ -145,7 +148,7 @@ cookies keep you signed in" stays true.
   when it goes. Its QR tile is blocked as well.
 - **Heatmaps:** from the clicks and the replay (`record_heatmap_data: true`).
 - **Profiles:** one per signed-in person, by `viewer.id`: `$name`,
-  `$created`, `tenant`, `staff`, `role`, `two_factor`, `sign_in`, `$email` for
+  `$created`, `tenant`, `tenant_type`, `staff`, `role`, `two_factor`, `sign_in`, `$email` for
   staff only, and Mixpanel's own operating system and browser. `$name` is a
   staff member's address, else `<tenant> · <role> · <first 8 of the id>`;
   `$created` is the first day of the account's month.
@@ -238,7 +241,9 @@ same page starts it again; a browser whose answer is "no" never loads the SDK.
 
 ## Events
 
-Every event carries `distinct_id` (`viewer.id`), `tenant`, `deployment_mode`,
+The full reference, with an example of each, is [analytics.md](analytics.md).
+
+Every event carries `distinct_id` (`viewer.id`), `tenant`, `tenant_type`, `deployment_mode`,
 `dashboard_version`, `staff` (yes/no: the signed-in user's address is at
 `magmadevs.com`) and `role` - never the address. `page` is one of `metrics`,
 `upstreams`, `team`, `audit`, `account`, `standalone`, `ask` and `other`.
@@ -259,8 +264,13 @@ above; these are the dashboard's own:
 | `filter_use` | `list`, `filter` (view / result / retryable / error-type / customer / method / provider / time) | a list filter is changed |
 | `load_older` | `list` | "Load older" is clicked |
 | `view_problem` | `view`, `problem` (did-not-load / slow), `seconds` | a read fails (network or server error - a 4xx is the request's, not the screen's) or takes over 10 s, once per view a page load; reads cut short by leaving the page are not counted |
-| `ask_question` | `view` (always full: Ask is one page), `page` (overview / dashboard / metrics / upstreams / ask), `new_chat`, `chain` (yes/no: a chain was picked) | a question is accepted by the api; never the question |
-| `ask_answer` | `result` (succeeded / failed / cancelled / interrupted), `error` (the run's `ASK_…` code, or other), `seconds`, `sections`, `evidence` | a question this tab sent ends, read from `GET /api/ask/runs/:id` while usage data is recorded; `seconds` from sending to the end; never the answer. A tab closed before the end sends none |
+| `ask_question` | `conversation_id`, `question_length`, `topic`, `from_page`, `selected_chain`, `selected_window`, `view` (always full: Ask is one page), `page`, `new_chat`, `chain` (yes/no: a chain was picked) | a question is accepted by the api; never the question |
+| `ask_answer` | `conversation_id`, `result` (succeeded / failed / cancelled / interrupted), `error` (the run's `ASK_…` code, or other), `seconds`, `sections`, `evidence` | a question this tab sent ends, read from `GET /api/ask/runs/:id` while usage data is recorded; `seconds` from sending to the end; never the answer. A tab closed before the end sends none |
+| `ask_feedback` | `conversation_id`, `rating` (up / down) | thumbs up or down under an answer |
+| `ask_follow_up` | `conversation_id`, `seconds` | another question after an answer, in the same chat |
+| `ask_copy` | `conversation_id` | the answer was copied |
+| `ask_leave` | `conversation_id`, `seconds`, `answers`, `rated`, `to_page` | leaving Ask after asking |
+| `visit_end` | `visit_id`, `seconds`, `exit_page`, `exit_tab`, `views`, `ended_by` (closed / idle / late) | once per visit, across tabs and reloads |
 
 ## Reading it
 
