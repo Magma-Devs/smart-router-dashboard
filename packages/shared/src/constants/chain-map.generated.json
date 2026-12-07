@@ -378,13 +378,13 @@
     "mainnet": false
   },
   "BERA": {
-    "name": "Berachain Artio",
+    "name": "Berachain",
     "family": "evm",
     "icon": "bera",
     "interfaces": [
       "jsonrpc"
     ],
-    "mainnet": false
+    "mainnet": true
   },
   "BERAB": {
     "name": "Berachain Bepolia Testnet",
