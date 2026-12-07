@@ -5,6 +5,19 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.102.1]
+
+### Fixed
+
+- **A chart legend's name carries a `data-track` name** (MAG-6160). Clicking
+  a name under a provider's volume, latency or latest block chart hides or
+  shows its line; the click reaches the usage data as
+  `upstreams.legend_toggle`. `data-track.test.ts` reads a click handler passed
+  in a spread object (`{...{ onClick }}`) as well as the `onClick=` attribute.
+- **The Prometheus client's "forgets answers no refresh could use any more"
+  test moves the clock itself** (MAG-6160). It waited on real time against a
+  40 ms limit, and failed on a runner where three reads took longer.
+
 ## [0.102.0]
 
 ### Added
