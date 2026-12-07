@@ -138,9 +138,9 @@ export interface Series {
    *  block height), where a smoothed curve would overshoot and dip. */
   curve?: "smooth" | "linear";
   /** Points with nothing to measure although the source was read - an
-   *  upstream that served no requests, so it has no latency. The line breaks
-   *  there (`maxGap` doesn't apply) and a dotted grey bridge joins the points
-   *  either side, read as "No requests" on hover. */
+   *  upstream that answered no requests, so it has no latency. The line
+   *  breaks there (`maxGap` doesn't apply) and a dotted grey bridge joins the
+   *  points either side, read as "No requests answered" on hover. */
   idle?: boolean[];
 }
 
@@ -155,8 +155,9 @@ export interface ChartMarker {
   color?: string;
 }
 
-/** What a point with nothing to measure reads as on hover (Series.idle). */
-const IDLE_LABEL = "No requests";
+/** What a point with nothing to measure reads as on hover (Series.idle): an
+ *  upstream no request reached, and one whose every try failed. */
+const IDLE_LABEL = "No requests answered";
 
 /** What a LineChart shows on hover: a crosshair, and every series' value at that point. */
 export interface ChartHover {

@@ -19,9 +19,10 @@ export const STUCK_WINDOW_DEFAULT_SEC = 300;
 const SLOW_CHAINS: ReadonlyArray<readonly [seconds: number, specs: readonly string[]]> = [
   [15 * 60, ["PLASMAT"]],
   [30 * 60, ["BASES", "DOGE", "STACKST", "TRAC", "ZCASH"]],
-  [45 * 60, ["ARWEAVE", "ARWEAVET", "AVALANCHEP", "AVALANCHEPT", "DASH", "DASHT", "LTC", "MONERO", "MONEROT"]],
+  [45 * 60, ["ARWEAVE", "ARWEAVET", "AVALANCHEP", "DASH", "DASHT", "LTC", "MONERO", "MONEROT"]],
   [2 * 3600, ["MINA", "MINAT", "ZCASHT"]],
   [3 * 3600, ["BCH", "BCHT", "BTC", "BTCS", "BTCT", "BTCT4", "CANTON", "CANTONT"]],
+  [6 * 3600, ["AVALANCHEPT"]],
 ];
 
 const WINDOW_BY_SPEC: ReadonlyMap<string, number> = new Map(

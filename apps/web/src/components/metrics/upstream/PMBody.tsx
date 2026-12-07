@@ -130,7 +130,7 @@ function NoRequestsKey() {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
       <svg width="16" height="4" aria-hidden><line x1="1" x2="15" y1="2" y2="2" stroke="var(--text-3)" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" /></svg>
-      No requests
+      No requests answered
     </span>
   );
 }
@@ -237,10 +237,11 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
 
   /* request volume - req/s per upstream, from zero */
   const rps = useMemo(() => onGrid(times, grid, ordered.map((u) => u.rps)), [times, grid, ordered]);
-  /* Where an upstream was read but served no requests, it has no latency to
-     show: the latency line turns into a dotted grey bridge there, at the
-     height of the points either side - not a gap (which means nothing was
-     read), and not a value drawn as if it had been measured. */
+  /* Where an upstream was read but answered no requests (the router times
+     an answer, not a failed try), it has no latency to show: the latency
+     line turns into a dotted grey bridge there, at the height of the points
+     either side - not a gap (which means nothing was read), and not a value
+     drawn as if it had been measured. */
   const latIdle = useMemo(() => lat.map((vals, i) =>
     // The relay cache ("Cached" in the volume chart) answers without an
     // upstream, so it never has a latency of its own to miss.
@@ -355,7 +356,7 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
       </PMPanel>
 
       <PMPanel full title="Latency · p95"
-        tip={`The time 95% of requests finished within, each point over ${averages} before it.\n\n- **Dotted grey line**: that upstream served no requests then, so there is no latency to show. A short pause joins the points either side; a long one runs along the bottom\n- **A gap**: no data was collected then`}>
+        tip={`The time 95% of requests finished within, each point over ${averages} before it.\n\n- **Dotted grey line**: that upstream answered no requests then, so there is no latency to show. A short pause joins the points either side; a long one runs along the bottom\n- **A gap**: no data was collected then`}>
         {latAll.length ? (
           <>
             <ChartRow height={220}

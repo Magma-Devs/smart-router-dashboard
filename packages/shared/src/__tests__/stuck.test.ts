@@ -16,6 +16,11 @@ describe("stuckWindowSec - the alert's quiet window per chain", () => {
     expect(stuckWindowSec("btct")).toBe(3 * 3600);
   });
 
+  it("gives a chain that rests for hours its own window, apart from its mainnet", () => {
+    expect(stuckWindowSec("AVALANCHEP")).toBe(45 * 60);
+    expect(stuckWindowSec("AVALANCHEPT")).toBe(6 * 3600);
+  });
+
   it("stuckAfterSec adds the alert's five-minute hold", () => {
     expect(STUCK_HOLD_SEC).toBe(300);
     expect(stuckAfterSec("ETH1")).toBe(600);
