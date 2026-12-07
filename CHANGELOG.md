@@ -5,6 +5,24 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.99.1]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-6148).** Two
+  lava-specs changes:
+  - #240 (MAG-4255) names BERA "Berachain Mainnet", the network it pins. The
+    chain map reads "Berachain" and lists it with the mainnets; it read
+    "Berachain Artio", a testnet. Its icon and its explorer (berascan.com)
+    are the mainnet's already.
+  - #245 (MAG-5930) gives TEMPO reth's RPC surface: 32 methods arrive in
+    Try it (`eth_*` on the regular tier, `debug_*` and `trace_*` on their
+    add-ons) and six ETH1 methods reth does not serve leave (`eth_coinbase`,
+    `eth_compileLLL`, `eth_getCompilers`, `eth_getWork`, `eth_mining`,
+    `debug_storageRangeAt`). None of the six had a Try-it default.
+
+  293 chains, 251 with an explorer, 205 primaries linking a height.
+
 ## [0.99.0]
 
 ### Added
