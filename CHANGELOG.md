@@ -5,6 +5,20 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.100.0]
+
+### Added
+
+- **A preview when a dashboard link is shared.** A link pasted into a chat app
+  or an email now shows the Magma mark with "Smart Router" and a one-line
+  description (`apps/web/src/app/opengraph-image.png`, 1200×630). The image
+  address is built from each request's own host, so one image serves every
+  deployment: a bare host name or address under `http` or `https`, and a
+  request that names anything else gets no address built from it
+  (`apps/web/src/lib/request-origin.ts`). The image is left outside the
+  sign-in gate, so a link bot can fetch it while the dashboard itself still
+  asks for a sign-in.
+
 ## [0.99.6]
 
 ### Fixed

@@ -41,6 +41,11 @@ describe("authorized()", () => {
     expect(await gate("/forgot-password", true)).toBe(true);
   });
 
+  it("lets a link bot fetch the share preview image, and only that", async () => {
+    expect(await gate("/opengraph-image.png", false)).toBe(true);
+    expect(await gate("/opengraph-image", false)).toBe(false);
+  });
+
   it("still gates the dashboard", async () => {
     expect(await gate("/metrics", false)).toBe(false);
     expect(await gate("/team", false)).toBe(false);

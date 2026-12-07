@@ -50,7 +50,9 @@ Browser ── Authorization: Bearer <same JWT> ──▶ Fastify api (@fastify/
 - **Edge gate** (`apps/web/src/proxy.ts`) — redirects unauthenticated
   page loads to `/login`; signed-in users hitting `/login` bounce to
   `/metrics` (`HOME_PATH`, `apps/web/src/lib/home-path.ts`). A no-op in
-  disabled mode.
+  disabled mode. Its matcher skips the static assets, Auth.js's own
+  endpoints and `/opengraph-image.png`, the share preview a chat app's link
+  bot fetches without signing in; `proxy-matcher.test.ts` pins the list.
 - **Api** (`apps/api/src/plugins/auth.ts`) — validates HS256 + iss/aud,
   then resolves the token's `sid` to a live session **and the live user
   row**, and puts both on `request.authUser`. 401s any non-public route

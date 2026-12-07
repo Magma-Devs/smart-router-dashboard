@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { originFrom } from "@/lib/request-origin";
 import "@/styles/globals.css";
 import "@/styles/ask.css";
 
@@ -32,11 +34,21 @@ const jbMono = localFont({
   variable: "--font-jbmono",
 });
 
-export const metadata: Metadata = {
-  title: "Smart Router · by Magma Devs",
-  description: "Smart Router observability dashboard",
-  icons: { icon: "/magma-mark.svg" },
-};
+const TITLE = "Smart Router · by Magma Devs";
+const DESCRIPTION = "Live status of your RPC traffic";
+
+// The share preview (opengraph-image.png beside this file) needs an absolute
+// URL, and one image serves every host, so the origin is the request's own.
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    metadataBase: originFrom(await headers()),
+    title: TITLE,
+    description: DESCRIPTION,
+    icons: { icon: "/magma-mark.svg" },
+    openGraph: { title: "Smart Router", description: DESCRIPTION, siteName: "Magma Devs", type: "website" },
+    twitter: { card: "summary_large_image", title: "Smart Router", description: DESCRIPTION },
+  };
+}
 
 // The whole tree renders per-request, never at build time. One published
 // image must honour the RUNTIME container env (AUTH_MODE, DASHBOARD_*):
