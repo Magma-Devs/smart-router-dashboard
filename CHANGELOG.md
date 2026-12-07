@@ -20,7 +20,8 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   page left from. `docs/analytics.md` lists every event, when it fires and
   an example.
 - **Ask: whether an answer helped.** Thumbs up or down under each answer
-  (`ask_feedback`), and `ask_follow_up`, `ask_copy` and `ask_leave`.
+  (`ask_feedback`), shown while usage data is recorded, and `ask_follow_up`,
+  `ask_copy` and `ask_leave`.
   `ask_question` now carries the conversation id, the question's length and
   topic, and the page, chain and window the person came from; the question
   itself stays in the dashboard's own database.

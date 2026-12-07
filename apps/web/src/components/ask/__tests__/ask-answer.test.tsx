@@ -1,8 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AskAnswer as Answer } from "@sr/shared";
+import type { UsageState } from "@/lib/usage";
 import { AskAnswer } from "../AskAnswer";
+
+const usage = vi.hoisted(() => ({ state: { available: null, consent: null } as UsageState }));
+vi.mock("@/components/gateway/UsageConsent", () => ({ useUsageState: () => usage.state }));
 
 const evidence = (label?: string) => ({
   id: crypto.randomUUID(),
@@ -52,5 +56,38 @@ describe("the sources under an answer", () => {
     );
     expect(rows(html)).toEqual(["Metrics", "Metrics"]);
     expect(html).not.toContain("ask-evidence-label");
+  });
+});
+
+describe("the thumbs under an answer", () => {
+  const rated = () =>
+    renderToStaticMarkup(
+      createElement(AskAnswer, {
+        answer: answer([]),
+        messageId: "m1",
+        conversationId: "3f0c2a9e-1111-4222-8333-444455556666",
+      }),
+    );
+
+  it("are shown while usage data is recorded, the only place a rating goes", () => {
+    usage.state = { available: true, consent: "accepted" };
+    expect(rated()).toContain('data-track="ask.answer_helpful"');
+    expect(rated()).toContain('data-track="ask.answer_not_helpful"');
+  });
+
+  it("are not shown where a rating would go nowhere", () => {
+    const off: UsageState[] = [
+      { available: null, consent: null },
+      { available: false, consent: null },
+      { available: true, consent: null },
+      { available: true, consent: "rejected" },
+      { available: true, consent: "dismissed" },
+    ];
+    for (const state of off) {
+      usage.state = state;
+      const html = rated();
+      expect(html, JSON.stringify(state)).not.toContain("ask-rate");
+      expect(html).toContain('data-track="ask.copy_answer"');
+    }
   });
 });

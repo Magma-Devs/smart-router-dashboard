@@ -12,7 +12,8 @@ import {
 import { AskIcon } from "./AskIcon";
 import { AskMarkdown } from "./AskMarkdown";
 import { LocalTime } from "@/components/gateway/LocalTime";
-import { track } from "@/lib/usage";
+import { useUsageState } from "@/components/gateway/UsageConsent";
+import { track, usageAllowed } from "@/lib/usage";
 import { readRating, saveRating, type AskRating } from "./ask-rating";
 
 /** A time in the dashboard's one format: today's as a time, an older one with
@@ -21,10 +22,17 @@ export function AskTime({ value, withDay = false }: { value: string; withDay?: b
   const today = new Date(value).toDateString() === new Date().toDateString();
   return <LocalTime t={value} format={today && !withDay ? "time" : "dayTime"} />;
 }
-/** Whether the answer helped: one rating per answer, kept in this browser, sent as `ask_feedback`. */
+/**
+ * Whether the answer helped: one rating per answer, kept in this browser, sent
+ * as `ask_feedback`. Usage data is the only place a rating goes, so the thumbs
+ * are shown only while it is recorded (the deployment has it on and this
+ * person accepted it): a rating is never taken and dropped.
+ */
 function RateAnswer({ messageId, conversationId }: { messageId: string; conversationId: string }) {
+  const usage = useUsageState();
   const [rating, setRating] = useState<AskRating | null>(null);
   useEffect(() => setRating(readRating(messageId)), [messageId]);
+  if (!usageAllowed(usage.available, usage.consent)) return null;
   const rate = (value: AskRating) => {
     if (rating === value) return;
     setRating(value);

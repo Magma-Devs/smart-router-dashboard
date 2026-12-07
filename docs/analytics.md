@@ -104,7 +104,7 @@ A question was accepted by the api.
 | `selected_chain` | the chain picked there, or the chat's own chain |
 | `selected_window` | the time window picked there |
 | `new_chat` | first question of a chat |
-| `view`, `page`, `chain` | as before: always `full`, always `ask`, a chain was picked yes/no |
+| `view`, `page`, `chain` | always `full`, always `ask`, a chain was picked yes/no |
 
 ```json
 { "event": "ask_question", "conversation_id": "3f0c2a9e-…", "question_length": 41, "topic": "error", "from_page": "metrics", "selected_chain": "ETH1", "selected_window": "1d", "new_chat": true, "view": "full", "page": "ask", "chain": false }
@@ -126,7 +126,9 @@ A question this tab sent ended.
 ```
 
 ### `ask_feedback`
-Thumbs up or down under an answer. A second click on the same thumb sends
+Thumbs up or down under an answer. The thumbs are shown only while usage data
+is recorded (the deployment has it on and the person accepted it), since this
+event is the only place a rating goes. A second click on the same thumb sends
 nothing; switching sends the new rating.
 
 ```json
@@ -164,7 +166,7 @@ by closing it. Nothing is sent for a visit to Ask with no question.
 { "event": "ask_leave", "conversation_id": "3f0c2a9e-…", "seconds": 210, "answers": 2, "rated": true, "to_page": "metrics" }
 ```
 
-### The others (unchanged)
+### The others
 
 | Event | Fields | Sent when |
 |---|---|---|
@@ -183,12 +185,12 @@ by closing it. Nothing is sent for a visit to Ask with no question.
 
 Example: `{ "event": "tab_change", "from": "metrics", "to": "errors" }`.
 
-## Removed before this page
+## Events only older builds send
 
-0.71.0 removed the custom `visit_start`, `visit_end` (an earlier shape),
-`page_view`, `rage_click`, `link_out`, `search` and `ask_open`: autocapture
-covers page views, rage clicks and links out. Builds older than 0.71.0 still
-send them until they are upgraded; filter them out by `dashboard_version`.
+Builds older than 0.71.0 send custom `visit_start`, `visit_end` (with other
+fields), `page_view`, `rage_click`, `link_out`, `search` and `ask_open`
+events. The catalog refuses those names: autocapture covers page views, rage
+clicks and links out. Filter them out by `dashboard_version`.
 
 ## Answering the usual questions
 
