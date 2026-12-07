@@ -5,6 +5,25 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.99.5]
+
+### Changed
+
+- **Next.js 16.4.5 → 16.5.0** (#493). It compresses route-handler responses.
+  Ask's answers stream from the api, so they are not affected, and the web
+  image still carries no image optimizer.
+- **Dependency updates** (MAG-6151), for development only: `eslint` 10.16.0
+  (#495), `eslint-config-prettier` 10.1.9 (#492) and `@types/react` 19.3.3
+  (#496).
+
+Three updates reached `main` without an entry of their own and are in the
+images from 0.99.2, or in the compose files:
+
+- **`@fastify/swagger-ui` 6.1.3 → 6.1.5** (#497), which fixes
+  GHSA-j7qm-jhpc-mj26 (low): the api docs' `/static` route skipped the
+  `uiHooks`. The api sets no `uiHooks`.
+- **The compose files' Loki is 3.7.11 (#494) and Grafana 13.3.2 (#498).**
+
 ## [0.99.4]
 
 ### Changed
