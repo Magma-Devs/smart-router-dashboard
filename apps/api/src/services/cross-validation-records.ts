@@ -30,10 +30,10 @@
  * sent to Loki only narrow what comes back; they are never what decides.
  */
 import { createHash } from "node:crypto";
+import { joinLogQL, logLineFilter, logql, type LogQL } from "@sr/shared";
 import type { LokiClient, LokiLine } from "./loki-client.js";
 import { LATE_MS } from "./log-list.js";
 import { readStart, readStop } from "./read-range.js";
-import { inRawString } from "./router-log.js";
 
 /** The key the record sits under in the router's line. */
 export const CV_RECORD_KEY = "crossValidationRecord";
@@ -149,19 +149,19 @@ export function decodeCursor(raw: string): { order: Order; fingerprint: string; 
 }
 
 /**
- * A value spliced into a line filter as the JSON the router writes it as:
- * Go escapes `"`, `\`, `<`, `>`, `&`, control characters and U+2028/9, so a
+ * A value a line filter narrows by, as the JSON the router writes it as: Go
+ * escapes `"`, `\`, `<`, `>`, `&`, control characters and U+2028/9, so a
  * value with any of them is not in the line as written and is not narrowed by
- * (the exact filter here still applies). A backtick would end the raw string.
+ * (the exact filter here still applies).
  */
 const ESCAPED_BY_GO = /["\\<>&\u2028\u2029]/;
 const narrowable = (value: string) =>
-  value.length > 0 && !ESCAPED_BY_GO.test(value) && inRawString(value) && ![...value].some((c) => c.charCodeAt(0) < 0x20);
+  value.length > 0 && !ESCAPED_BY_GO.test(value) && ![...value].some((c) => c.charCodeAt(0) < 0x20);
 
 const fragment = (key: string, value: string) => (narrowable(value) ? `"${key}":"${value}"` : null);
 
 /** The LogQL for the records `filter` can match: the router's selector, the record's key, and a fragment per narrowable filter. */
-export function recordsQuery(selector: string, filter: CvRecordFilter): string {
+export function recordsQuery(selector: LogQL, filter: CvRecordFilter): LogQL {
   const parts = [
     `"${CV_RECORD_KEY}":{`,
     filter.requestId !== undefined ? fragment("requestId", filter.requestId) : null,
@@ -172,7 +172,8 @@ export function recordsQuery(selector: string, filter: CvRecordFilter): string {
     filter.provider !== undefined ? fragment("providerAddress", filter.provider) : null,
     filter.providerOutcome !== undefined ? fragment("outcome", filter.providerOutcome) : null,
   ];
-  return selector + parts.filter((p): p is string => p !== null).map((p) => ` |= \`${p}\``).join("");
+  const filters = parts.filter((p): p is string => p !== null).map((p) => logql` |= ${logLineFilter(p)}`);
+  return logql`${selector}${joinLogQL(filters, logql``)}`;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -237,7 +238,7 @@ export const READS_PER_PAGE = 3;
 export class CrossValidationRecordsService {
   constructor(
     private readonly loki: LokiClient | null,
-    private readonly selector: string,
+    private readonly selector: LogQL,
     private readonly now: () => number = Date.now,
   ) {}
 

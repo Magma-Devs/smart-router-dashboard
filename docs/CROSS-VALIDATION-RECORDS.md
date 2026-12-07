@@ -50,6 +50,10 @@ not exist. Without `LOKI_URL` it answers **503**.
 Filters combine with AND. Each one is decided on the parsed record. The line
 filters sent to Loki only narrow what it returns.
 
+`provider`, `chain`, `method`, `reason` and `request_id` are up to 128
+characters with no backtick, and `from` and `to` up to 64: anything else is a
+400. A parameter the table doesn't list is ignored.
+
 The response is `{ items, cursor, has_more }`. Each item is:
 
 ```json

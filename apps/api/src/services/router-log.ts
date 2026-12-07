@@ -8,7 +8,18 @@
  * releases the fleet runs. A request's other lines are read only by a look-up,
  * for when the request was first seen and on which chain, never by their text.
  */
-import { guidMintedSecond, WINDOWS, type RouterTopology } from "@sr/shared";
+import {
+  guidMintedSecond,
+  logLineFilter,
+  logLineRegex,
+  logql,
+  regex,
+  regexAlt,
+  regexLiteral,
+  WINDOWS,
+  type LogQL,
+  type RouterTopology,
+} from "@sr/shared";
 import type { LokiClient, LokiLine } from "./loki-client.js";
 import type { ReadRange } from "./read-range.js";
 
@@ -74,14 +85,9 @@ export const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
  */
 export const LOOKUP_ID = /^[A-Za-z0-9_.:+=@-]{1,128}$/;
 
-/** A request value spliced into a LogQL pattern (a chain's spec) must be a
- *  plain token: LogQL raw strings are backtick-quoted and can't escape one,
- *  so a backtick would end the string and let the rest run as LogQL. */
+/** A chain's spec as a request names it: a plain token, checked before any
+ *  read. Where it reaches a query it is escaped as well (`query-text.ts`). */
 export const LABEL_TOKEN = /^[A-Za-z0-9_-]{1,64}$/;
-
-/** A config value (an upstream's name) that can sit in a backtick-quoted
- *  LogQL string; one that can't is left out of the query, not spliced in. */
-export const inRawString = (s: string) => !s.includes("`");
 
 /** The event a v1.6.1 router ends every request with (relay-end.ts's isRelayEnd, which imports this file). */
 const isEnd = (l: RouterLine) => l.f.event === "relay_end";
@@ -95,13 +101,13 @@ const isEnd = (l: RouterLine) => l.f.event === "relay_end";
  */
 export async function linesOfRequest(
   loki: LokiClient,
-  selector: string,
+  selector: LogQL,
   id: string,
   fromMs: number,
   toMs: number,
 ): Promise<RouterLine[] | null> {
   const found = await loki.queryRange(
-    `${selector} |= \`${id}\` |~ \`"(GUID|tx_hash|request_id)":"${escapeRe(id)}"\``,
+    logql`${selector} |= ${logLineFilter(id)} |~ ${logLineRegex(regex`"(GUID|tx_hash|request_id)":"${regexLiteral(id)}"`)}`,
     fromMs,
     toMs,
     1000,
@@ -145,7 +151,7 @@ const WIDEST_MS = WINDOWS["30d"].rangeSeconds * 1000;
  */
 export async function linesOfLookup(
   loki: LokiClient,
-  selector: string,
+  selector: LogQL,
   id: string,
   range: ReadRange,
   nowMs: number = Date.now(),
@@ -272,8 +278,6 @@ export function ownRow(
   return sent.some((a) => own.has(a.upstream));
 }
 
-export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** GUIDs per follow-up query - they go into one regex alternation. */
 const GUID_BATCH = 100;
 
@@ -295,7 +299,7 @@ export interface GuidLines {
  */
 export async function linesForGuids(
   loki: LokiClient,
-  selector: string,
+  selector: LogQL,
   guids: string[],
   fromMs: number,
   messages: string[],
@@ -306,11 +310,11 @@ export async function linesForGuids(
   const ids = guids.filter((g) => REQUEST_ID.test(g));
   const batches: string[][] = [];
   for (let i = 0; i < ids.length; i += GUID_BATCH) batches.push(ids.slice(i, i + GUID_BATCH));
-  const pattern = messages.map(escapeRe).join("|");
+  const pattern = logLineRegex(regexAlt(messages.map(regexLiteral)));
   const results = await Promise.all(
     batches.map((batch) =>
       loki.queryRange(
-        `${selector} |~ \`"GUID":"(${batch.join("|")})"\` |~ \`${pattern}\``,
+        logql`${selector} |~ ${logLineRegex(regex`"GUID":"(${regexAlt(batch.map(regexLiteral))})"`)} |~ ${pattern}`,
         fromMs,
         toMs,
         GUID_BATCH * perGuid,

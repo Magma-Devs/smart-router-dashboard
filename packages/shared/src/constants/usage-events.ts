@@ -118,7 +118,6 @@ export const USAGE_VIEWS = [
   "/api/metrics/errors",
   "/api/metrics/methods",
   "/api/metrics/pulse",
-  "/api/metrics/query",
   "/api/metrics/reads",
   "/api/metrics/retries",
   "/api/metrics/routers",

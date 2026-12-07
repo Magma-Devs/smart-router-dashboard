@@ -26,7 +26,23 @@ import type {
   RequestLookup,
   RouterTopology,
 } from "@sr/shared";
-import { WINDOWS } from "@sr/shared";
+import {
+  duration,
+  joinPromQL,
+  logDuration,
+  logLineFilter,
+  logLineRegex,
+  logql,
+  metricNames,
+  promql,
+  promString,
+  regex,
+  regexAlt,
+  regexLiteral,
+  WINDOWS,
+  type LogQL,
+  type PromQL,
+} from "@sr/shared";
 import {
   attemptsOf,
   callFactsOf,
@@ -53,7 +69,6 @@ import { buildTxRows, isTransaction } from "./transactions.js";
 import {
   chainOf,
   firstSeen,
-  inRawString,
   LABEL_TOKEN,
   lastWhere,
   linesOfLookup,
@@ -219,10 +234,10 @@ const COUNT_KEEP = 256;
  * exactly. Reading them costs
  * the same at a month as at five minutes; reading the logs costs the window.
  */
-export const RECORDED_OUTCOMES = {
+export const RECORDED_OUTCOMES = metricNames({
   requests: "smartrouter_final_requests:count1m",
   failures: "smartrouter_final_failures:count1m",
-} as const;
+});
 
 /** The newest recorded count may be this old before the counts are read from the logs instead. */
 const RECORDED_STALE_SEC = 300;
@@ -244,7 +259,7 @@ const unavailable = <R extends string>(reason: R) => ({ available: false as cons
 export class ErrorRequestsService {
   constructor(
     private readonly loki: LokiClient | null,
-    private readonly selector: string,
+    private readonly selector: LogQL,
     private readonly configSvc?: ConfigurationService,
     private readonly cap: number = ERROR_READ_CAP,
     /** The metrics store holding RECORDED_OUTCOMES; null reads the count from the logs. */
@@ -275,8 +290,8 @@ export class ErrorRequestsService {
     if (this.probed && Date.now() - this.probed.at < RECORDED_PROBE_MS) return this.probed.state;
     const requests = RECORDED_OUTCOMES.requests;
     const state = Promise.all([
-      prom.scalar(`time() - max(timestamp(${requests}))`).catch(() => null),
-      prom.scalar(`time() - min(min_over_time(timestamp(${requests})[30d:1h]))`).catch(() => null),
+      prom.scalar(promql`time() - max(timestamp(${requests}))`).catch(() => null),
+      prom.scalar(promql`time() - min(min_over_time(timestamp(${requests})[30d:1h]))`).catch(() => null),
     ]).then(([ageSec, historySec]) => ({
       fresh: ageSec !== null && ageSec <= RECORDED_STALE_SEC,
       historySec: historySec !== null && Number.isFinite(historySec) ? historySec : null,
@@ -354,10 +369,10 @@ export class ErrorRequestsService {
     if (bytes === null) return { ...unavailable("unreachable"), value: null };
     if (bytes > LOG_READ_BUDGET_BYTES) return { ...unavailable("too-large"), value: null };
 
-    const eventChain = chain ? ` |= \`"chain":"${chain}"\`` : "";
+    const eventChain = chain ? logql` |= ${logLineFilter(`"chain":"${chain}"`)}` : logql``;
     const eventSelector = await this.scope(loki).relayEnd(this.selector, now - seconds * 1000, now);
     // `or vector(0)`: no failed request in the window is a count of 0.
-    const value = await loki.count(`sum(count_over_time(${eventSelector}${eventChain} ${FAILED_PIPELINE} [${seconds}s])) or vector(0)`);
+    const value = await loki.count(logql`sum(count_over_time(${eventSelector}${eventChain} ${FAILED_PIPELINE} [${logDuration(seconds)}])) or vector(0)`);
     return value === null ? { ...unavailable("unreachable"), value: null } : { available: true, value };
   }
 
@@ -369,8 +384,8 @@ export class ErrorRequestsService {
     router: RouterTopology | undefined,
     routers: RouterTopology[],
   ): Promise<FailedRequests> {
-    const matchers: string[] = [];
-    if (chain) matchers.push(`chain="${chain.toLowerCase()}"`);
+    const matchers: PromQL[] = [];
+    if (chain) matchers.push(promql`chain=${promString(chain.toLowerCase())}`);
     if (router) {
       // `service_name` is `<tenant>-<router id lower-cased>`, and the tenant
       // isn't known here: the id is matched as its end. Another router of the
@@ -383,7 +398,7 @@ export class ErrorRequestsService {
     }
     // `or vector(0)`: an answer always has a sample, so none means the store didn't answer.
     const value = await prom
-      .scalar(`sum(sum_over_time(${RECORDED_OUTCOMES.failures}{${matchers.join(", ")}}[${seconds}s])) or vector(0)`)
+      .scalar(promql`sum(sum_over_time(${RECORDED_OUTCOMES.failures}{${joinPromQL(matchers, promql`, `)}}[${duration(seconds)}])) or vector(0)`)
       .catch(() => null);
     if (value === null) return { ...unavailable("unreachable"), value: null };
     const short = historySec !== null && historySec + HISTORY_GRID_SEC < seconds;
@@ -451,15 +466,15 @@ export class ErrorRequestsService {
       const chain = upstream || scoped ? undefined : (router?.spec ?? spec);
       // A relay_end is one line per request and names its chain and its tries' upstreams.
       const eventNarrow = upstream
-        ? inRawString(upstream) ? ` |= \`"upstream":"${upstream}"\`` : ""
-        : chain && LABEL_TOKEN.test(chain) ? ` |= \`"chain":"${chain}"\`` : "";
+        ? logql` |= ${logLineFilter(`"upstream":${JSON.stringify(upstream)}`)}`
+        : chain && LABEL_TOKEN.test(chain) ? logql` |= ${logLineFilter(`"chain":"${chain}"`)}` : logql``;
       // The relay_end finder reads only those lines' streams where the log agent labels them.
       const events = await this.scope(loki).relayEnd(selector, range.startMs, endMs);
       const index = new UpstreamIndex(routers);
       const got = await readList(loki, selector, {
         finders: [
           {
-            query: `${events} |= \`${RELAY_END}\` != \`"selection":"subscription"\` |~ \`"outcome":"(${WRONG_OUTCOMES.join("|")})"\`${eventNarrow} ${PARSED_PIPELINE}`,
+            query: logql`${events} |= ${logLineFilter(RELAY_END)} != \`"selection":"subscription"\` |~ ${logLineRegex(regex`"outcome":"(${regexAlt(WRONG_OUTCOMES.map(regexLiteral))})"`)}${eventNarrow} ${PARSED_PIPELINE}`,
             limit: this.cap,
           },
         ],

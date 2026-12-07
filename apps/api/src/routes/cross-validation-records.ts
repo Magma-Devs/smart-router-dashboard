@@ -55,8 +55,18 @@ export const RECORDS_PAGE_MAX = 1000;
  */
 const RECORDS_RATE_LIMIT = { max: 30, timeWindow: "1 minute", keyGenerator: auditReadRateLimitKey };
 
-/** A filter value: spliced into a backtick-quoted LogQL string, so never a backtick. */
+/** A filter value: one line-filter literal in the LogQL (`recordsQuery`). No backtick, up to 128. */
 const VALUE = { type: "string" as const, pattern: "^[^`]{1,128}$" };
+
+/** An RFC 3339 time, checked by `parseDate`: the cap keeps free text out of the request. */
+const TIME_MAX = 64;
+
+/**
+ * The longest `after` a request may carry. A cursor holds a position and up
+ * to 1000 16-character line ids (`decodeCursor`), about 26,000 characters in
+ * base64url, so every cursor this endpoint issues fits.
+ */
+const CURSOR_MAX = 32_768;
 
 function parseDate(raw: string | undefined): number | undefined | null {
   if (raw === undefined || raw === "") return undefined;
@@ -80,9 +90,10 @@ export async function crossValidationRecordRoutes(app: FastifyInstance) {
           "503 when the logs are not configured or cannot be read - never an empty page.",
         querystring: {
           type: "object" as const,
+          additionalProperties: false,
           properties: {
-            from: { type: "string" as const, description: "Only records logged at or after this RFC 3339 time (default 90 days ago)" },
-            to: { type: "string" as const, description: "Only records logged at or before this RFC 3339 time (default now)" },
+            from: { type: "string" as const, maxLength: TIME_MAX, description: "Only records logged at or after this RFC 3339 time (default 90 days ago)" },
+            to: { type: "string" as const, maxLength: TIME_MAX, description: "Only records logged at or before this RFC 3339 time (default now)" },
             provider: { ...VALUE, description: "Only records that asked this provider - its name as the router's config gives it" },
             provider_outcome: {
               type: "string" as const,
@@ -107,9 +118,10 @@ export async function crossValidationRecordRoutes(app: FastifyInstance) {
             },
             after: {
               type: "string" as const,
-              // A cursor grows with the lines already served at one timestamp.
-              // Validate its structure in decodeCursor rather than imposing a
-              // shorter limit than the service's own cursors can meet.
+              // A cursor grows with the lines already served at one timestamp;
+              // decodeCursor checks its structure, and the cap is past the
+              // longest one the service issues.
+              maxLength: CURSOR_MAX,
               description: "Opaque `cursor` from a previous response: the page after it",
             },
           },
