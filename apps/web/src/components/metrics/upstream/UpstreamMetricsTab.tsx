@@ -164,7 +164,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
                 <>
                   <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1 }}>{fmtRps(pm.requests / WINDOWS[timeWindow].rangeSeconds)}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> req/s</span></div>
                   <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 8 }}>{fmtNum(pm.requests)} req / {timeWindow} · window average</div>
-                  {pm.results !== null && (
+                  {pm.results != null && (
                     <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 4 }}>
                       <span className="gw-mono gw-tnum" style={{ color: pm.results > 0 ? "var(--text-2)" : "var(--text-4)", fontWeight: 600 }}>{fmtNum(pm.results)}</span> reads answered with a result
                     </div>

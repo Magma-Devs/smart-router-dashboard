@@ -103,8 +103,8 @@ export const OPTIONAL_METRICS = {
   // {spec, apiInterface, provider_address, method} — clients' reads the
   // upstream answered with a result: no node error, no write, not the
   // router's own health check, not a reply from the cache. Routers from
-  // smart-router PR #692 (MAG-5179) on; absent on older ones, and on a newer
-  // one until its first read is answered.
+  // smart-router v1.6.9 on; absent on older ones, and on a newer one until
+  // its first read is answered.
   nodeResultsTotal: "smartrouter_node_results_total",
   // CLASSIFIED error counter — ⚠ labels {chain_id, error_category, error_name,
   // retryable, apiInterface, source}: chain_id (NOT spec), category ∈

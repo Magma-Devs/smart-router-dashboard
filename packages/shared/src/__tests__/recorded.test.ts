@@ -241,7 +241,7 @@ describe("builders under the recorded reads policy", () => {
   // it; the share itself is unchanged by the scaling.
   it("an upstream's recorded success rate meets its raw node errors in whole relays", () => {
     setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000 });
-    const sel = '{spec="ETH1",provider_address="eth-lava"}';
+    const sel = '{spec="ETH1",provider_address="eth-primary"}';
     expect(qUpstreamAvailability(REF, "6h")).toBe(
       `clamp((sum(sum_over_time(${RECORDED.successByProvider}${sel}[21600s])) * 60 - (sum(increase(smartrouter_node_errors_total${sel}[21600s])) or vector(0))) / (sum(sum_over_time(${RECORDED.requestsByProvider}${sel}[21600s])) * 60), 0, 1)`,
     );

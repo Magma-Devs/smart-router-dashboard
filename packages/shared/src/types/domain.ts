@@ -92,7 +92,7 @@ export interface UpstreamMetrics {
    * Clients' reads the upstream answered with a result over the window
    * (`smartrouter_node_results_total`): no node error, no write, not the
    * router's own health check. `null` when the router does not report the
-   * family (older than smart-router PR #692); `0` when it does and this
+   * family (older than smart-router v1.6.9); `0` when it does and this
    * upstream answered none, which is the number a backup that only returns
    * errors shows.
    */

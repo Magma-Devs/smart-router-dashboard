@@ -943,8 +943,7 @@ export class MetricsService {
     // Uptime + error rate per (endpoint × chain) over the window, keyed by
     // provider_address (= the endpoint name) + spec on the router request
     // counters. The router's success counter is a transport verdict: an answer
-    // that carried a node error is in it, so an upstream answering every relay
-    // with an error read 0% errors (MAG-5194). The node errors come off the
+    // that carried a node error is in it, so the node errors come off the
     // successes; a router with none yet has no series, which reads as zero.
     // The results read goes out in the same round; the presence probe decides
     // afterwards whether its answer is kept.
@@ -974,9 +973,9 @@ export class MetricsService {
     }
 
     // Clients' reads answered with a result, from a router that reports them
-    // (smart-router PR #692). Where it does, every row starts at 0: an upstream
-    // that answered only errors has no series, and that 0 is the figure. Where it
-    // does not, the rows stay null, since no series there is not zero.
+    // (smart-router v1.6.9 and later). Where it does, every row starts at 0: an
+    // upstream that answered only errors has no series, and that 0 is the figure.
+    // Where it does not, the rows stay null, since no series there is not zero.
     if (resultsPresent) {
       for (const row of byId.values()) row.results = 0;
       for (const s of resultsByProv) {

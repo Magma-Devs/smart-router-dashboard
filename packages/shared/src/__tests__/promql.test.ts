@@ -453,7 +453,7 @@ describe("per-upstream builders", () => {
   // errors come off the successes; a router with none has no series, and
   // `or vector(0)` keeps the rate rather than dropping it.
   it("an upstream's success rate takes its node errors off the router's successes", () => {
-    const sel = '{spec="ETH1",provider_address="eth-lava"}';
+    const sel = '{spec="ETH1",provider_address="eth-primary"}';
     const avail = qUpstreamAvailability(ref, "1d");
     expect(avail).toBe(
       `clamp((sum(increase(smartrouter_requests_success_total${sel}[86400s])) - (sum(increase(smartrouter_node_errors_total${sel}[86400s])) or vector(0))) / sum(increase(smartrouter_requests_total${sel}[86400s])), 0, 1)`,

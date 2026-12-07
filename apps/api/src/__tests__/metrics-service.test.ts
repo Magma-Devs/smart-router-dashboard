@@ -878,7 +878,7 @@ describe("MetricsService.pulse · the whole router's status and RPS beside a cha
  * 0% errors for an upstream that answered every relay with one: typically a
  * backup that only gets the retries of calls the primary already failed. Its
  * node errors come off the successes. `results` reads the reads it answered with
- * a result, from a router that reports them (smart-router PR #692).
+ * a result, from a router that reports them (smart-router v1.6.9 and later).
  */
 describe("MetricsService.upstreams · a node-error answer is not a success", () => {
   interface Answers {
