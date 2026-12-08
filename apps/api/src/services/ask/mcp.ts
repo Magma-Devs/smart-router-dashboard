@@ -34,6 +34,10 @@ const range = z.object(windowShape).strict().refine(rangeValid);
 const label = z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]{0,199}$/);
 const metric = z.string().regex(/^[a-zA-Z_:][a-zA-Z0-9_:]{0,199}$/);
 const limit = z.number().int().min(1).max(1000).optional();
+// The router catalog's own spellings, as the MCP server bounds them.
+const errorCodeName = z.string().regex(/^[A-Z][A-Z0-9_]{0,99}$/);
+const catalogWord = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
+const detail = z.enum(["full", "summary"]).optional();
 
 /** Local audited policy. Remote annotations/catalog claims cannot add operations. */
 const readPolicy: Record<string, { kinds: string[]; parameters: z.ZodType }> = {
@@ -66,6 +70,25 @@ const readPolicy: Record<string, { kinds: string[]; parameters: z.ZodType }> = {
   "metrics.metadata": {
     kinds: ["mimir", "prometheus"],
     parameters: z.object({ metric: metric.optional(), limit }).strict(),
+  },
+  // The router's own reference, answered from the catalog of the release the
+  // customer's routers report: no store is queried and no time applies.
+  "router.error_codes": {
+    kinds: ["mimir", "prometheus"],
+    parameters: z
+      .object({
+        name: errorCodeName.optional(),
+        code: z.number().int().nonnegative().optional(),
+        category: catalogWord.optional(),
+        subCategory: catalogWord.optional(),
+        retryable: z.boolean().optional(),
+        detail,
+      })
+      .strict(),
+  },
+  "router.events": {
+    kinds: ["mimir", "prometheus"],
+    parameters: z.object({ event: catalogWord.optional(), detail }).strict(),
   },
   "logs.query": {
     kinds: ["loki"],
@@ -159,6 +182,8 @@ export function askReadOperations() {
   return Object.entries(readPolicy).map(([operationId, policy]) => {
     if (!(policy.parameters instanceof z.ZodObject)) throw new AskFailure("ASK_UNAVAILABLE");
     const shape: Record<string, z.ZodType> = { ...policy.parameters.shape };
+    // The server picks it (askReadParameters), so the model is not offered it.
+    delete shape.detail;
     for (const [seconds, iso] of Object.entries(ISO_TIMES)) {
       if (!(seconds in shape)) continue;
       shape[seconds] = shape[seconds]!.optional();
@@ -183,11 +208,16 @@ const ISO_TIMES: Record<string, string> = {
   time: "at",
 };
 
+/** The parameters that name one entry of the router's reference. */
+const NAMES_ONE = ["name", "code", "event"];
+
 /**
  * A read tool's parameters with its ISO 8601 times (`from`, `to`, `at`) in the
  * Unix-second fields the read policy and the MCP server take. A time given
  * both ways is refused. A read of a window that names neither end reads
- * `window`, the chat's own.
+ * `window`, the chat's own. A reference read that names one code or event takes
+ * it whole; a listing takes names alone, since the whole registry is past one
+ * tool result.
  */
 export function askReadParameters(
   operationId: string,
@@ -210,6 +240,8 @@ export function askReadParameters(
     result.start = window.start;
     result.end = window.end;
   }
+  if (fields.includes("detail"))
+    result.detail = NAMES_ONE.some((field) => result[field] !== undefined) ? "full" : "summary";
   return result;
 }
 

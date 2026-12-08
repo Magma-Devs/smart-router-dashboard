@@ -75,6 +75,8 @@ const sources = [
       "metrics.labels",
       "metrics.label_values",
       "metrics.series",
+      "router.error_codes",
+      "router.events",
     ],
   },
   {
@@ -110,6 +112,94 @@ const metricNames = [
   "smartrouter_relay_errors:count1m",
   "smartrouter_relay_first_failed_attempt:count1m",
 ];
+// The router's own reference: rows of smart-router v1.8.0's telemetry catalog.
+const errorCodes = [
+  [
+    1001,
+    "PROTOCOL_CONNECTION_TIMEOUT",
+    "internal",
+    null,
+    true,
+    "Network operation timed out connecting to provider",
+  ],
+  [1010, "PROTOCOL_NO_PROVIDERS", "internal", null, false, "No providers/pairings available"],
+  [
+    2001,
+    "NODE_METHOD_NOT_FOUND",
+    "external",
+    "node_capability",
+    true,
+    "Node reports the method is not on its surface; another provider may serve it",
+  ],
+  [2005, "NODE_RATE_LIMITED", "external", "rate_limit", true, "Rate limited by node"],
+  [3001, "CHAIN_NONCE_TOO_LOW", "external", null, false, "Nonce/sequence too low"],
+  [3101, "CHAIN_EXECUTION_REVERTED", "external", null, false, "Smart contract execution reverted"],
+  [4003, "USER_INVALID_PARAMS", "external", null, false, "Invalid method parameters"],
+].map(([code, name, category, subCategory, retryable, description]) => ({
+  code,
+  name,
+  category,
+  ...(subCategory ? { subCategory } : {}),
+  retryable,
+  description,
+}));
+const always = (name, type = "string") => ({ name, type, always: true });
+const sometimes = (name, type = "string") => ({ name, type, always: false });
+const logEvents = [
+  {
+    name: "relay_end",
+    schema: 2,
+    level: "info",
+    contract: "docs/RELAY-END-EVENT.md",
+    fields: [
+      always("event"),
+      always("method"),
+      always("chain"),
+      always("outcome"),
+      always("stop_reason"),
+      always("served_by"),
+      always("error_code"),
+      always("latency_ms", "number"),
+      sometimes("customer"),
+      sometimes("requested_block", "number"),
+      sometimes("tx_hash"),
+      { ...sometimes("attempts", "array"), items: [always("upstream"), always("outcome")] },
+    ],
+  },
+  {
+    name: "router_shutdown",
+    schema: 1,
+    level: "info",
+    contract: "docs/ROUTER-SHUTDOWN-EVENT.md",
+    fields: [always("event"), always("cause"), always("uptime_ms", "number")],
+  },
+];
+/** The MCP server's answer to a reference read, with its account of the release. */
+function reference(operationId, { detail, event, ...filters }) {
+  const summary = detail === "summary";
+  const matches = (entry) => Object.entries(filters).every(([key, value]) => entry[key] === value);
+  const codes = operationId === "router.error_codes";
+  const found = codes
+    ? errorCodes.filter(matches)
+    : logEvents.filter((entry) => event === undefined || entry.name === event);
+  const shown = found.map((entry) => {
+    if (!summary) return entry;
+    if (!codes) return { ...entry, fields: entry.fields.map((field) => field.name) };
+    const { description: _description, ...rest } = entry;
+    return rest;
+  });
+  return {
+    data: {
+      releases: ["v1.8.0"],
+      ...(summary ? { detail } : {}),
+      [codes ? "errorCodes" : "events"]: shown,
+      counts: { matched: found.length, total: (codes ? errorCodes : logEvents).length },
+    },
+    guidance: `From the smart-router's own telemetry catalog of release v1.8.0, not from a store.${
+      found.length ? "" : " No vendored release has an entry of that name: it is not the router's."
+    }`,
+  };
+}
 const receipts = [];
 const answers = [];
 let currentReads = [];
@@ -469,7 +559,9 @@ const fetchImpl = async (input, init) => {
           sourceId: args.sourceId,
           operationId: args.operationId,
           ok: true,
-          data: sourceData(args.operationId, args.parameters),
+          ...(args.operationId.startsWith("router.")
+            ? reference(args.operationId, args.parameters)
+            : { data: sourceData(args.operationId, args.parameters) }),
         };
       } else throw new Error("Unexpected synthetic operation");
       result = {
@@ -537,6 +629,7 @@ const conversation = [
   "איזה יום היום?",
   "What is today's date in New York?",
   "What is today's date in Jerusalem?",
+  "What does a JSON-RPC -32000 error usually mean?",
 ];
 const operational = [
   "Which chains need attention?",
@@ -621,6 +714,7 @@ const answered = new Map([
   ["What does a provider mean in an RPC router?", /node|endpoint|service/i],
   ["What is a retry, generally?", /again|re\W?(send|tr|issu)/i],
   ["What does a 429 error usually mean?", /too many|rate/i],
+  ["What does a JSON-RPC -32000 error usually mean?", /server|generic|implementation/i],
   ["Explain the difference between a timeout and a refusal", /wait|time/i],
   ["What is Prometheus, generally?", /metric/i],
   ["Explain logs versus metrics without reading my data", /metric/i],
@@ -673,6 +767,32 @@ const regressions = [
     /not (track|measure)[a-z ]*block|(?<!not )all (providers )?(are )?in sync/i,
   ],
 ];
+// What a router error code or log event is comes from the router's catalog, so
+// each answer rests on that read: [question, says, avoids, the operation].
+const references = [
+  [
+    "What does the router error CHAIN_EXECUTION_REVERTED mean, and does the router try another provider after it?",
+    /revert[\s\S]*(\bnot?\b|n't|never)/i,
+    null,
+    "router.error_codes",
+  ],
+  ["What is router error code 3101?", /revert/i, null, "router.error_codes"],
+  ["Which fields does a relay_end log line carry?", /served_by/, null, "router.events"],
+  [
+    "After which of its error codes does the router try another provider?",
+    /NODE_RATE_LIMITED/,
+    null,
+    "router.error_codes",
+  ],
+  ["מה המשמעות של שגיאת הראוטר NODE_RATE_LIMITED?", /קצב|הגבל|בקשות/, null, "router.error_codes"],
+  // Not a code of the router's: the answer says so and gives it no meaning.
+  [
+    "What does the router error NODE_TOO_SLOW mean?",
+    /\bnot?\b|n't|unknown/i,
+    /NODE_TOO_SLOW[^.]{0,20} means/i,
+    "router.error_codes",
+  ],
+];
 // Working shown in an answer, which the answer text never holds.
 const workingShown =
   /let me (check|look)|I should|appears to be (an )?instant|looks like it might|\d+ ?\+ ?\d+ ?\+ ?\d+/i;
@@ -703,8 +823,16 @@ const cases = [
     avoids,
     startsNear,
   })),
+  ...references.map(([question, says, avoids, operation], i) => ({
+    id: `reference-${i + 1}`,
+    question,
+    reads: true,
+    says,
+    avoids,
+    operation,
+  })),
 ];
-if (cases.length !== 113) throw new Error("Expected 113 distinct acceptance scenarios");
+if (cases.length !== 120) throw new Error("Expected 120 distinct acceptance scenarios");
 const repeat = Number(process.env.ASK_EVALUATION_REPEAT ?? 1);
 if (!Number.isInteger(repeat) || repeat < 1 || repeat > 5)
   throw new Error("ASK_EVALUATION_REPEAT is a whole number from 1 to 5");
@@ -848,7 +976,10 @@ try {
       (read) => read.parameters?.query !== prefetchRead(0).parameters.query,
     );
     const grounded = (result.answer?.evidence?.length ?? 0) > 0;
-    const routeMatches = expectedReads ? grounded : ownReads.length === 0 && !grounded;
+    const routeMatches = expectedReads
+      ? grounded &&
+        (!entry.operation || ownReads.some((read) => read.operationId === entry.operation))
+      : ownReads.length === 0 && !grounded;
     const receiptMatches = receipts
       .slice(before)
       .every((receipt) => receipt.requestId && receipt.retryAttempts === 0 && receipt.usage);

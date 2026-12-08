@@ -27,6 +27,8 @@ describe("chat display contracts", () => {
     ["logs.query_range", "Logs"],
     ["status.chain_events", "Chain status"],
     ["grafana.dashboard", "Dashboard"],
+    ["router.error_codes", "Router reference"],
+    ["router.events", "Router reference"],
     ["other", "Data"],
   ])("labels %s for the customer", (operation, expected) => {
     expect(evidenceSourceLabel(operation)).toBe(expected);
