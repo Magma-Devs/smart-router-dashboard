@@ -328,16 +328,16 @@ export function TimeColumnHead() {
 }
 
 /** A row's time: the hour, and under it the date (a list can span midnight)
- *  and the caller's project when the request named one. The time's tooltip
+ *  and the caller's customer when the request named one. The time's tooltip
  *  gives the instant in full, local and UTC. */
 export function WhenCell({ time, customer }: { time: number; customer?: string }) {
   return (
     <>
       <LocalTime t={time} format="timeSec" className="gw-mono gw-tnum" style={{ fontSize: 12 }} />
-      <span title={customer ? undefined : "No customer: the caller sent no project-id header"}
+      <span title={customer ? undefined : "No customer: the caller sent no customer-id header"}
         style={{ display: "block", marginTop: 4, fontSize: 10.5, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         <LocalTime t={time} format="day" title={false} />
-        {customer && <span className="gw-mono" title={`Customer - the project-id header the caller sent: ${customer}`}> · {customer}</span>}
+        {customer && <span className="gw-mono" title={`Customer - the customer-id header the caller sent: ${customer}`}> · {customer}</span>}
       </span>
     </>
   );

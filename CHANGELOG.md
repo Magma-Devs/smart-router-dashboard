@@ -5,6 +5,15 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.102.3]
+
+### Fixed
+
+- **Request log: the customer tooltips name the `customer-id` header**
+  (MAG-4774). The router reads the customer a request is counted under from
+  the `customer-id` header (smart-router v1.6.6 and later), and the "No
+  customer" and customer tooltips under a row's time say so.
+
 ## [0.102.2]
 
 ### Fixed
