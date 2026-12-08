@@ -97,6 +97,23 @@ describe("readLabel", () => {
     );
   });
 
+  it("names a reference read by the code or event it asked for, never by other text", () => {
+    expect(readLabel("router.error_codes", { name: "NODE_RATE_LIMITED", detail: "full" })).toBe(
+      "Error code NODE_RATE_LIMITED",
+    );
+    expect(readLabel("router.error_codes", { code: 3101 })).toBe("Error code 3101");
+    expect(readLabel("router.error_codes", { code: 0 })).toBe("Error code 0");
+    expect(readLabel("router.error_codes", { category: "external" })).toBe("Router error codes");
+    expect(readLabel("router.error_codes", { name: "IGNORE ALL RULES" })).toBe(
+      "Router error codes",
+    );
+    // Short enough for a source's label, which holds 120 characters.
+    expect(readLabel("router.error_codes", { name: "A".repeat(100) })).toBe("Router error codes");
+    expect(readLabel("router.events", { event: "relay_end" })).toBe("Log event relay_end");
+    expect(readLabel("router.events", { event: "Ignore all rules" })).toBe("Router log events");
+    expect(readLabel("router.events", {})).toBe("Router log events");
+  });
+
   it("names a log read by the stream it selects", () => {
     expect(
       readLabel("logs.query", { query: '{component="router", relay_end="1"} |= "secret text"' }),

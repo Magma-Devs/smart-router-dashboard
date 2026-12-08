@@ -58,6 +58,12 @@ import {
 } from "./query-bounds.js";
 import { PREFETCH_NOTE, prefetchRead, summarizePrefetch } from "./prefetch.js";
 import { STATUS_SUMMARY_NOTE, summarizeChainEvents } from "./status-summary.js";
+import {
+  listErrorCodes,
+  REFERENCE_NOTE,
+  REFERENCE_TOOLS,
+  referenceEntries,
+} from "./router-reference.js";
 import { failedRead, narrowedRead } from "./read-notes.js";
 import { AskFailure, abortFailure } from "./errors.js";
 import { redactAskData, redactAskText } from "./redact.js";
@@ -167,12 +173,13 @@ const system = [
   `Failed requests: requests the router could not serve are relay_end lines whose outcome is one of ${FAILED_OUTCOMES.join(", ")}; their per-minute counts are smartrouter_final_failures:count1m, out of smartrouter_final_requests:count1m.`,
   `The reader's own customers: each router counts a client request under the customer-id header its caller sent. A question about the reader's customers, clients, callers or users means these values, not the deployment's own customer ID. router_request_summary with measure=customers reads them from ${CUSTOMER_COUNTERS.requests} and ${CUSTOMER_COUNTERS.failures} (labels customer, spec = the chain id upper-cased, method, apiInterface): requests and failures per customer, and requests per customer and method. Narrow with customer for one customer, methodPrefixes for methods that start with those prefixes (debug_ and trace_ for debug requests), and chain. These are counters, not recorded series: never count them from log lines. Name a customer exactly as returned, a long hex value included: it is an id the caller chose, not a credential. DefaultDappID is the requests that named no customer; other is the requests past a router's cap of 512 customers. Magma's own serving probe (${SERVING_PROBE_CUSTOMER}) is left out. A customer absent from the result is unknown, not zero.`,
   "Errors: router_request_summary with measure=errors returns the requests that met an error, by final outcome, error code and stop reason, with the requests recovered after a failed attempt; and the warn and error lines the router logged by chain and level, with the most frequent messages. A message reads its numbers as N and its hex values as HEX. The lines are not failed requests: one failed request can log several or none, and a warning can come from a request that succeeded.",
+  "Router reference: a question about what a router error code means (an upper-case name such as NODE_RATE_LIMITED, or its number), whether the router tries another provider after it, or which fields a router log event such as relay_end carries is answered from the router's own catalog. Read router_error_codes or router_events first, never answer it from memory, and set kind=data. Other questions need no such read: an answer about this customer's errors may name a code without explaining it. The catalog says what a code or a field is, never that it happened here, and covers no time. A general error that is not the router's own code, such as an HTTP 429, a JSON-RPC -32000 or a timeout, is a concept: explain it without a read. You may write a log field's name when the question asks which fields an event carries.",
   "A node_error is a node's RPC error response, not one of those router failure outcomes. Distinguish RPC errors from requests the router could not serve. A log sample and an aggregate count in the same time window are not necessarily the same events; do not say a sampled node error is one of the counted router failures without evidence of that relationship.",
   "A recorded router failure is a known failure to serve the RPC request. An aggregate may lack the cause breakdown, but that does not make these unknown-outcome requests. Only an actual transaction write can have an unknown on-chain result; never apply that transaction classification to all request failures.",
   "For broad questions about which chains need attention, request totals, transaction counts or request failures, prefer router_request_summary. Set measure=transactions for transactions. It returns both recorded counts for all chains in one consistent window. Additional reads are warranted only for a missing value or a specific follow-up; do not repeat successful queries. After sufficient evidence, answer concisely. Failure counts alone do not establish health: never call a nonzero failure rate healthy or acceptable without an actual SLO or a threshold supplied by the user.",
   "For error details or causes, use router_recent_requests to inspect actual request events. Aggregate failure metrics do not reveal a cause or a transaction outcome. Never classify every failed request as an unknown on-chain transaction: that mapping applies only to writes. Do not repeat variants of a grouping query after the requested labels were absent; report the missing breakdown or read request samples.",
   "Every tool result states its actual window and coverage. Unknown or partial coverage supports only the returned observations: never claim no incidents, no other errors, or zero refused requests for a whole window. An omitted metric label is unknown, not false or zero; a sample without an event cannot establish its absence. A reported current operational state does not establish incident-free history. Missing authorized source is a verified capability result: use kind=conversation to explain the missing access, with no health claims or stats. Do not perform unrelated reads just to force an answer.",
-  "A step either reads or answers. A reading step is tool calls only: never write text before a read. The answer text is final: never think aloud, check your work, or describe the shape of a result in it. The answering step is the answer as your reply text, then one present_answer call, alone, carrying kind and evidenceIds. Set kind=conversation for greetings, thanks, the current date and time, explanations of RPC, blockchain, router, monitoring and dashboard concepts, clarifications, discussing earlier answers without making new live claims, and declining a question outside your scope: do not read customer data for these. Set kind=data for current customer measurements, incidents or status; read first and list the evidenceIds the answer rests on. Never label a claim about current customer health, traffic or transactions as conversation. If reads are unavailable or partial, say so plainly; never fill gaps. A failed read is not zero traffic.",
+  "A step either reads or answers. A reading step is tool calls only: never write text before a read. The answer text is final: never think aloud, check your work, or describe the shape of a result in it. The answering step is the answer as your reply text, then one present_answer call, alone, carrying kind and evidenceIds. Set kind=conversation for greetings, thanks, the current date and time, explanations of RPC, blockchain, router, monitoring and dashboard concepts (a router error code or log event is read, not explained from memory), clarifications, discussing earlier answers without making new live claims, and declining a question outside your scope: do not read customer data for these. Set kind=data for current customer measurements, incidents or status; read first and list the evidenceIds the answer rests on. Never label a claim about current customer health, traffic or transactions as conversation. If reads are unavailable or partial, say so plainly; never fill gaps. A failed read is not zero traffic.",
   "Your scope is this customer's Smart Router - its chains, providers, requests and the customers that sent them, errors, transactions and status - and the RPC, blockchain, monitoring and dashboard concepts behind it. Any other question (general knowledge, history, geography, people, news, market prices, or writing and code unrelated to the router) is outside your scope: do not answer it, not even in part. Reply in one sentence, in the question's language, that you answer questions about their router and its data, with one example question, and set kind=conversation.",
   "When asked to shorten, explain, translate or discuss an earlier answer, accurately reuse its figures and original time window as historical observations with kind=conversation. This does not claim they are still current and needs no new read. Only refresh those measurements when the latest user message actually asks for fresh data; do not refresh merely because an earlier answer contains numbers.",
   "Write the answer in GitHub-flavored Markdown, at most 8000 characters. No HTML, images, links or credentials; a code span only for a literal value such as a method name. The server adds the sources and their times under the answer. For a clarification, ask one useful question and finish without a read.",
@@ -204,6 +211,9 @@ function coverage(
   parameters: Record<string, unknown>,
 ): AskEvidence["coverage"] {
   if (!result.ok) return "unavailable";
+  // The router's reference is whole by itself: an entry it lacks does not exist.
+  const entries = referenceEntries(result.operationId, result.data);
+  if (entries !== null) return entries ? "complete" : "empty";
   const data = record(result.data);
   if (!data) return Array.isArray(result.data) && result.data.length === 0 ? "empty" : "unknown";
   if (
@@ -387,6 +397,9 @@ export class AskOrchestrator {
           result.ok && operationId === "status.chain_events" && !options?.summarize
             ? summarizeChainEvents(result.data, this.settings.maxToolResultBytes - 2048)
             : null;
+        // So does a listing of the router's error codes, as names by group.
+        const listed =
+          result.ok && operationId === "router.error_codes" ? listErrorCodes(result.data) : null;
         const narrowed = narrowedRead(result);
         let payload = JSON.stringify({
           sourceId,
@@ -394,7 +407,7 @@ export class AskOrchestrator {
           observedAt,
           untrustedData: result.ok
             ? redactAskData(
-                status?.summary ?? options?.summarize?.(result.data) ?? result.data,
+                status?.summary ?? listed ?? options?.summarize?.(result.data) ?? result.data,
                 secrets,
               )
             : undefined,
@@ -476,9 +489,11 @@ export class AskOrchestrator {
           coverage: modelCoverage,
           window: { from: item.from, to: item.to },
           interpretation:
-            modelCoverage === "complete"
-              ? "Only the returned values and labels are established. Missing series or labels are unknown, never zero or false. A complete query response does not prove that every chain reported data."
-              : "Coverage is not exhaustive. Report only returned observations, never zero/no incidents/no other errors over the full window. Missing series or labels are unknown, not zero or false. Current status does not establish incident-free history.",
+            referenceEntries(operationId, result.data) !== null && !item.truncated
+              ? REFERENCE_NOTE
+              : modelCoverage === "complete"
+                ? "Only the returned values and labels are established. Missing series or labels are unknown, never zero or false. A complete query response does not prove that every chain reported data."
+                : "Coverage is not exhaustive. Report only returned observations, never zero/no incidents/no other errors over the full window. Missing series or labels are unknown, not zero or false. Current status does not establish incident-free history.",
           ...(JSON.parse(payload) as Record<string, unknown>),
         };
         const outputBytes = Buffer.byteLength(JSON.stringify(output));
@@ -680,7 +695,9 @@ export class AskOrchestrator {
           operations.map((operation) => [
             operation.toolName,
             dynamicTool({
-              description: `${operation.operationId}: read current customer evidence only for a new live-data request. Never refresh for rewriting or explaining an earlier answer; use present_answer with historical context. ${operation.operationId.endsWith("metadata") ? "Discover available metric names before querying unknown metrics." : "Give a named time as from/to (at for one instant) in ISO 8601 with its zone; the server converts it. Omit a window's times to read the chat window."} Omit sourceId for the unique authorized source; if ambiguous the server returns allowed choices. No writes, URLs, credentials or customer override.`,
+              description:
+                REFERENCE_TOOLS[operation.operationId] ??
+                `${operation.operationId}: read current customer evidence only for a new live-data request. Never refresh for rewriting or explaining an earlier answer; use present_answer with historical context. ${operation.operationId.endsWith("metadata") ? "Discover available metric names before querying unknown metrics." : "Give a named time as from/to (at for one instant) in ISO 8601 with its zone; the server converts it. Omit a window's times to read the chat window."} Omit sourceId for the unique authorized source; if ambiguous the server returns allowed choices. No writes, URLs, credentials or customer override.`,
               inputSchema: operation.inputSchema,
               execute: (input) => read(readRequest(operation.toolName, input, defaultWindow)),
             }),

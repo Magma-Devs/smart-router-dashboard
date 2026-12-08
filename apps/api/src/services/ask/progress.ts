@@ -21,6 +21,9 @@ const RECORDED: Record<string, string> = {
 };
 
 const METRIC = /[A-Za-z_:][A-Za-z0-9_:]*/g;
+// A code's or an event's own name, short enough for a label.
+const CODE_NAME = /^[A-Z][A-Z0-9_]{0,79}$/;
+const EVENT_NAME = /^[a-z][a-z0-9_]{0,63}$/;
 // Words PromQL spells like a metric name but which name none.
 const PROMQL_WORDS = new Set([
   "sum",
@@ -149,6 +152,17 @@ export function readLabel(operationId: string, parameters: Record<string, unknow
       return "Which logs exist";
     case "status.chain_events":
       return "Provider status";
+    case "router.error_codes": {
+      const { name, code } = parameters;
+      if (typeof name === "string" && CODE_NAME.test(name)) return `Error code ${name}`;
+      return Number.isSafeInteger(code) ? `Error code ${String(code)}` : "Router error codes";
+    }
+    case "router.events": {
+      const { event } = parameters;
+      return typeof event === "string" && EVENT_NAME.test(event)
+        ? `Log event ${event}`
+        : "Router log events";
+    }
     default:
       return "Data";
   }

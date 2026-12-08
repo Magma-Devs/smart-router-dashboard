@@ -17,6 +17,10 @@ Errors page needs to say about it.
 (`NODE_DATA_NOT_HELD`) and returns `null` for a name the table doesn't know, so a screen can
 fall back to the raw code. `ERROR_SOURCE_LABELS` is the one word each source is shown as.
 
+Ask your data does not read this table. It answers what a code means from the registry of
+the release the customer's routers run, through the MCP server
+([`ASK-YOUR-DATA.md`](ASK-YOUR-DATA.md)).
+
 ## Where it shows
 
 The Errors tab's request list and the Transactions tab draw it
