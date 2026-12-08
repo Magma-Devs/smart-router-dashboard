@@ -5,6 +5,14 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.102.5]
+
+### Fixed
+
+- **The docs name the cache card by its title, "Answered from cache"**
+  (MAG-6196): the README's "Relay cache (optional)" section and
+  `docs/METRICS-MAPPING.md`.
+
 ## [0.102.4]
 
 ### Changed
