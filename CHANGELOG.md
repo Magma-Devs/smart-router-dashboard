@@ -5,6 +5,25 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.103.0]
+
+### Added
+
+- **Ask answers what a router error code means and which fields a router log
+  event carries** (MAG-6195). "What does `CHAIN_EXECUTION_REVERTED` mean, and
+  does the router try another provider after it?" and "which fields does a
+  `relay_end` line carry?" are read from the router's own catalog of the release
+  the customer's routers run, through the MCP server's `router.error_codes` and
+  `router.events`, and never answered from the model's memory. The answer's
+  source reads "Router reference" and names the code or event. A code the router
+  does not have is answered as not the router's, and a general error, such as an
+  HTTP 429, is still explained without a read.
+
+  One named code or event is read whole. A listing comes by name, grouped by
+  category and by whether the router tries again, so all 145 codes of v1.8.0 fit
+  one tool result. Both reads need an MCP server that serves them (0.1.23 and
+  later); with an older one Ask says the information is not available.
+
 ## [0.102.5]
 
 ### Fixed
