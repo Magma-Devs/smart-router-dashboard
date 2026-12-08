@@ -5,6 +5,19 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.102.2]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-6187).** lava-specs
+  #214 (MAG-5593) declares `eth_sendBundle` and
+  `eth_sendRawTransactionConditional` in ETH1, as writes. Try it lists them on
+  the 56 chains whose spec is or imports ETH1; GENSYN, INK, LINEA, PLUME and
+  UNICHAIN already declared one of the two in their own spec. Both take a
+  signed payload, so neither has a ready command.
+
+  293 chains, 251 with an explorer, 205 primaries linking a height.
+
 ## [0.102.1]
 
 ### Fixed
