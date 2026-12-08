@@ -19,7 +19,10 @@ function files(dir: string): string[] {
   });
 }
 
-/** Each JSX opening tag of a button or link, or of anything with an onClick: its text up to the closing `>`. */
+/** A click handler on a tag: the `onClick=` attribute, or an `onClick:` key of an object spread into it. */
+const CLICKED = /\sonClick=|[\s{,]onClick\s*:/;
+
+/** Each JSX opening tag of a button or link, or of anything clicked: its text up to the closing `>`. */
 function clickableTags(source: string): { tag: string; line: number }[] {
   const out: { tag: string; line: number }[] = [];
   const open = /<([A-Za-z][\w.]*)(?=[\s>/])/g;
@@ -42,7 +45,7 @@ function clickableTags(source: string): { tag: string; line: number }[] {
     const tag = source.slice(m.index, i + 1);
     const name = m[1]!;
     const isLink = name === "button" || name === "a" || name === "Link";
-    if (isLink || /\sonClick=/.test(tag)) out.push({ tag, line: source.slice(0, m.index).split("\n").length });
+    if (isLink || CLICKED.test(tag)) out.push({ tag, line: source.slice(0, m.index).split("\n").length });
   }
   return out;
 }

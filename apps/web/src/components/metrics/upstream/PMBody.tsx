@@ -108,7 +108,7 @@ function LegendLine({ heading, rows, foot, onFocus, onToggle }: {
     <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 18, rowGap: 6, marginTop: 6, paddingLeft: PAD_X, paddingRight: PAD_R }}>
       {heading && <span className="gw-mono" style={{ fontSize: 10, color: "var(--text-4)", textTransform: "uppercase", letterSpacing: "0.06em" }}>{heading}</span>}
       {rows.map((r) => (
-        <span key={r.key} onMouseEnter={onFocus ? () => onFocus(r.key) : undefined} onMouseLeave={onFocus ? () => onFocus(null) : undefined}
+        <span key={r.key} data-track={onToggle ? "upstreams.legend_toggle" : undefined} onMouseEnter={onFocus ? () => onFocus(r.key) : undefined} onMouseLeave={onFocus ? () => onFocus(null) : undefined}
           {...(onToggle ? {
             role: "button", tabIndex: 0, "aria-pressed": !r.hidden, title: r.hidden ? `Show ${r.name}` : `Hide ${r.name}`,
             onClick: () => onToggle(r.key),

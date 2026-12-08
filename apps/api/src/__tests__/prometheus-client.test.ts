@@ -386,6 +386,11 @@ describe("PrometheusClient read coalescing + cache (MAG-4297)", () => {
   });
 
   it("forgets answers no refresh could use any more", async () => {
+    // Only the clock the cache reads is faked, and the test moves it: how
+    // long the three reads take on the runner decides nothing.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const T0 = Date.UTC(2026, 9, 22, 12, 0);
+    vi.setSystemTime(T0);
     countingFetch();
     const reads = { inflight: new Map(), remembered: new Map() };
     const client = new PrometheusClient(BASE, 1000, null, {}, { cacheTtlMs: 10, staleMaxMs: 40, reads });
@@ -393,7 +398,7 @@ describe("PrometheusClient read coalescing + cache (MAG-4297)", () => {
     await client.query("b");
     await client.query("c");
     expect(reads.remembered.size).toBe(3);
-    await new Promise((r) => setTimeout(r, 50));
+    vi.setSystemTime(T0 + 50);
     await client.query("d");
     expect([...reads.remembered.keys()].map((k) => new URL(k.split("\n")[1]!).searchParams.get("query"))).toEqual(["d"]);
   });
