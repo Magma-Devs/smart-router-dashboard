@@ -76,7 +76,7 @@ make up-cache
 no host port and writes nothing to disk; the router stores its entries under
 its default key prefix `sr` and publishes the cache's series itself
 (`smartrouter_cache_*`, `smartrouter_resp_cache_*` on `:7779`), which the
-Metrics page's "Cache offload" card reads. To see a request answered from the
+Metrics page's "Answered from cache" card reads. To see a request answered from the
 cache, send it twice with the `router-debug-relay` header:
 
 ```bash
