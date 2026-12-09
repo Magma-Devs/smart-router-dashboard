@@ -16,7 +16,11 @@ export const WINDOW_REFUSED = `The window must be ordered, end at most 5 minutes
 export const LOG_RETENTION_DAYS = 45;
 export const METRICS_RETENTION_DAYS = 90;
 
-/** The per-provider counter of node-error replies: an answered relay whose reply is an RPC error. */
+/**
+ * The per-provider counter of node-error replies: an answered relay whose reply is an RPC error.
+ * On a router that carries MAG-5250 a caller's own mistake (a revert, a bad parameter) is not
+ * one, even inside an upstream 5xx: it is no provider's failure.
+ */
 export const PROVIDER_NODE_ERRORS = "smartrouter_node_errors_total";
 
 /** An ISO 8601 time, which the server turns into Unix seconds; one without a zone is UTC. */
