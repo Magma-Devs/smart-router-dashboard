@@ -5,6 +5,17 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.102.6]
+
+### Fixed
+
+- **The provider node-error counter's comment says what it leaves out**
+  (MAG-5250): on a router that carries MAG-5250,
+  `smartrouter_node_errors_total` no longer counts a caller's own mistake
+  (a revert, a bad parameter), even inside an upstream 5xx. The comment on
+  `PROVIDER_NODE_ERRORS` in `apps/api/src/services/ask/request-summary.ts`
+  says so. Comment only; no query changes.
+
 ## [0.102.5]
 
 ### Fixed
