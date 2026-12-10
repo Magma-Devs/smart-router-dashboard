@@ -120,7 +120,7 @@ services:
   # Mirrors smart-router/docker/docker-compose.resp-cache.yml.
   valkey:
     profiles: ["cache"]
-    image: ghcr.io/valkey-io/valkey:9.1.3-alpine
+    image: ghcr.io/valkey-io/valkey:9.2.2-alpine
     command:
       - "valkey-server"
       - "--maxmemory"
