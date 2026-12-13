@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.103.1]
+
+### Changed
+
+- **The api and web images run on Alpine 3.25.0** (#516). Their runtime
+  packages move with it: `libgcc`, `libstdc++` and `libatomic` 15.2.0-r9,
+  `busybox`, `busybox-binsh` and `ssl_client` 1.38.0-r9; `zlib` and OpenSSL
+  are unchanged.
+- **The compose files' Valkey is 9.2.2** (#513).
+- **Dependency updates:** `postgres` 4.2.0 (#512), `mixpanel-browser` 2.87.0
+  (#511), `@fastify/helmet` 13.2.1 (#510) and `globals` 17.15.0 (#509).
+
 ## [0.103.0]
 
 ### Added
