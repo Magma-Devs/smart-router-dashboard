@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.103.3]
+
+### Fixed
+
+- **An api test holds when a second passes between its two requests**
+  (MAG-6302). Each case of "a name the values file lists reaches the store as
+  one escaped literal" (`apps/api/src/__tests__/store-params.test.ts`)
+  compares the queries of two requests, and a live rate's range is the seconds
+  since its step began, so a second boundary between them made the queries
+  differ (`[224s]` against `[225s]`). Those cases freeze `Date` at the real
+  current time. Tests only; nothing served changes.
+
 ## [0.103.2]
 
 ### Changed
