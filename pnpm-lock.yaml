@@ -279,7 +279,7 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.1.1)
+        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -405,7 +405,7 @@ importers:
         version: 26.6.5
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.1.1)
+        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -420,10 +420,10 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.1.1)
+        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
       postgres:
-        specifier: 4.1.1
-        version: 4.1.1
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@electric-sql/pglite':
         specifier: 0.5.16
@@ -3253,8 +3253,8 @@ packages:
     resolution: {integrity: sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g==}
     engines: {node: ^10 || ^12 || >=14}
 
-  postgres@4.1.1:
-    resolution: {integrity: sha512-1kJDojqNZC+iTHHXh6eif0J98LUtyLAePe/qkW1GK35eh2JixlsAiIKq3FGI+xqI+SUGTNodzf7TScVeIIyUug==}
+  postgres@4.2.0:
+    resolution: {integrity: sha512-9/HKJPaDuY7bhg97y8aYcTaF9hNAXGu85Fo/TNGnPkVoTGZWLsJNcLmhjv291K4mxC4glRdsfsbV42986JbntQ==}
     engines: {node: '>=18'}
 
   preact-render-to-string@6.5.11:
@@ -5395,11 +5395,11 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.15
 
-  drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.1.1):
+  drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261116.1
       '@electric-sql/pglite': 0.5.16
-      postgres: 4.1.1
+      postgres: 4.2.0
 
   dunder-proto@1.0.1:
     dependencies:
@@ -6595,7 +6595,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  postgres@4.1.1: {}
+  postgres@4.2.0: {}
 
   preact-render-to-string@6.5.11(preact@10.24.3):
     dependencies:
