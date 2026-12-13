@@ -11,9 +11,11 @@ import { useMemo, useState } from "react";
 import {
   buildChainMetaByIndex,
   type UpstreamMetrics,
+  type RouterConfigResponse,
   type RouterTopology,
 } from "@sr/shared";
 import { useApi } from "@/hooks/use-api";
+import { ConfigurationNotice } from "@/components/upstreams/ConfigurationNotice";
 import { ChainBadge } from "@/components/gateway/ChainBadge";
 import { ExplorerHomeLink } from "@/components/gateway/ExplorerLink";
 import { ChainSelect } from "@/components/gateway/ChainSelect";
@@ -222,7 +224,7 @@ function EndpointRow({
 }
 
 export function UpstreamsView() {
-  const config = useApi<{ routers: RouterTopology[] }>("/api/config/routers", 60000);
+  const config = useApi<RouterConfigResponse>("/api/config/routers", 60000);
   /* The shared window (and router scope) the metrics screens use — this page
      used to pin 1d while honouring the scope, which made it the one screen
      where the window selector's absence was a silent override. */
@@ -306,6 +308,11 @@ export function UpstreamsView() {
   }, [upstreams, unhealthyOnly, search, netFilter, activeChain, routerId]);
 
   const loading = !config.data && !config.error;
+  const configurationStatus = config.data?.configuration?.status;
+  const configurationProblem = configurationStatus && configurationStatus !== "ready" && configurationStatus !== "empty" ? configurationStatus : null;
+  /* A failed refresh keeps the last topology on screen; the notice is for a
+     page with nothing to draw, or a file the api could not read. */
+  const noticeStatus = !config.data && config.error ? "request-error" : configurationProblem;
   /* Nothing to show. The router grouping renders the routers themselves, so a
      values file with routers but no upstream nodes still has endpoints to
      list — only an empty topology is empty here. */
@@ -400,7 +407,9 @@ export function UpstreamsView() {
         </div>
       )}
 
-      {loading ? null : nothingMounted ? (
+      {loading ? null : noticeStatus ? (
+        <ConfigurationNotice status={noticeStatus} busy={config.isValidating} onRetry={() => { void config.mutate().catch(() => undefined); }} />
+      ) : nothingMounted ? (
         <div className="gw-empty">
           <div className="gw-empty__icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
@@ -408,7 +417,7 @@ export function UpstreamsView() {
           {groupBy === "router" ? (
             <>
               <h2>No endpoints yet</h2>
-              <p>No router config mounted - set HELM_VALUES_DIR / mount core/values.yml and its chains and interfaces will appear here.</p>
+              <p>The configuration contains no router endpoints. Add endpoints to your router configuration, then refresh this page.</p>
             </>
           ) : (
             <>
