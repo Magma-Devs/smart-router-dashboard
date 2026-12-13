@@ -93,7 +93,7 @@ export function ChainTrafficByProvider({ spec, timeWindow }: { spec: string; tim
         </>
       ) : (
         <div style={{ height: HEIGHT, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "var(--text-4)" }}>
-          No requests to {chain}&apos;s upstreams in this window.
+          No requests to {chain}&apos;s providers in this window.
         </div>
       )}
     </div>

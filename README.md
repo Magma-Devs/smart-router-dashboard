@@ -31,7 +31,7 @@ The observability dashboard for the [Smart Router](https://github.com/Magma-Devs
 ## What is Smart Router Dashboard
 
 - **Live metrics, honestly sourced** - KPIs, RPS, latency and error breakdowns straight from the router's `smartrouter_*` / `rpc_endpoint_*` Prometheus families, and the per-request error and transaction logs from its own log lines (Loki). Metric families the router hasn't emitted yet render the design's own empty states and light up automatically when they appear.
-- **Topology-aware** — one values file drives both the router and the dashboard, so the Upstreams page always reflects the running configuration.
+- **Topology-aware** — one values file drives both the router and the dashboard, so the Setup page always reflects the running configuration.
 - **Live test console** — fire requests at any chain × interface the router serves, sent from the dashboard's server so a deployment that admits only listed addresses still works, with a full method catalog generated from the [lava-specs](https://github.com/Magma-Devs/lava-specs) repo (238 chains, jsonrpc/rest/tendermint/grpc, archive/debug/trace/blockbook/solidity tiers).
 - **Self-contained** — `make up` gives you router + Prometheus + api + web from nothing. No accounts, no cloud, optional auth.
 - **Optional authentication** — `AUTH_MODE=enabled` adds Auth.js sign-in (email+password + Google/GitHub) backed by Postgres. Default is open (`disabled`) for private deployments.
@@ -76,7 +76,7 @@ make up-cache
 no host port and writes nothing to disk; the router stores its entries under
 its default key prefix `sr` and publishes the cache's series itself
 (`smartrouter_cache_*`, `smartrouter_resp_cache_*` on `:7779`), which the
-Metrics page's "Answered from cache" card reads. To see a request answered from the
+Chains page's "Answered from cache" card reads. To see a request answered from the
 cache, send it twice with the `router-debug-relay` header:
 
 ```bash
@@ -123,10 +123,10 @@ api checks. Without them everything works, only slower on long windows.
 
 ## Pages
 
-- **Upstreams** - the mounted config joined with live per-endpoint stats, carved three ways: **by chain** (who serves it - the default), by router (the endpoints each router publishes), or by upstream (what it serves)
-- **Metrics** - four tabs: Overview, Upstreams, Errors, Transactions. The Transactions tab and the Errors tab's request list, and the request look-up box each carries, read the router's logs from Loki (`LOKI_URL`; the `logs` profile runs one)
+- **Setup** (`/upstreams`) - the mounted config joined with live per-endpoint stats, carved three ways: **by chain** (who serves it - the default), by router (the endpoints each router publishes), or by provider (what it serves)
+- **Chains** (`/metrics`) - four tabs: Overview, Providers, Errors, Transactions. The Transactions tab and the Errors tab's request list, and the request look-up box each carries, read the router's logs from Loki (`LOKI_URL`; the `logs` profile runs one)
 - **Live test** — POST to the router from the dashboard's server, or from the browser with `ROUTER_RELAY_ENABLED=false` ([`docs/ROUTER-RELAY.md`](docs/ROUTER-RELAY.md)); full per-chain method catalog with archive/debug/trace/blockbook/solidity tiers
-- **/standalone** — the Metrics page without the shell, for sharing or embedding
+- **/standalone** — the Chains page without the shell, for sharing or embedding
 
 ## Authentication
 

@@ -87,7 +87,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
     <div>
       {gone && (
         <LinkNotice>
-          The upstream in this link, <strong className="gw-mono">{gone}</strong>, is no longer in the config.
+          The provider in this link, <strong className="gw-mono">{gone}</strong>, is no longer in the config.
           {activeName ? <> Showing <strong className="gw-mono">{activeName}</strong> instead.</> : null}
         </LinkNotice>
       )}
@@ -130,7 +130,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
               })()}
             </PMStat>
 
-            <PMStat label="Request success rate" tip={"**Requests this upstream answered without an error** as a share of all requests routed to it - i.e. **success rate**, not wall-clock uptime or an SLA figure. A request that got no answer counts against it, and so does an answer that carried a node error (a JSON-RPC error, a REST error status), which the router counts as delivered.\n\nIt is measured from real traffic, so it is empty until the router routes something here. The router's own block polls are reported separately below.\n\nThe large figure follows the window above; 1h / 24h / 7d are shown for context."}>
+            <PMStat label="Request success rate" tip={"**Requests this provider answered without an error** as a share of all requests routed to it - i.e. **success rate**, not wall-clock uptime or an SLA figure. A request that got no answer counts against it, and so does an answer that carried a node error (a JSON-RPC error, a REST error status), which the router counts as delivered.\n\nIt is measured from real traffic, so it is empty until the router routes something here. The router's own block polls are reported separately below.\n\nThe large figure follows the window above; 1h / 24h / 7d are shown for context."}>
               {hasData && availPct != null ? (
                 <>
                   <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1, color: availCol(availPct) }}>{availPct.toFixed(2)}%</div>
@@ -159,7 +159,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
               ) : <PMNoVal />}
             </PMStat>
 
-            <PMStat label="Throughput" tip={"**Requests this upstream answered**, an answer that carried a node error included: how much the router sends it, not how much of it was useful.\n\n**Answered with a result** counts clients' reads it answered without a node error - no write, no health check of the router's own. A backup that only gets the retries of calls another upstream failed, and fails them too, shows its whole volume here and 0 results. It is shown once the router reports it."}>
+            <PMStat label="Throughput" tip={"**Requests this provider answered**, an answer that carried a node error included: how much the router sends it, not how much of it was useful.\n\n**Answered with a result** counts clients' reads it answered without a node error - no write, no health check of the router's own. A backup that only gets the retries of calls another provider failed, and fails them too, shows its whole volume here and 0 results. It is shown once the router reports it."}>
               {hasData ? (
                 <>
                   <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1 }}>{fmtRps(pm.requests / WINDOWS[timeWindow].rangeSeconds)}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> req/s</span></div>
@@ -173,7 +173,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
               ) : <PMNoVal />}
             </PMStat>
 
-            <PMStat label="Latency" tip={"Typical response time for this upstream.\n\nThe large figure is the **median** (≈ the average request); **p95 / p99** are the tail percentiles."}>
+            <PMStat label="Latency" tip={"Typical response time for this provider.\n\nThe large figure is the **median** (≈ the average request); **p95 / p99** are the tail percentiles."}>
               {hasData ? (
                 <>
                   <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1 }}>{detail?.p50Ms != null ? Math.round(detail.p50Ms) : "—"}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> ms</span></div>
@@ -186,7 +186,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
               ) : <PMNoVal />}
             </PMStat>
 
-            <PMStat label="Error rate" tip="Share of requests to this upstream that **failed before** Smart Router retried or failed over.">
+            <PMStat label="Error rate" tip="Share of requests to this provider that **failed before** Smart Router retried or failed over.">
               {hasData ? (
                 <>
                   <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1, color: upstreamMetricColor(pm.health, errPct == null ? "var(--text-4)" : errPct < 0.5 ? "var(--ok)" : errPct < 1.5 ? "var(--warn)" : "var(--err)") }}>{errPct != null ? errPct.toFixed(2) + "%" : "—"}</div>

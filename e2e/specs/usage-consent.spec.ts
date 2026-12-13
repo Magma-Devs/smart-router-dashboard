@@ -193,7 +193,7 @@ test("nothing reaches Mixpanel until Accept; then it records, redacted and repla
 
   // A client-side navigation is a page view of its own, without a page load.
   await page.evaluate(() => { (window as unknown as { __samePage: boolean }).__samePage = true; });
-  await page.getByRole("link", { name: "Upstreams" }).first().click();
+  await page.getByRole("link", { name: "Setup" }).first().click();
   await page.waitForURL(/\/upstreams$/);
   await expect.poll(() => named(sent, "$mp_web_page_view").map((e) => e.properties.current_url_path), { timeout: 15_000 }).toContain("/upstreams");
   expect(await page.evaluate(() => (window as unknown as { __samePage?: boolean }).__samePage)).toBe(true);
