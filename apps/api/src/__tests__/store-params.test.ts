@@ -5,7 +5,7 @@
  * or reaches the store as one escaped literal - checked on the query the
  * stubbed store received.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance, RouteOptions } from "fastify";
 import type { RouterTopology } from "@sr/shared";
 
@@ -231,6 +231,16 @@ async function readsFor(url: string): Promise<Read[]> {
 }
 
 describe("a name the values file lists reaches the store as one escaped literal", () => {
+  // Each case compares the queries of two requests. A live rate's range is the seconds
+  // since its step began, so a second passing between them changes the query ([224s]
+  // against [225s]). Date alone is frozen; timers stay real.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each(ODD_NAMES)("upstream-detail endpointId %j", async (name) => {
     withNodes(["eth-a", name]);
     const plain = (await readsFor("/api/metrics/upstream-detail?window=1h&spec=ETH1&endpointId=eth-a")).map((r) => structure(r.query)).sort();
