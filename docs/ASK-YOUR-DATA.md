@@ -411,6 +411,26 @@ block is that request's `relay_end` line (`router_recent_requests`).
 
 Counts do not establish an acceptable error rate or a cause without actual evidence and an SLO. `router_recent_requests` reads a small, customer-scoped backwards sample of the dashboard's `relay_end` events for request details, over up to 24 hours at any time the logs hold. Each event's `served_by` names the provider whose reply reached the client and `attempts` every provider tried. `requested_block` names the block the request asked for, so the line filter ``|= `"requested_block":<number>` `` finds one block's requests, and `request_id` is the caller's `X-Request-Id`. Sampling never proves the absence of errors. Effective status/instant-query times and literal lookback windows are returned explicitly; absence of a provider-status source is reported as unavailable. A provider-status read (`status.chain_events`) reaches the model summarized (`services/ask/status-summary.ts`): the chains whose every provider is operational and whose measured state is up or unconfigured by name (`chainsAllOperational`), every other chain with only its non-operational providers and a count of the operational ones, and the events newest first with titles and details cut to 160 characters. A many-chain tenant's status fits whole; when the events still do not fit, the oldest are left out, `eventsOmitted` counts them and the source reads Partial.
 
+What a router error code means, whether the router tries another provider after
+it and which fields a router log event carries come from the router's own
+telemetry catalog, through the MCP server's `router.error_codes` and
+`router.events`. The server answers them from the catalog of the release the
+customer's routers report, and says so when it could not read that release. The
+model names a code by `name` or `code`, or an event by `event`, and reads that
+one entry whole; with no name it lists, and may narrow codes by `category`,
+`subCategory` or `retryable`. The API picks the server's `detail` itself, so a
+listing comes without descriptions, and groups the codes by category,
+sub-category and whether the router tries again
+(`services/ask/router-reference.ts`): the 145 codes of v1.8.0 are about 5,500
+bytes that way and about 14,000 as the server lists them, past the 12,000 bytes
+of one tool result. The prompt sends these questions to the catalog instead of
+the model's memory; a general error such as an HTTP 429 is still explained
+without a read. The answer is a data answer whose source reads "Router
+reference" and names the code or event, with no time range, since a reference
+covers none. A code or event the catalog does not have is answered as not the
+router's. The Errors page words the same codes from the dashboard's own table
+([`ERROR-CODES.md`](ERROR-CODES.md)).
+
 Model dispatch guards live inside the model execution boundary, not SDK
 notification callbacks. Automatic model retries and tool repair are disabled.
 A provider's complete response is locally validated before persistence and before
@@ -769,7 +789,7 @@ delivery, free preflight, staff/retention checks, controlled activation and roll
 
 ## Engineering evaluation
 
-`e2e/support/ask-engineering-evaluation.mjs` is an explicit opt-in, 106-scenario
+`e2e/support/ask-engineering-evaluation.mjs` is an explicit opt-in, 120-scenario
 real-provider evaluation. It uses engineering AWS SSO, an isolated local
 `ask_test_evaluation*` PostgreSQL database and synthetic MCP data. Every paid
 call passes the actual atomic reservation/dispatch/usage ledger, with no SDK or
@@ -789,7 +809,10 @@ what it should. No answer names the run's machinery (a tool call, `present_answe
 the server's read). The six `offtopic-*` questions (general knowledge, in English
 and Hebrew) are declined in at most 400 characters and never carry the answer
 itself. The in-scope explanations and date and time questions carry the
-explanation or the date, so a scope rule that declines them fails.
+explanation or the date, so a scope rule that declines them fails. The six
+`reference-*` questions (what a router error code means, which fields a log event
+carries) rest on a read of the router's catalog, so an answer from the model's
+memory fails.
 `ASK_EVALUATION_CASES` picks scenarios by id and `ASK_EVALUATION_REPEAT` (1 to 5)
 runs each of them that many times.
 

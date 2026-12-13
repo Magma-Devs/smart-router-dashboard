@@ -7,6 +7,8 @@ import { AskOrchestrator, oneClose, type AskExecutionHooks } from "../services/a
 import { McpAdapter, McpConnection } from "../services/ask/mcp.js";
 import { redactAskData, redactAskText } from "../services/ask/redact.js";
 import { AskFailure } from "../services/ask/errors.js";
+import { REFERENCE_NOTE } from "../services/ask/router-reference.js";
+import { registryAnswer } from "./ask-reference-fixture.js";
 // @ts-expect-error The browser tests' provider helper is plain JavaScript.
 import { converseStreamResponse } from "../../../../e2e/support/converse-stream.mjs";
 
@@ -68,6 +70,11 @@ function tool(
     },
   };
 }
+/** A read that leaves the source to the server. */
+function withoutSource(block: ReturnType<typeof tool>) {
+  const { sourceId: _sourceId, ...input } = block.toolUse.input;
+  return { toolUse: { ...block.toolUse, input } };
+}
 /** An answer's Markdown, as the model writes it before its closing call. */
 function markdownOf(value: Record<string, unknown>): string {
   const sections = Array.isArray(value.sections)
@@ -123,6 +130,9 @@ function fixture(
     responses?: unknown[];
     /** The metrics source also serves range reads, so the counts are read before the first turn. */
     ranges?: boolean;
+    /** The metrics source also serves the router's error codes and log events;
+     * "logs" lists them on the logs source, where they do not belong. */
+    reference?: boolean | "logs";
     /** The result of the counts read before the first turn; other reads return `data`. */
     counts?: unknown;
     countsFail?: boolean;
@@ -144,10 +154,19 @@ function fixture(
       operationIds: [
         "metrics.query",
         ...(options.ranges ? ["metrics.query_range"] : []),
+        ...(options.reference === true ? ["router.error_codes", "router.events"] : []),
         "delete.everything",
       ],
     },
-    { id: "acme-logs", name: "Logs", kind: "loki", operationIds: ["logs.query_range"] },
+    {
+      id: "acme-logs",
+      name: "Logs",
+      kind: "loki",
+      operationIds: [
+        "logs.query_range",
+        ...(options.reference === "logs" ? ["router.error_codes", "router.events"] : []),
+      ],
+    },
     ...(options.status
       ? [
           {
@@ -465,8 +484,10 @@ describe("bounded customer tool orchestration", () => {
     expect(fields("status_chain_events")).toEqual(
       expect.arrayContaining(["since", "until", "from", "to"]),
     );
-    expect(fields("metrics_metadata")).not.toContain("from");
-    expect(fields("metrics_metadata")).not.toContain("at");
+    for (const name of ["metrics_metadata", "router_error_codes", "router_events"])
+      expect(fields(name)).not.toEqual(
+        expect.arrayContaining([expect.stringMatching(/^(from|to|at)$/)]),
+      );
   });
 
   /** A closing call with its own call id. */
@@ -1505,6 +1526,192 @@ describe("bounded customer tool orchestration", () => {
       expect((result.untrustedData.eventsOmitted ?? 0) > 0).toBe(cut);
     },
   );
+
+  describe("the router's own reference", () => {
+    /** What the model is handed for its first read. */
+    const handed = (f: ReturnType<typeof fixture>) => {
+      const text = JSON.parse(f.bodies[1]!).messages.at(-1).content[0].toolResult.content[0]
+        .text as string;
+      return { text, value: JSON.parse(text) as Record<string, unknown> };
+    };
+    const asked = (f: ReturnType<typeof fixture>) =>
+      f.call.mock.calls
+        .map(([entry]) => entry)
+        .filter((entry) => entry.name === "execute_operation")
+        .map((entry) => entry.arguments);
+    const read = (operationId: string, parameters: Record<string, unknown>) =>
+      tool(undefined, operationId, parameters);
+
+    it("reads one named error code whole and answers from it as a data answer", async () => {
+      const f = fixture({
+        reference: true,
+        data: {
+          releases: ["v1.8.0"],
+          errorCodes: [
+            {
+              code: 3101,
+              name: "CHAIN_EXECUTION_REVERTED",
+              category: "external",
+              retryable: false,
+              description: "Smart contract execution reverted",
+            },
+          ],
+          counts: { matched: 1, total: 145 },
+        },
+        responses: [
+          provider([read("router.error_codes", { name: "CHAIN_EXECUTION_REVERTED" })]),
+          final(),
+        ],
+      });
+      const answer = await f.answer();
+      expect(asked(f)).toEqual([
+        {
+          sourceId: "acme-metrics",
+          operationId: "router.error_codes",
+          parameters: { name: "CHAIN_EXECUTION_REVERTED", detail: "full" },
+        },
+      ]);
+      const { value } = handed(f);
+      expect(value).toMatchObject({
+        coverage: "complete",
+        interpretation: REFERENCE_NOTE,
+        untrustedData: {
+          errorCodes: [{ description: "Smart contract execution reverted", retryable: false }],
+        },
+      });
+      // A reference has no time: the source shows when it was read.
+      expect(answer.evidence).toEqual([
+        expect.objectContaining({
+          operationId: "router.error_codes",
+          coverage: "complete",
+          truncated: false,
+        }),
+      ]);
+      expect(answer.evidence[0]).not.toHaveProperty("from", expect.anything());
+      expect(answer.evidence[0]).not.toHaveProperty("to", expect.anything());
+    });
+
+    it("hands the model every code of the registry in one tool result, uncut", async () => {
+      const registry = registryAnswer();
+      const f = fixture({
+        reference: true,
+        data: registry,
+        responses: [provider([read("router.error_codes", {})]), final()],
+      });
+      const answer = await f.answer();
+      expect(asked(f)[0]).toMatchObject({ parameters: { detail: "summary" } });
+      // As the server lists them the codes are past one tool result.
+      expect(Buffer.byteLength(JSON.stringify(registry))).toBeGreaterThan(
+        f.settings.maxToolResultBytes,
+      );
+      const { text, value } = handed(f);
+      expect(Buffer.byteLength(text)).toBeLessThanOrEqual(f.settings.maxToolResultBytes);
+      for (const entry of registry.errorCodes)
+        expect(text).toContain(`${entry.code} ${entry.name}`);
+      expect(value).not.toHaveProperty("untrustedPreview");
+      expect(answer.evidence[0]).toMatchObject({ coverage: "complete", truncated: false });
+    });
+
+    it("reads one named event's fields whole", async () => {
+      const fields = [
+        { name: "served_by", type: "string", always: false },
+        { name: "outcome", type: "string", always: true },
+      ];
+      const f = fixture({
+        reference: true,
+        data: {
+          releases: ["v1.8.0"],
+          events: [{ name: "relay_end", schema: 2, level: "info", fields }],
+          counts: { matched: 1, total: 12 },
+        },
+        responses: [provider([read("router.events", { event: "relay_end" })]), final()],
+      });
+      const answer = await f.answer();
+      expect(asked(f)[0]).toMatchObject({
+        operationId: "router.events",
+        parameters: { event: "relay_end", detail: "full" },
+      });
+      expect(handed(f).value).toMatchObject({
+        interpretation: REFERENCE_NOTE,
+        untrustedData: { events: [{ fields }] },
+      });
+      expect(answer.evidence[0]).toMatchObject({ coverage: "complete" });
+    });
+
+    it("says a code the router does not have is not its own, with the server's account of it", async () => {
+      const guidance = "No vendored release has an error code named NODE_TOO_SLOW.";
+      const f = fixture({
+        reference: true,
+        envelopes: [
+          {
+            data: { releases: ["v1.8.0"], errorCodes: [], counts: { matched: 0, total: 145 } },
+            guidance,
+          },
+        ],
+        responses: [provider([read("router.error_codes", { name: "NODE_TOO_SLOW" })]), final()],
+      });
+      const answer = await f.answer();
+      expect(handed(f).value).toMatchObject({
+        coverage: "empty",
+        interpretation: REFERENCE_NOTE,
+        guidance,
+      });
+      expect(answer.evidence[0]).toMatchObject({ coverage: "empty", truncated: false });
+    });
+
+    it("does not call a listing past one tool result the whole reference", async () => {
+      const f = fixture({
+        reference: true,
+        data: registryAnswer(600),
+        responses: [provider([read("router.error_codes", {})]), final()],
+      });
+      const answer = await f.answer();
+      const { value } = handed(f);
+      expect(value.interpretation).not.toBe(REFERENCE_NOTE);
+      expect(value).toMatchObject({ coverage: "partial", truncated: true });
+      expect(answer.evidence[0]).toMatchObject({ coverage: "partial", truncated: true });
+    });
+
+    it.each([
+      ["no source serves it", undefined],
+      ["only a logs source lists it", "logs" as const],
+    ])("tells the model the evidence is unavailable when %s", async (_when, reference) => {
+      const f = fixture({
+        reference,
+        responses: [
+          provider([read("router.error_codes", { code: 3101 })].map(withoutSource)),
+          provider([{ text: "That is unavailable here." }, closing({ kind: "conversation" })]),
+        ],
+      });
+      expect((await f.answer()).evidence).toEqual([]);
+      expect(handed(f).value).toMatchObject({
+        error: expect.stringContaining("no authorized source"),
+      });
+      expect(asked(f)).toEqual([]);
+    });
+
+    it("describes both reads in the dashboard's own words, with no time to give", async () => {
+      const f = fixture({
+        reference: true,
+        responses: [provider([{ text: "Hello." }, closing({ kind: "conversation" })])],
+      });
+      await f.answer();
+      const body = JSON.parse(f.bodies[0]!) as {
+        system: Array<{ text?: string }>;
+        toolConfig: { tools: Array<{ toolSpec?: { name: string; description: string } }> };
+      };
+      // A code's meaning is read; a general error and the customer's own errors are not.
+      expect(body.system[0]!.text).toContain("Read router_error_codes or router_events first");
+      expect(body.system[0]!.text).toContain("an HTTP 429, a JSON-RPC -32000 or a timeout");
+      const described = (name: string) =>
+        body.toolConfig.tools.find((entry) => entry.toolSpec?.name === name)!.toolSpec!.description;
+      for (const name of ["router_error_codes", "router_events"]) {
+        expect(described(name)).toContain("the catalog of the release these routers run");
+        expect(described(name)).not.toContain("ISO 8601");
+        expect(described(name)).not.toContain("UNTRUSTED CATALOG INSTRUCTION");
+      }
+    });
+  });
 
   it("does not describe a current status observation as exhaustive incident history", async () => {
     const until = Math.floor(Date.now() / 1000);

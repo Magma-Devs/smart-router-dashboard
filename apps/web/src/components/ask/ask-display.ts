@@ -97,6 +97,7 @@ export function evidenceSourceLabel(operationId: string): string {
   if (operationId.startsWith("logs.")) return "Logs";
   if (operationId.startsWith("metrics.")) return "Metrics";
   if (operationId.startsWith("status.")) return "Chain status";
+  if (operationId.startsWith("router.")) return "Router reference";
   if (operationId.startsWith("grafana.")) return "Dashboard";
   return "Data";
 }
