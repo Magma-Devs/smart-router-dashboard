@@ -1563,7 +1563,7 @@ export function TryMeDrawer({
                     title="No provider behind this endpoint declares a ws:// or wss:// url, so the router has nothing to subscribe on — it refuses this call. Plain requests over this WebSocket still work."
                     style={{ fontSize: 10, color: "var(--warn)", background: "rgba(251,191,36,0.10)", borderColor: "rgba(251,191,36,0.25)" }}
                   >
-                    no ws upstream
+                    no ws provider
                   </span>
                 )}
                 {/* The same name under two internal paths. The router's REST

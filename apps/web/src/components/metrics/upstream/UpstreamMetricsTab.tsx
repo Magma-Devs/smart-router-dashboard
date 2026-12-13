@@ -87,7 +87,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
     <div>
       {gone && (
         <LinkNotice>
-          The upstream in this link, <strong className="gw-mono">{gone}</strong>, is no longer in the config.
+          The provider in this link, <strong className="gw-mono">{gone}</strong>, is no longer in the config.
           {activeName ? <> Showing <strong className="gw-mono">{activeName}</strong> instead.</> : null}
         </LinkNotice>
       )}
@@ -159,7 +159,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
               ) : <PMNoVal />}
             </PMStat>
 
-            <PMStat label="Throughput" tip={"**Requests this provider answered**, an answer that carried a node error included: how much the router sends it, not how much of it was useful.\n\n**Answered with a result** counts clients' reads it answered without a node error - no write, no health check of the router's own. A backup that only gets the retries of calls another upstream failed, and fails them too, shows its whole volume here and 0 results. It is shown once the router reports it."}>
+            <PMStat label="Throughput" tip={"**Requests this provider answered**, an answer that carried a node error included: how much the router sends it, not how much of it was useful.\n\n**Answered with a result** counts clients' reads it answered without a node error - no write, no health check of the router's own. A backup that only gets the retries of calls another provider failed, and fails them too, shows its whole volume here and 0 results. It is shown once the router reports it."}>
               {hasData ? (
                 <>
                   <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1 }}>{fmtRps(pm.requests / WINDOWS[timeWindow].rangeSeconds)}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> req/s</span></div>
