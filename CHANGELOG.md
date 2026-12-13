@@ -5,6 +5,36 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.105.1]
+
+### Fixed
+
+- **The Setup page says why it has no topology on a Docker Compose install**
+  (MAG-4227). A router configuration the api cannot find, cannot read, cannot
+  parse or does not recognise produces a notice that names the problem, with
+  a **Try again** button, where the page was empty before. A file the router
+  can read and the api's `node` user cannot (root-owned, `0600`) is the
+  "not readable" case. `GET /api/config/routers` keeps `routers` and adds
+  `configuration`: `{ status, format }`, with `status` one of `ready`,
+  `empty`, `missing`, `unreadable`, `invalid`, `unsupported` or `error`. It
+  carries nothing of the file: no source line and no parser message.
+- **A native router file with no `direct-rpc` key is read as router
+  configuration** when it has `endpoints` or `backup-direct-rpc`.
+
+### Added
+
+- **`ROUTER_CONFIG_FILE`**: the api reads this file when set, in place of
+  `HELM_VALUES_DIR/core/values.yml`.
+- **An opt-in Compose installer** (`make check-config`, `prepare-config`,
+  `up-config`, `up-config-router`, `apply-config`; `scripts/config-stack.sh`
+  with `docker-compose.config.yml`). It checks the file as the api's own
+  user, mounts the configuration directory read-only into the router and the
+  api, so a file replaced atomically is seen by both, and on a file the api
+  cannot read sets the directory's and the file's group to `SR_CONFIG_GID`
+  (2000) and the file's mode to `0640`. `docker compose up` and the
+  `SR_CONFIG_HOST` file mount work as before. See
+  [Compose configuration access](docs/COMPOSE-CONFIG.md).
+
 ## [0.105.0]
 
 ### Changed

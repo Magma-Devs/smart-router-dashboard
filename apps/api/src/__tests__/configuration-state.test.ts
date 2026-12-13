@@ -40,6 +40,8 @@ describe("configuration availability", () => {
     ["routers: [null]", "invalid"],
     ["routers: []", "empty"],
     ["direct-rpc: []", "empty"],
+    ["backup-direct-rpc: []", "empty"],
+    ["endpoints: []", "empty"],
     [native("publicnode"), "ready"],
   ] as const)("distinguishes %s as %s", (yaml, status) => {
     const { service } = fixture(yaml);

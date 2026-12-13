@@ -64,7 +64,7 @@ For customer installations, use `make up-config-router` (full stack) or
 `SR_CONFIG_HOST=/srv/smart-router/config/router.yml make up-config` (existing
 router). These commands check configuration access as the dashboard user and
 mount the live configuration directory. See [Compose configuration access](docs/COMPOSE-CONFIG.md)
-for permissions, upstream changes and prebuilt images.
+for permissions, provider changes and prebuilt images.
 
 ### Relay cache (optional)
 
