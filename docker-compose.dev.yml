@@ -91,7 +91,7 @@ services:
   # to disk. See docker-compose.yml for the settings.
   valkey:
     profiles: ["cache"]
-    image: ghcr.io/valkey-io/valkey:9.1.3-alpine
+    image: ghcr.io/valkey-io/valkey:9.2.2-alpine
     command:
       - "valkey-server"
       - "--maxmemory"
