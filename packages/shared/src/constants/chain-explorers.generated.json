@@ -105,6 +105,24 @@
       "source": "curated"
     }
   ],
+  "ALGORANDIDX": [
+    {
+      "name": "Allo",
+      "url": "https://allo.info",
+      "kind": "block",
+      "verified": "browser 2026-12-13 — block page watched rendering the requested height (\"Block #1000\")",
+      "source": "curated — the indexer serves ALGORAND's network, and Allo is ALGORAND's explorer"
+    }
+  ],
+  "ALGORANDIDXT": [
+    {
+      "name": "Lora",
+      "url": "https://lora.algokit.io/testnet",
+      "kind": "block",
+      "verified": "browser 2026-12-13 — block page watched; its title names the requested height on testnet (\"Lora Block:1000 testnet\")",
+      "source": "curated — the indexer serves ALGORANDT's network, and Lora is ALGORANDT's explorer"
+    }
+  ],
   "ALGORANDT": [
     {
       "name": "Lora",
@@ -1667,6 +1685,24 @@
       "kind": "home",
       "verified": "home page only — its block page is addressed by hash, and a hash is not a value the dashboard holds",
       "source": "curated — the block page is addressed by hash"
+    }
+  ],
+  "MULTIVERSXAPI": [
+    {
+      "name": "MultiversX Explorer",
+      "url": "https://explorer.multiversx.com",
+      "kind": "home",
+      "verified": "home page only — its block page is addressed by hash, and a hash is not a value the dashboard holds",
+      "source": "curated — the API service serves MULTIVERSX's network, and this is MULTIVERSX's explorer"
+    }
+  ],
+  "MULTIVERSXAPIT": [
+    {
+      "name": "MultiversX Explorer",
+      "url": "https://testnet-explorer.multiversx.com",
+      "kind": "home",
+      "verified": "home page only — its block page is addressed by hash, and a hash is not a value the dashboard holds",
+      "source": "curated — the API service serves MULTIVERSXT's network, and this is MULTIVERSXT's explorer"
     }
   ],
   "MULTIVERSXT": [

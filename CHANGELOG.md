@@ -5,6 +5,35 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.103.0]
+
+### Added
+
+- **The Algorand indexer and the MultiversX API service arrived upstream**
+  (MAG-6300). lava-specs #277 adds `ALGORANDIDX` and `ALGORANDIDXT`, the
+  indexer's 21 REST routes beside algod's; #278 adds `MULTIVERSXAPI` and
+  `MULTIVERSXAPIT`, the API service's 212 REST routes beside the gateway's
+  (both MAG-5903). Each pair wears its family's icon. The indexers link a
+  height on ALGORAND's and ALGORANDT's explorers (Allo, Lora), each watched
+  rendering block 1000. The API services link MultiversX's explorer home
+  page, since its block page is addressed by hash. Try it opens on 6 runnable
+  indexer routes and 74 runnable API routes.
+- **Try it: ARWEAVE's gateway GraphQL** (MAG-6300). lava-specs #276 serves
+  `block`, `blocks`, `transaction` and `transactions` on a `graphql`
+  interface. `blocks` and `transactions` open on the five most recent; `block`
+  and `transaction` take an id. Each query answered on arweave.net/graphql.
+
+### Changed
+
+- **Method lists follow lava-specs (MAG-5903):** ZKSYNC lists the `zks_*`
+  namespace (+24, #275); OPTM lists op-node's `optimism_*` namespace (+5) and
+  drops `eth_getBlockRange`, `rollup_gasPrices` and `rollup_getInfo` (#267);
+  OSMOSIS lists every Osmosis v32 query (+193) and drops the incentives
+  module's `ModuleDistributedCoins` over REST and gRPC (#270). No removed
+  method had a Try-it default, and no hint names one.
+
+297 chains, 255 with an explorer, 207 primaries linking a height.
+
 ## [0.102.5]
 
 ### Fixed

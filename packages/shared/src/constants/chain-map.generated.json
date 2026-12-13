@@ -124,6 +124,24 @@
     ],
     "mainnet": true
   },
+  "ALGORANDIDX": {
+    "name": "Algorand Indexer",
+    "family": "algorand",
+    "icon": "algorand",
+    "interfaces": [
+      "rest"
+    ],
+    "mainnet": true
+  },
+  "ALGORANDIDXT": {
+    "name": "Algorand Indexer Testnet",
+    "family": "algorand",
+    "icon": "algorand",
+    "interfaces": [
+      "rest"
+    ],
+    "mainnet": false
+  },
   "ALGORANDT": {
     "name": "Algorand Testnet",
     "family": "algorand",
@@ -201,7 +219,8 @@
     "family": "arweave",
     "icon": "arweave",
     "interfaces": [
-      "rest"
+      "rest",
+      "graphql"
     ],
     "mainnet": true
   },
@@ -1692,6 +1711,24 @@
       "rest"
     ],
     "mainnet": true
+  },
+  "MULTIVERSXAPI": {
+    "name": "MultiversX API",
+    "family": "multiversx",
+    "icon": "multiversx",
+    "interfaces": [
+      "rest"
+    ],
+    "mainnet": true
+  },
+  "MULTIVERSXAPIT": {
+    "name": "MultiversX API Testnet",
+    "family": "multiversx",
+    "icon": "multiversx",
+    "interfaces": [
+      "rest"
+    ],
+    "mainnet": false
   },
   "MULTIVERSXT": {
     "name": "MultiversX Testnet",
