@@ -1021,6 +1021,12 @@ export interface RouterNode {
   endpoints: RouterNodeEndpoint[];
 }
 
+/** Configuration availability is separate from router/endpoint health. */
+export interface RouterConfigurationState {
+  status: "ready" | "empty" | "missing" | "unreadable" | "invalid" | "unsupported" | "error";
+  format: "helm" | "sr-config" | null;
+}
+
 /**
  * One router (chain) from the mounted values file — normalized from EITHER
  * the helm-chart `routers:` format OR the router's own SR_CONFIG
@@ -1091,6 +1097,9 @@ export interface UpstreamRelayResponse {
 /** `GET /api/config/routers`. */
 export interface RouterConfigResponse {
   routers: RouterTopology[];
+  /** Whether the mounted config could be read and understood. Absent from
+   *  an api that does not report it. */
+  configuration?: RouterConfigurationState;
   /** Whether this api sends the Try-me drawer's router leg
    *  (`POST /api/routers/relay`). False, or absent from an api that has no
    *  such route: the browser sends it. */

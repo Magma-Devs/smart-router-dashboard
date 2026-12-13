@@ -60,6 +60,12 @@ With a router already running on the host's `:7779`:
 docker compose up --build     # dashboard + Prometheus only
 ```
 
+For customer installations, use `make up-config-router` (full stack) or
+`SR_CONFIG_HOST=/srv/smart-router/config/router.yml make up-config` (existing
+router). These commands check configuration access as the dashboard user and
+mount the live configuration directory. See [Compose configuration access](docs/COMPOSE-CONFIG.md)
+for permissions, provider changes and prebuilt images.
+
 ### Relay cache (optional)
 
 The router can keep its relay cache in a **Valkey** container
