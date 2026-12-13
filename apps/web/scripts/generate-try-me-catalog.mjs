@@ -701,6 +701,12 @@ const GRAPHQL_HINTS = [
   { m: "verifySignature", p: '{ verifySignature(message: "<base64 message>", signature: "<base64 signature>", intentScope: PERSONAL_MESSAGE, author: "<signer address>") { success } }', needs: true, d: "Checks a signature against a message and its signer.", only: ["SUI"] },
   { m: "simulateTransaction", p: "{ simulateTransaction(transaction: <transaction json>) { effects { status } } }", needs: true, d: "Dry-runs a transaction and returns its effects. Nothing is committed.", only: ["SUI"] },
   { m: "executeTransaction", p: 'mutation { executeTransaction(transactionDataBcs: "<base64 transaction bytes>", signatures: ["<base64 signature>"]) { effects { status digest } } }', needs: true, d: "Submits a signed transaction. A mutation, so the request starts with `mutation`.", only: ["SUI"] },
+  // Arweave's gateway GraphQL. Each sent to arweave.net/graphql on
+  // 2026-12-13; `block` with no id answers null, so it takes one.
+  { m: "blocks", p: "{ blocks(first: 5) { edges { node { id height timestamp } } } }", d: "Lists the five most recent blocks.", only: ["ARWEAVE"] },
+  { m: "transactions", p: "{ transactions(first: 5) { edges { node { id owner { address } block { height } } } } }", d: "Lists the five most recent transactions.", only: ["ARWEAVE"] },
+  { m: "block", p: '{ block(id: "<block id>") { id height timestamp previous } }', needs: true, d: "Returns a block by id — take one from blocks.", only: ["ARWEAVE"] },
+  { m: "transaction", p: '{ transaction(id: "<transaction id>") { id owner { address } block { height } } }', needs: true, d: "Returns a transaction by id — take one from transactions.", only: ["ARWEAVE"] },
 ];
 
 const HINTS = {
