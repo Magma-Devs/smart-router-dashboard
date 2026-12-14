@@ -5,6 +5,24 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.105.4]
+
+### Changed
+
+- **A 30-day view takes its previous window from the recorded series where
+  the store holds 60 days of them** (MAG-6368). The api looks for the oldest
+  recorded sample in two stretches of 30 days 12 hours, one back from now
+  and one ending 30 days back, each inside the 31 days the fleet store lets
+  one read span. The older stretch counts only when the newer one is full.
+  The delta of requests, availability, errors and p95 latency on a 30-day
+  view then reads the recorded series, as the window itself does.
+- **The history of the recorded series is read once an hour**
+  (`METRICS_RECORDED_HISTORY_MS`, default one hour); freshness and the
+  scrape interval are still read every minute. A reading that found samples
+  stands until the store answers a newer one, so a refused read no longer
+  sends every window to the raw counters for a minute. One that found no
+  sample is read again with the next probe.
+
 ## [0.105.3]
 
 ### Fixed

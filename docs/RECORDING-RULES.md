@@ -62,11 +62,16 @@ nothing reads its series.
 
 Every builder has its raw form and emits it whenever the policy says so. The
 api asks the store, on the first metrics request and once a minute after,
-how old the newest recorded sample is, how far back the oldest one
-reaches (looked for 30 days 12 hours back, on an hourly grid: past a
-30-day read and the stretch before its first point, and inside the 31 days
-the fleet store lets one read span), and how far apart the raw router
-samples are. Every metrics request that arrives before the first answer
+how old the newest recorded sample is and how far apart the raw router
+samples are, and once an hour (`METRICS_RECORDED_HISTORY_MS`) how far back
+the oldest recorded sample reaches. The oldest sample is looked for on an
+hourly grid in two stretches of 30 days 12 hours, one back from now and one
+ending 30 days back: 60 days in all, a 30-day window and the one before it,
+each stretch inside the 31 days the fleet store lets one read span. The
+older stretch counts only when the newer one is full. A history reading
+that found samples stands until the store answers a newer one, so a read
+the store refuses does not send every window to the raw counters; one that
+found no sample is read again a minute later. Every metrics request that arrives before the first answer
 waits for it, so a page that sends its reads together reads the way the
 answer says:
 
