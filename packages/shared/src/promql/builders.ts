@@ -746,18 +746,26 @@ export function qPerUpstreamFailedRpsExpr(step: string, spec: string, window?: M
   return promql`clamp_min(${tot} - (${ok} or ${tot} * 0), 0)`;
 }
 
+/** The recorded latest-block polls of one outcome. */
+function recordedPolls(kind: "ok" | "failed"): PromQL {
+  return kind === "ok" ? RECORDED.endpointPollsOk : RECORDED.endpointPollsFailed;
+}
+
 /**
  * Latest-block polls per step for every upstream of one chain, one series per
  * `endpoint_id` - the chain tracker polls every configured upstream, backups
- * included, whatever the traffic. `kind` picks successes or failures. No
- * recorded series exists for this family; it is one counter per upstream ×
- * interface × router pod, so a long window reads a few series, not a
- * histogram's thousands. ⚠ Zero on both is "not polled", never "healthy"
- * (see `qEndpointPolls`).
+ * included, whatever the traffic. `kind` picks successes or failures. From
+ * the chart floor up, where the window's history covers it, a point is the
+ * recorded mean rate over the same range times its seconds. ⚠ Zero on both
+ * is "not polled", never "healthy" (see `qEndpointPolls`).
  */
-export function qPerEndpointPollsSeriesExpr(kind: "ok" | "failed", spec: string, step: string): PromQL {
+export function qPerEndpointPollsSeriesExpr(kind: "ok" | "failed", spec: string, step: string, window?: MetricWindow): PromQL {
+  const range = rateRange(step);
+  if (recordedSeriesFor(window, [recordedPolls(kind)])) {
+    return promql`sum by (endpoint_id) (${aot(promql`${recordedPolls(kind)}${selector({ spec })}`, range)}) * ${durationSeconds(range)}`;
+  }
   const metric = kind === "ok" ? ENDPOINT_METRICS.fetchLatestSuccess : ENDPOINT_METRICS.fetchLatestFails;
-  return promql`sum by (endpoint_id) (increase(${metric}${selector({ spec })}[${rateRange(step)}]))`;
+  return promql`sum by (endpoint_id) (increase(${metric}${selector({ spec })}[${range}]))`;
 }
 
 /* ── Per-upstream (one name on one chain) latency + volume ─────────────── */
@@ -1114,10 +1122,13 @@ export function qEndpointPolls(
   spec?: string,
   window: MetricWindow = DEFAULT_WINDOW,
 ): PromQL {
-  const metric =
-    kind === "ok" ? ENDPOINT_METRICS.fetchLatestSuccess : ENDPOINT_METRICS.fetchLatestFails;
   // `spec` in the by-clause: the roster joins rows on (upstream × chain), and
   // a poll row without it became a second, chain-less copy of every upstream.
+  if (recordedReadsFor(window, 1, [recordedPolls(kind)])) {
+    return promql`sum by (endpoint_id, spec) (${sot(promql`${recordedPolls(kind)}${selector({ spec })}`, rangeFor(window))}) * ${K}`;
+  }
+  const metric =
+    kind === "ok" ? ENDPOINT_METRICS.fetchLatestSuccess : ENDPOINT_METRICS.fetchLatestFails;
   return promql`sum by (endpoint_id, spec) (increase(${metric}${selector({ spec })}[${rangeFor(window)}]))`;
 }
 
@@ -1145,7 +1156,24 @@ export function qConsistencyCaught(
   offset?: string,
   spec?: string,
 ): PromQL {
-  return promql`round(sum(increase(smartrouter_consistency_failed_total${selector({ spec })}[${rangeFor(window)}]${off(offset)})))`;
+  if (recordedReadsFor(window, offset ? 2 : 1, [RECORDED.consistencyFailed])) {
+    return promql`round(sum(${sot(promql`${RECORDED.consistencyFailed}${selector({ spec })}`, rangeFor(window), offset)}) * ${K})`;
+  }
+  return promql`round(sum(increase(${OPTIONAL_METRICS.consistencyFailedTotal}${selector({ spec })}[${rangeFor(window)}]${off(offset)})))`;
+}
+
+/**
+ * Answers a cache served, on either tier, over the lookups on the router's
+ * own cache: a secondary hit follows a primary miss of the same request, so
+ * the primary's lookups are the denominator. `offset` reads the window before.
+ */
+export function qCacheOffload(window: MetricWindow, spec?: string, offset?: string): PromQL {
+  const r = rangeFor(window);
+  if (recordedReadsFor(window, offset ? 2 : 1, [RECORDED.cacheSuccess, RECORDED.cacheRequests])) {
+    return promql`sum(${sot(promql`${RECORDED.cacheSuccess}${selector({ spec })}`, r, offset)}) / sum(${sot(promql`${RECORDED.cacheRequests}${selector({ spec, cache_tier: "primary" })}`, r, offset)})`;
+  }
+  const inc = (metric: PromQL, tier?: string) => promql`sum(increase(${metric}${selector({ spec, cache_tier: tier })}[${r}]${off(offset)}))`;
+  return promql`${inc(OPTIONAL_METRICS.cacheSuccessTotal)} / ${inc(OPTIONAL_METRICS.cacheRequestsTotal, "primary")}`;
 }
 
 /** The four csm_* gauges in one instant query. */

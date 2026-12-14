@@ -5,6 +5,21 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.106.1]
+
+### Changed
+
+- **The cache ratio, Consistency caught and the upstream block polls read the
+  recorded series on windows of three hours and up** (MAG-6379), where the
+  store's ruler writes them: `spec_router_tier:smartrouter_cache_{requests,success}_total:rate2m15s`,
+  `spec_router:smartrouter_consistency_failed_total:rate2m15s` and
+  `spec_endpoint:rpc_endpoint_fetch_latest_{success,fails}:rate2m15s`. These
+  five are probed apart from the other recorded series, each for its own
+  freshness once a minute and its own history once an hour, and a read of
+  one goes recorded only where that series holds the window (twice over
+  with the window before). Every other read keeps its policy. `GET
+  /api/metrics/reads` lists the five under `series`.
+
 ## [0.106.0]
 
 ### Added

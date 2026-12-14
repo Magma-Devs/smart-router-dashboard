@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { RECORDED, recordedReadsFor, recordedReadsPolicy, setRecordedReads } from "@sr/shared";
+import { RECORDED, RECORDED_PROBED_APART, recordedReadsFor, recordedReadsPolicy, recordedSeriesReadings, setRecordedReads } from "@sr/shared";
 import { buildApp } from "../app.js";
 import { config } from "../config.js";
 import { MetricsService } from "../services/metrics.js";
@@ -10,6 +10,10 @@ import type { PrometheusClient, PromVectorSample } from "../services/prometheus-
 const AGE = "time() - max(timestamp(";
 const HISTORY = "time() - min(min_over_time(timestamp(";
 const SCRAPE = "600 / max(count_over_time(";
+/** The reads of the series probed apart: their newest samples, and their oldest in each stretch. */
+const APART_AGE = "time() - max by (series) (";
+const APART_HISTORY = "time() - min by (series) (";
+const isApartFar = (query: string): boolean => query.startsWith(APART_HISTORY) && query.includes(" offset 30d");
 /** The history probe's older stretch: the same read, ending 30 days back. */
 const isFar = (query: string): boolean => query.startsWith(HISTORY) && query.includes(" offset 30d");
 const isNear = (query: string): boolean => query.startsWith(HISTORY) && !isFar(query);
@@ -21,6 +25,8 @@ interface StoreState {
   near: number | null | "error";
   far: number | null | "error";
   scrape: number | null;
+  /** The series probed apart, each answered with the same value; `missing` are indices the store does not hold. Absent: none held. */
+  apart?: { age: number | null | "error"; near: number | null | "error"; far: number | null | "error"; missing?: number[] };
 }
 
 /** A store that answers the probe's reads from `state` and everything else empty. */
@@ -32,6 +38,13 @@ function store(state: StoreState): string[] {
     const url = typeof input === "string" ? input : input.toString();
     const query = new URL(url).searchParams.get("query") ?? "";
     sent.push(query);
+    if (query.startsWith(APART_AGE) || query.startsWith(APART_HISTORY)) {
+      const value = state.apart === undefined ? null : query.startsWith(APART_AGE) ? state.apart.age : isApartFar(query) ? state.apart.far : state.apart.near;
+      if (value === "error") return new Response("boom", { status: 500 });
+      const held = RECORDED_PROBED_APART.map((_, i) => i).filter((i) => !(state.apart?.missing ?? []).includes(i));
+      const result = value === null ? [] : held.map((i) => ({ metric: { series: String(i) }, value: [1, String(value)] }));
+      return Response.json({ status: "success", data: { resultType: "vector", result } });
+    }
     if (query.startsWith(AGE)) return state.age === "error" ? new Response("boom", { status: 500 }) : vector(state.age);
     if (query.startsWith(HISTORY)) {
       const oldest = isFar(query) ? state.far : state.near;
@@ -90,7 +103,7 @@ describe("the freshness probe", () => {
     // A store that takes its time over the probe, as a busy one does. A page
     // sends its reads together: the second must not run while the first waits.
     const sent: string[] = [];
-    const probes = [AGE, HISTORY, SCRAPE];
+    const probes = [AGE, HISTORY, SCRAPE, APART_AGE, APART_HISTORY];
     vi.stubGlobal("fetch", async (input: URL | string) => {
       const query = new URL(typeof input === "string" ? input : input.toString()).searchParams.get("query") ?? "";
       sent.push(query);
@@ -111,7 +124,9 @@ describe("the freshness probe", () => {
     expect([first.statusCode, second.statusCode, third.statusCode]).toEqual([200, 200, 200]);
     // One probe for the three of them: each of its reads sent once, and one
     // timer for the probes that follow.
-    for (const read of [(q: string) => q.startsWith(AGE), isNear, isFar, (q: string) => q.startsWith(SCRAPE)]) expect(sent.filter(read)).toHaveLength(1);
+    const isApartNear = (q: string): boolean => q.startsWith(APART_HISTORY) && !isApartFar(q);
+    for (const read of [(q: string) => q.startsWith(AGE), isNear, isFar, (q: string) => q.startsWith(SCRAPE), (q: string) => q.startsWith(APART_AGE), isApartNear, isApartFar])
+      expect(sent.filter(read)).toHaveLength(1);
     const probeTimers = timers.mock.calls.filter(([, ms]) => ms === config.prometheus.recorded.probeMs);
     timers.mockRestore();
     expect(probeTimers).toHaveLength(1);
@@ -240,6 +255,111 @@ describe("the freshness probe", () => {
   });
 });
 
+describe("the series probed apart", () => {
+  const DAY = 86_400;
+  /** The requests series fresh with 60 days of history; the series probed apart as `apart` says. */
+  const deep = (apart: StoreState["apart"]): StoreState => ({ age: 40, near: 2_635_000, far: 5_190_000, scrape: 15, apart });
+  // A raw read of the families they record, not a recorded name holding one.
+  const RAW_CACHE = /(?<![:\w])smartrouter_cache_(success|requests)_total[[{]/;
+  const RAW_CONSISTENCY = /(?<![:\w])smartrouter_consistency_failed_total[[{]/;
+  /** What the api read for a page, its probe's reads left out. */
+  const pageReads = (sent: string[]): string[] => sent.filter((q) => !q.startsWith(APART_AGE) && !q.startsWith(APART_HISTORY));
+
+  it("are read by name with every probe, and give each its own reading", async () => {
+    const sent = store(deep({ age: 50, near: 30 * DAY, far: null }));
+    app = await buildApp();
+    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    const ages = sent.filter((q) => q.startsWith(APART_AGE));
+    expect(ages).toHaveLength(1);
+    for (const name of RECORDED_PROBED_APART) {
+      expect(ages[0]).toContain(`timestamp(${name})`);
+      expect(recordedSeriesReadings()[name]).toEqual({ available: true, historySeconds: 30 * DAY });
+    }
+    expect(sent.filter((q) => q.startsWith(APART_HISTORY))).toHaveLength(2);
+  });
+
+  it("let a 14-day summary read the cache ratio and the consistency failures recorded where their history covers both windows", async () => {
+    const sent = store(deep({ age: 50, near: 29 * DAY, far: null }));
+    app = await buildApp();
+    const res = await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=14d" });
+    expect(res.statusCode).toBe(200);
+    for (const name of [RECORDED.cacheSuccess, RECORDED.cacheRequests, RECORDED.consistencyFailed]) {
+      expect(pageReads(sent).some((q) => q.includes(name) && q.includes("offset 1209600s"))).toBe(true);
+    }
+    expect(pageReads(sent).filter((q) => RAW_CACHE.test(q) || RAW_CONSISTENCY.test(q))).toEqual([]);
+    // The ratio's denominator is the primary tier's lookups, as the raw read's is.
+    expect(pageReads(sent).some((q) => q.includes(`${RECORDED.cacheRequests}{cache_tier="primary"}`))).toBe(true);
+  });
+
+  it("count the older stretch only when the newer one is full", async () => {
+    store(deep({ age: 50, near: 20 * DAY, far: 50 * DAY }));
+    app = await buildApp();
+    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    expect(recordedSeriesReadings()[RECORDED.cacheRequests]?.historySeconds).toBe(20 * DAY);
+    await app.close();
+    vi.unstubAllGlobals();
+    store(deep({ age: 50, near: 30 * DAY + 40_000, far: 50 * DAY }));
+    app = await buildApp();
+    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    expect(recordedSeriesReadings()[RECORDED.cacheRequests]?.historySeconds).toBe(50 * DAY);
+  });
+
+  it("are read raw while their own history is short, however far the requests series reach", async () => {
+    const sent = store(deep({ age: 50, near: 2 * DAY, far: null }));
+    app = await buildApp();
+    await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=14d" });
+    expect(recordedReadsFor("14d", 2)).toBe(true);
+    expect(pageReads(sent).some((q) => q.includes(RECORDED.cacheSuccess))).toBe(false);
+    expect(pageReads(sent).some((q) => RAW_CACHE.test(q))).toBe(true);
+    expect(pageReads(sent).some((q) => RAW_CONSISTENCY.test(q))).toBe(true);
+    // A day and the day before fit in two days of history.
+    sent.length = 0;
+    await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=1d" });
+    expect(pageReads(sent).some((q) => q.includes(RECORDED.cacheSuccess) && q.includes("offset 86400s"))).toBe(true);
+    expect(pageReads(sent).filter((q) => RAW_CACHE.test(q))).toEqual([]);
+  });
+
+  it("read a name the store does not hold raw, and the others recorded", async () => {
+    const consistency = RECORDED_PROBED_APART.indexOf(RECORDED.consistencyFailed);
+    const sent = store(deep({ age: 50, near: 30 * DAY, far: null, missing: [consistency] }));
+    app = await buildApp();
+    await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=1d" });
+    expect(recordedSeriesReadings()[RECORDED.consistencyFailed]).toEqual({ available: false, historySeconds: null });
+    expect(pageReads(sent).some((q) => RAW_CONSISTENCY.test(q))).toBe(true);
+    expect(pageReads(sent).some((q) => q.includes(RECORDED.consistencyFailed))).toBe(false);
+    expect(pageReads(sent).some((q) => q.includes(RECORDED.cacheSuccess))).toBe(true);
+  });
+
+  it("are read raw when their newest sample is stale or the store does not answer", async () => {
+    for (const age of [900, "error"] as const) {
+      const sent = store(deep({ age, near: 30 * DAY, far: null }));
+      app = await buildApp();
+      await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=1d" });
+      for (const name of RECORDED_PROBED_APART) expect(recordedSeriesReadings()[name]?.available).toBe(false);
+      expect(pageReads(sent).some((q) => RAW_CACHE.test(q))).toBe(true);
+      expect(pageReads(sent).some((q) => q.includes(RECORDED.cacheSuccess))).toBe(false);
+      await app.close();
+      app = null;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("are read raw while the requests series are stale, however fresh they are", async () => {
+    const sent = store({ ...deep({ age: 50, near: 30 * DAY, far: null }), age: 900 });
+    app = await buildApp();
+    await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=1d" });
+    for (const name of RECORDED_PROBED_APART) expect(recordedSeriesReadings()[name]?.available).toBe(false);
+    expect(pageReads(sent).some((q) => q.includes(RECORDED.cacheSuccess))).toBe(false);
+  });
+
+  it("are each in the reads state", async () => {
+    store(deep({ age: 50, near: 3 * DAY, far: null }));
+    app = await buildApp();
+    const res = await app.inject({ method: "GET", url: "/api/metrics/reads" });
+    for (const name of RECORDED_PROBED_APART) expect(res.json().series[name]).toEqual({ available: true, ageSec: 50, historySec: 3 * DAY });
+  });
+});
+
 describe("the history reading", () => {
   /** A fresh module graph whose probe runs every `probeMs` and lets a history reading stand `historyMs`. */
   async function paced(probeMs: number, historyMs: number) {
@@ -314,6 +434,30 @@ describe("the history reading", () => {
     await vi.waitFor(() => expect(policy().historySeconds).toBe(2_000_000), { timeout: 3000, interval: 5 });
   });
 
+  it("of the series probed apart stands for an hour, a reading that found none too", async () => {
+    const isApart = (q: string): boolean => q.startsWith(APART_HISTORY);
+    const sent = store({ age: 40, near: 2_592_000, far: null, scrape: 15, apart: { age: 50, near: null, far: null } });
+    const { build } = await paced(15, HOUR);
+    app = await build();
+    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await probes(sent, 4);
+    expect(count(sent, (q) => q.startsWith(APART_AGE))).toBeGreaterThanOrEqual(5);
+    expect(count(sent, isApart)).toBe(2);
+  });
+
+  it("of the series probed apart is read again once it is older than the time it stands", async () => {
+    const state: StoreState = { age: 40, near: 2_592_000, far: null, scrape: 15, apart: { age: 50, near: 7200, far: null } };
+    const sent = store(state);
+    const { build } = await paced(15, 1);
+    app = await build();
+    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    const { recordedSeriesReadings: readings } = await import("@sr/shared");
+    expect(readings()[RECORDED.cacheRequests]?.historySeconds).toBe(7200);
+    state.apart!.near = 10_800;
+    await vi.waitFor(() => expect(readings()[RECORDED.cacheRequests]?.historySeconds).toBe(10_800), { timeout: 3000, interval: 5 });
+    expect(count(sent, (q) => q.startsWith(APART_HISTORY))).toBeGreaterThanOrEqual(4);
+  });
+
   it("is read again by the next probe when the store holds no sample yet", async () => {
     const state: StoreState = { age: 40, near: null, far: null, scrape: 15 };
     const sent = store(state);
@@ -379,6 +523,61 @@ describe("services under the policy", () => {
         }
       }
     }
+  });
+
+  /** Every series probed apart fresh with `historySeconds` of history. */
+  const apartReadings = (historySeconds: number) => Object.fromEntries(RECORDED_PROBED_APART.map((name) => [name, { available: true, historySeconds }]));
+  /** `capturing` that also answers range reads and finds every optional family present. */
+  function capturingAll() {
+    const c = capturing();
+    const prom = c.prom as unknown as Record<string, unknown>;
+    const scalar = prom.scalar as (expr: string) => Promise<number | null>;
+    prom.scalar = async (expr: string) => (expr.startsWith("count({__name__=") ? (c.queries.push(expr), 1) : scalar(expr));
+    prom.queryRangeOrNull = async (expr: string) => (c.queries.push(expr), []);
+    return c;
+  }
+
+  it("the roster's and the timeline's block polls and the cross-validation panel's failures read them at 1d and raw at 1h", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(2_592_000) });
+    const ROSTER_RAW = /sum by \(endpoint_id, spec\) \(increase\(rpc_endpoint_fetch_latest_(success|fails)\{/;
+    const TIMELINE_RAW = /sum by \(endpoint_id\) \(increase\(rpc_endpoint_fetch_latest_(success|fails)\{/;
+    for (const [window, recorded] of [["1d", true], ["1h", false]] as const) {
+      const { prom, queries } = capturingAll();
+      await new MetricsService(prom).upstreams("ETH1", window);
+      await new MetricsDetailService(prom).upstreamTimeline("ETH1", window);
+      await new MetricsDetailService(prom).crossValidation(window);
+      for (const name of [RECORDED.endpointPollsOk, RECORDED.endpointPollsFailed]) {
+        expect(queries.some((q) => q.startsWith("sum by (endpoint_id, spec) (sum_over_time(" + name))).toBe(recorded);
+        expect(queries.some((q) => q.startsWith("sum by (endpoint_id) (avg_over_time(" + name))).toBe(recorded);
+      }
+      expect(queries.some((q) => ROSTER_RAW.test(q))).toBe(!recorded);
+      expect(queries.some((q) => TIMELINE_RAW.test(q))).toBe(!recorded);
+      expect(queries.some((q) => q.includes(RECORDED.consistencyFailed))).toBe(recorded);
+    }
+  });
+
+  it("the hero's cache ratio and consistency failures read their previous window raw when the history covers the window alone", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(1.5 * 86_400) });
+    const { prom, queries } = capturingAll();
+    await new MetricsService(prom).dashboardSummary("1d");
+    for (const name of [RECORDED.cacheSuccess, RECORDED.consistencyFailed]) {
+      expect(queries.some((q) => q.includes(name) && !q.includes("offset"))).toBe(true);
+      expect(queries.some((q) => q.includes(name) && q.includes("offset"))).toBe(false);
+    }
+    expect(queries.some((q) => /(?<![:\w])smartrouter_cache_success_total\{?.*offset 86400s/.test(q))).toBe(true);
+    expect(queries.some((q) => /(?<![:\w])smartrouter_consistency_failed_total.*offset 86400s/.test(q))).toBe(true);
+  });
+
+  it("a read of a series probed apart needs its own reading, beside the requests series'", () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000 });
+    expect(recordedReadsFor("1d")).toBe(true);
+    expect(recordedReadsFor("1d", 1, [RECORDED.requests])).toBe(true);
+    expect(recordedReadsFor("1d", 1, [RECORDED.cacheRequests])).toBe(false);
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(86_400) });
+    expect(recordedReadsFor("1d", 1, [RECORDED.cacheRequests, RECORDED.cacheSuccess])).toBe(true);
+    expect(recordedReadsFor("1d", 2, [RECORDED.cacheRequests])).toBe(false);
+    setRecordedReads({ from: "3h", available: true, historySeconds: 3600, series: apartReadings(2_592_000) });
+    expect(recordedReadsFor("1d", 1, [RECORDED.cacheRequests])).toBe(false);
   });
 
   it("falls back to raw at 6h while the series are stale", async () => {

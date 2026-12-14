@@ -29,7 +29,7 @@
  * again, never wrong.
  */
 import { WINDOWS, type MetricWindow } from "../constants/windows.js";
-import { metricNames } from "./query-text.js";
+import { metricNames, type PromQL } from "./query-text.js";
 
 /** The ruler's evaluation interval. Coupled to `interval: 1m` in the rules file. */
 export const RECORDED_INTERVAL_SECONDS = 60;
@@ -73,9 +73,34 @@ export const RECORDED = metricNames({
   endpointRelays: "spec_endpoint:rpc_endpoint_total_relays_serviced:rate2m15s",
   /** Relays errored per upstream, by spec, router, endpoint_id. */
   endpointErrored: "spec_endpoint:rpc_endpoint_total_errored:rate2m15s",
+  /** Cache lookups, by spec, router, cache_tier. */
+  cacheRequests: "spec_router_tier:smartrouter_cache_requests_total:rate2m15s",
+  /** Cache lookups a cache answered, by spec, router, cache_tier. */
+  cacheSuccess: "spec_router_tier:smartrouter_cache_success_total:rate2m15s",
+  /** Consistency-enforced requests that failed, by spec, router. */
+  consistencyFailed: "spec_router:smartrouter_consistency_failed_total:rate2m15s",
+  /** Latest-block polls an upstream answered, by spec, router, endpoint_id. */
+  endpointPollsOk: "spec_endpoint:rpc_endpoint_fetch_latest_success:rate2m15s",
+  /** Latest-block polls an upstream failed, by spec, router, endpoint_id. */
+  endpointPollsFailed: "spec_endpoint:rpc_endpoint_fetch_latest_fails:rate2m15s",
 });
 
 const RECORDED_NAMES: ReadonlySet<string> = new Set(Object.values(RECORDED));
+
+/**
+ * The recorded series the api probes one by one. Each has its own freshness
+ * and history reading, and a read of one needs that reading as well as the
+ * requests series' that every recorded read needs: their rules evaluate in
+ * other groups, and their history does not reach as far back.
+ */
+export const RECORDED_PROBED_APART: readonly PromQL[] = [
+  RECORDED.cacheRequests,
+  RECORDED.cacheSuccess,
+  RECORDED.consistencyFailed,
+  RECORDED.endpointPollsOk,
+  RECORDED.endpointPollsFailed,
+];
+const PROBED_APART: ReadonlySet<string> = new Set(RECORDED_PROBED_APART);
 
 /** True for a recorded series name — the scope rewriter treats these as router series. */
 export function isRecordedMetric(name: string): boolean {
@@ -98,11 +123,28 @@ export interface RecordedReadsPolicy {
   historySeconds: number | null;
 }
 
-let policy: RecordedReadsPolicy = { from: null, available: false, historySeconds: null };
+/** One series probed apart: whether its newest sample is fresh, and how far back it reaches. */
+export interface RecordedSeriesReading {
+  available: boolean;
+  historySeconds: number | null;
+}
 
-/** Replace the policy. The api sets it at boot and on every freshness probe; tests reset it. */
-export function setRecordedReads(next: { from: MetricWindow | null; available: boolean; historySeconds?: number | null }): void {
+let policy: RecordedReadsPolicy = { from: null, available: false, historySeconds: null };
+let readings: Readonly<Record<string, RecordedSeriesReading>> = {};
+
+/**
+ * Replace the policy. The api sets it at boot and on every freshness probe;
+ * tests reset it. `series` holds the readings of `RECORDED_PROBED_APART`; a
+ * name without one is read raw.
+ */
+export function setRecordedReads(next: {
+  from: MetricWindow | null;
+  available: boolean;
+  historySeconds?: number | null;
+  series?: Readonly<Record<string, RecordedSeriesReading>>;
+}): void {
   policy = { from: next.from, available: next.available, historySeconds: next.historySeconds ?? null };
+  readings = { ...(next.series ?? {}) };
 }
 
 /** The current policy, as last set. */
@@ -110,13 +152,19 @@ export function recordedReadsPolicy(): RecordedReadsPolicy {
   return { ...policy };
 }
 
+/** The readings of the series probed apart, as last set. */
+export function recordedSeriesReadings(): Record<string, RecordedSeriesReading> {
+  return { ...readings };
+}
+
 /**
  * Whether a builder should read the recorded series for this window.
  * `spans` is how many windows of history the read needs: 1 for the window
- * itself, 2 when it also reads the window before (`offset`).
+ * itself, 2 when it also reads the window before (`offset`). `names` are the
+ * recorded series the read uses; one probed apart needs its own reading too.
  */
-export function recordedReadsFor(window: MetricWindow, spans = 1): boolean {
-  return recordedReadsReach(window, WINDOWS[window].rangeSeconds * spans);
+export function recordedReadsFor(window: MetricWindow, spans = 1, names: readonly string[] = []): boolean {
+  return recordedReadsReach(window, WINDOWS[window].rangeSeconds * spans, names);
 }
 
 /**
@@ -125,10 +173,15 @@ export function recordedReadsFor(window: MetricWindow, spans = 1): boolean {
  * number of windows - a series on a grid that ends up to a step before now,
  * whose first point sums the step before it.
  */
-export function recordedReadsReach(window: MetricWindow, seconds: number): boolean {
+export function recordedReadsReach(window: MetricWindow, seconds: number, names: readonly string[] = []): boolean {
   if (policy.from === null || !policy.available) return false;
   if (WINDOWS[window].rangeSeconds < WINDOWS[policy.from].rangeSeconds) return false;
-  return policy.historySeconds !== null && policy.historySeconds >= seconds;
+  if (policy.historySeconds === null || policy.historySeconds < seconds) return false;
+  return names.every((name) => {
+    if (!PROBED_APART.has(name)) return true;
+    const reading = readings[name];
+    return reading !== undefined && reading.available && reading.historySeconds !== null && reading.historySeconds >= seconds;
+  });
 }
 
 /**
@@ -144,8 +197,8 @@ export function recordedReadsReach(window: MetricWindow, seconds: number): boole
 export const RECORDED_CHART_FLOOR: MetricWindow = "12h";
 
 /** Whether a chart-series builder should read the recorded series for this window. */
-export function recordedSeriesFor(window: MetricWindow | undefined): boolean {
-  if (!window || !recordedReadsFor(window)) return false;
+export function recordedSeriesFor(window: MetricWindow | undefined, names: readonly string[] = []): boolean {
+  if (!window || !recordedReadsFor(window, 1, names)) return false;
   return WINDOWS[window].rangeSeconds >= WINDOWS[RECORDED_CHART_FLOOR].rangeSeconds;
 }
 
