@@ -31,6 +31,7 @@ import { askRoutes } from "./routes/ask.js";
 import { askInternalRoutes } from "./routes/ask-internal.js";
 import { installAskRuntime } from "./services/ask/runtime.js";
 import { crossValidationRecordRoutes } from "./routes/cross-validation-records.js";
+import { requestLogSerializers } from "./request-log.js";
 
 /**
  * `TRUST_PROXY` as a hop count, in the shape Fastify's types accept.
@@ -62,6 +63,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     logger: {
       level: config.logLevel,
       transport: config.isDev ? { target: "pino-pretty" } : undefined,
+      // `request completed` names the route and window (request-log.ts).
+      serializers: requestLogSerializers,
     },
   });
 
