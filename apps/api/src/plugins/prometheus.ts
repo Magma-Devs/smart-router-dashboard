@@ -102,8 +102,9 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
   // newest recorded sample is; past `recordedStaleMs` (or absent) every
   // builder reads raw again. Transitions are logged once, not every probe.
   // Armed by the first metrics request, never at boot — readiness must not
-  // hinge on the store — and that request waits for the one answer, so the
-  // first page a tenant opens already reads the way the policy says.
+  // hinge on the store — and every request that arrives before the first
+  // answer waits for it, so the first page a tenant opens already reads the
+  // way the policy says.
   const recorded = config.prometheus.recorded;
   let probeTimer: NodeJS.Timeout | null = null;
   let armed = false;
@@ -151,12 +152,19 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
     const windows = recordedWindows();
     return { from: pol.from, chartFloor: RECORDED_CHART_FLOOR, available: pol.available, reason, ageSec: lastProbe.ageSec, historySec: pol.historySeconds, scrapeSec: lastProbe.scrapeSec, probedAt: lastProbe.at, windows };
   });
-  const armRecordedReads = async (): Promise<void> => {
-    if (armed || !recorded.from) return;
-    armed = true;
-    await probe();
-    probeTimer = setInterval(() => void probe(), recorded.probeMs);
-    probeTimer.unref();
+  // One first probe for the process. A page sends its reads together, and one
+  // that ran ahead of the answer would read raw at any window: the policy
+  // starts unavailable.
+  let firstProbe: Promise<void> | null = null;
+  const armRecordedReads = (): Promise<void> => {
+    firstProbe ??= (async () => {
+      armed = true;
+      // A probe that throws leaves the policy where it stands; the timer still starts.
+      await probe().catch((err: unknown) => app.log.warn({ err }, "the first recorded-reads probe failed"));
+      probeTimer = setInterval(() => void probe(), recorded.probeMs);
+      probeTimer.unref();
+    })();
+    return firstProbe;
   };
   if (recorded.from) {
     setRecordedReads({ from: recorded.from, available: false });
@@ -168,7 +176,7 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
     setRecordedReads({ from: null, available: false });
   }
   app.addHook("preHandler", async (request) => {
-    if (!armed && request.url.startsWith("/api/metrics")) await armRecordedReads();
+    if (recorded.from && request.url.startsWith("/api/metrics")) await armRecordedReads();
   });
   app.addHook("onClose", async () => {
     if (probeTimer) clearInterval(probeTimer);

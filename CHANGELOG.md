@@ -5,6 +5,17 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.105.3]
+
+### Fixed
+
+- **The first page after the api starts reads the recorded series**
+  (MAG-6367). Every metrics request that arrives before the first answer of
+  the freshness probe waits for it. A page sends its reads together, and
+  only the first of them waited: the rest ran while the policy still said
+  "unavailable" and read the raw counters at any window, a 30-day read
+  included.
+
 ## [0.105.2]
 
 ### Fixed
