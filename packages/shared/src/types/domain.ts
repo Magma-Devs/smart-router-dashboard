@@ -1333,6 +1333,8 @@ export interface RecordedReadsState {
   scrapeSec: number | null;
   probedAt: string | null;
   windows: { recorded: MetricWindow[]; raw: MetricWindow[] };
+  /** Each recorded series probed apart: whether reads may use it, its newest sample's age and its history, seconds. */
+  series: Record<string, { available: boolean; ageSec: number | null; historySec: number | null }>;
 }
 
 /* ── Customer-reported incidents (POST /api/incidents) ──────────────────── */

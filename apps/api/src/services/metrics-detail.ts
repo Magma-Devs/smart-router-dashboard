@@ -52,6 +52,7 @@ import {
   qOptimizerScore,
   qPerUpstreamRpsExpr,
   qPerUpstreamFailedRpsExpr,
+  qConsistencyCaught,
   qPerEndpointPollsSeriesExpr,
   upstreamCellState,
   qPresence,
@@ -515,8 +516,8 @@ export class MetricsDetailService {
     const reads = await Promise.all([
       range((st) => qPerUpstreamRpsExpr(st, spec, window)),
       range((st) => qPerUpstreamFailedRpsExpr(st, spec, window)),
-      range((st) => qPerEndpointPollsSeriesExpr("ok", spec, st)),
-      range((st) => qPerEndpointPollsSeriesExpr("failed", spec, st)),
+      range((st) => qPerEndpointPollsSeriesExpr("ok", spec, st, window)),
+      range((st) => qPerEndpointPollsSeriesExpr("failed", spec, st, window)),
     ]);
     const kinds = ["rps", "failedRps", "pollsOk", "pollsFailed"] as const;
 
@@ -1065,11 +1066,7 @@ export class MetricsDetailService {
     // consistency_success_total counts checks that PASSED — never "caught".
     const [consTotal, consCaught] = await Promise.all([
       this.prom.scalar(promql`round(sum(increase(${ROUTER_METRICS.consistencyTotal}[${r}])))`),
-      consistencyFailedPresent
-        ? this.prom.scalar(
-            promql`round(sum(increase(${OPTIONAL_METRICS.consistencyFailedTotal}[${r}])))`,
-          )
-        : Promise.resolve(0),
+      consistencyFailedPresent ? this.prom.scalar(qConsistencyCaught(window)) : Promise.resolve(0),
     ]);
     const consistency = { total: consTotal ?? 0, caught: consCaught ?? 0 };
 

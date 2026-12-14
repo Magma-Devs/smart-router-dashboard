@@ -5,7 +5,7 @@ import { MetricsService } from "../services/metrics.js";
 import { MetricsDetailService } from "../services/metrics-detail.js";
 import { MetricsDashboardService } from "../services/metrics-dashboard.js";
 import { ConfigurationService } from "../services/configuration.js";
-import { RECORDED, RECORDED_CHART_FLOOR, ROUTER_METRICS, duration, promql, recordedReadsPolicy, recordedWindows, scrapeIntervalMatches, setRecordedReads, type RecordedReadsState } from "@sr/shared";
+import { RECORDED, RECORDED_CHART_FLOOR, RECORDED_PROBED_APART, ROUTER_METRICS, duration, joinPromQL, promql, promString, recordedReadsPolicy, recordedSeriesReadings, recordedWindows, scrapeIntervalMatches, setRecordedReads, type PromQL, type RecordedReadsState, type RecordedSeriesReading } from "@sr/shared";
 import { ROUTER_SCOPE_CANDIDATES, config, readMetricsScope } from "../config.js";
 
 /** Services bound to one router scope (or to the whole cluster when unset). */
@@ -19,11 +19,34 @@ export interface ScopedServices {
 const RECORDED_HISTORY_STRETCH = "30d" as const;
 const RECORDED_HISTORY_STRETCH_SEC = 30 * 86_400;
 
+/**
+ * One read of every series probed apart (`RECORDED_PROBED_APART`), each row
+ * labelled `series` with the name's index: `sample(name)` per name, joined
+ * by `or` and reduced per name by `by`.
+ */
+function apartRead(by: "max" | "min", sample: (name: PromQL) => PromQL): PromQL {
+  const each = RECORDED_PROBED_APART.map((name, i) => promql`label_replace(${sample(name)}, "series", ${promString(String(i))}, "", "")`);
+  return by === "max" ? promql`max by (series) (${joinPromQL(each, promql` or `)})` : promql`min by (series) (${joinPromQL(each, promql` or `)})`;
+}
+
+/** The value of each series probed apart in a per-`series` answer; an absent name is null. */
+function apartValues(rows: { metric: Record<string, string>; value: [number, string] }[]): Record<string, number | null> {
+  const out: Record<string, number | null> = {};
+  RECORDED_PROBED_APART.forEach((name, i) => {
+    const row = rows.find((r) => r.metric.series === String(i));
+    const n = row ? Number(row.value[1]) : NaN;
+    out[name] = Number.isFinite(n) ? n : null;
+  });
+  return out;
+}
+
 /** What the last freshness probe saw. */
 interface RecordedReadsProbe {
   at: string | null;
   ageSec: number | null;
   historySec: number | null;
+  /** Each series probed apart: how old its newest sample is, seconds; null when it has none. */
+  seriesAgeSec: Record<string, number | null>;
   /** Sample spacing of the densest raw router series, seconds; null when the store has none. */
   scrapeSec: number | null;
   /** The newest recorded sample is under the stale limit. */
@@ -112,7 +135,7 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
   const recorded = config.prometheus.recorded;
   let probeTimer: NodeJS.Timeout | null = null;
   let armed = false;
-  let lastProbe: RecordedReadsProbe = { at: null, ageSec: null, historySec: null, scrapeSec: null, fresh: false, scrapeOk: true };
+  let lastProbe: RecordedReadsProbe = { at: null, ageSec: null, historySec: null, seriesAgeSec: {}, scrapeSec: null, fresh: false, scrapeOk: true };
   // How far back the oldest recorded sample is, looked for in two stretches,
   // each inside the span the store lets one read cover. The older stretch
   // counts only when the newer one is full, so a gap between them is not
@@ -133,6 +156,30 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
     if (near === null) return null;
     return far !== null && near >= RECORDED_HISTORY_STRETCH_SEC ? Math.max(near, far) : near;
   };
+  // The same, for each series probed apart, in one read per stretch: each
+  // name's oldest sample, null for a name with none. Undefined when the store
+  // did not answer either read.
+  const readApartHistory = async (): Promise<Record<string, number | null> | undefined> => {
+    const at = Date.now() / 1000;
+    const stretch = duration(recorded.historyLookback);
+    const oldest = (offset: PromQL) =>
+      prom
+        .queryAtOrNull(promql`time() - ${apartRead("min", (name) => promql`min_over_time(timestamp(${name})[${stretch}:1h]${offset})`)}`, at)
+        .then((rows) => (rows === null ? undefined : apartValues(rows)), () => undefined);
+    const [near, far] = await Promise.all([oldest(promql``), oldest(promql` offset ${duration(RECORDED_HISTORY_STRETCH)}`)]);
+    if (near === undefined || far === undefined) return undefined;
+    const out: Record<string, number | null> = {};
+    for (const name of RECORDED_PROBED_APART) {
+      const n = near[name] ?? null;
+      const f = far[name] ?? null;
+      out[name] = n === null ? null : f !== null && n >= RECORDED_HISTORY_STRETCH_SEC ? Math.max(n, f) : n;
+    }
+    return out;
+  };
+  // Their history reading stands for `historyMs` whatever it found: a family
+  // a store never exports (no cache, no failed consistency check) is read
+  // again an hour later, not with every probe.
+  let apartHistory: { at: number; seconds: Record<string, number | null> } | null = null;
   // The last history reading. One that found samples stands for `historyMs`,
   // and past that until the store answers a new one: the oldest sample only
   // grows older while the series stay fresh, which the probe below checks
@@ -146,21 +193,36 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
     // 15-second scrape and is phase-biased for any other. A store that
     // cannot answer the first is a store without fresh series.
     const due = historyReading === null || historyReading.seconds === null || Date.now() - historyReading.at >= recorded.historyMs;
-    const [ageSec, read, scrapeSec] = await Promise.all([
+    const apartDue = apartHistory === null || Date.now() - apartHistory.at >= recorded.historyMs;
+    const [ageSec, read, scrapeSec, seriesAgeSec, apartHistoryRead] = await Promise.all([
       prom.scalar(promql`time() - max(timestamp(${RECORDED.requests}))`).catch(() => null),
       due ? readHistory() : undefined,
       prom.scalar(promql`600 / max(count_over_time(${ROUTER_METRICS.requestsTotal}[10m]))`).catch(() => null),
+      prom
+        .query(promql`time() - ${apartRead("max", (name) => promql`timestamp(${name})`)}`)
+        .then(apartValues, () => apartValues([])),
+      apartDue ? readApartHistory() : undefined,
     ]);
     if (read !== undefined) historyReading = { at: Date.now(), seconds: read };
+    if (apartHistoryRead !== undefined) apartHistory = { at: Date.now(), seconds: apartHistoryRead };
     const historySec = historyReading?.seconds ?? null;
     const fresh = ageSec !== null && Number.isFinite(ageSec) && ageSec * 1000 <= recorded.staleMs;
     // No router series at all is not a wrong interval — there is nothing to be wrong about yet.
     const scrapeOk = scrapeSec === null || !Number.isFinite(scrapeSec) || scrapeIntervalMatches(scrapeSec);
     const available = fresh && scrapeOk;
     const history = available && historySec !== null && Number.isFinite(historySec) ? Math.max(0, Math.floor(historySec)) : null;
+    // A series probed apart is read where the probe allows recorded reads at
+    // all and its own newest sample is fresh.
+    const series: Record<string, RecordedSeriesReading> = {};
+    for (const name of RECORDED_PROBED_APART) {
+      const age = seriesAgeSec[name] ?? null;
+      const own = available && age !== null && age * 1000 <= recorded.staleMs;
+      const seconds = apartHistory?.seconds[name] ?? null;
+      series[name] = { available: own, historySeconds: own && seconds !== null ? Math.max(0, Math.floor(seconds)) : null };
+    }
     const was = recordedReadsPolicy();
-    setRecordedReads({ from, available, historySeconds: history });
-    lastProbe = { at: new Date().toISOString(), ageSec, historySec: history, scrapeSec, fresh, scrapeOk };
+    setRecordedReads({ from, available, historySeconds: history, series });
+    lastProbe = { at: new Date().toISOString(), ageSec, historySec: history, seriesAgeSec, scrapeSec, fresh, scrapeOk };
     if (available && !was.available) {
       app.log.info({ ageSec, historySec: history, scrapeSec, from }, `recorded series are fresh — windows of ${from} and up read them where the history covers the window`);
     } else if (!available && was.available) {
@@ -181,7 +243,14 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
         : !lastProbe.scrapeOk ? "scrape"
         : "fresh";
     const windows = recordedWindows();
-    return { from: pol.from, chartFloor: RECORDED_CHART_FLOOR, available: pol.available, reason, ageSec: lastProbe.ageSec, historySec: pol.historySeconds, scrapeSec: lastProbe.scrapeSec, probedAt: lastProbe.at, windows };
+    const readings = recordedSeriesReadings();
+    const series = Object.fromEntries(
+      RECORDED_PROBED_APART.map((name) => [
+        name,
+        { available: readings[name]?.available ?? false, ageSec: lastProbe.seriesAgeSec[name] ?? null, historySec: readings[name]?.historySeconds ?? null },
+      ]),
+    );
+    return { from: pol.from, chartFloor: RECORDED_CHART_FLOOR, available: pol.available, reason, ageSec: lastProbe.ageSec, historySec: pol.historySeconds, scrapeSec: lastProbe.scrapeSec, probedAt: lastProbe.at, windows, series };
   });
   // One first probe for the process. A page sends its reads together, and one
   // that ran ahead of the answer would read raw at any window: the policy

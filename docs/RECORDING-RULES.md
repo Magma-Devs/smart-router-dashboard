@@ -25,6 +25,13 @@ are about 650 series and the same read is a fraction of that.
 | `spec_router_method:smartrouter_requests_total:rate2m15s`, `…_success_total:rate2m15s`, `…_read_total:rate2m15s` | `method` | the methods tab, errors by method |
 | `spec_endpoint_le:rpc_endpoint_end_to_end_latency_milliseconds_bucket:rate2m15s` | `endpoint_id, le` | upstream latency panels |
 | `spec_endpoint:rpc_endpoint_total_relays_serviced:rate2m15s`, `…_errored:rate2m15s` | `endpoint_id` | roster volume |
+| `spec_router_tier:smartrouter_cache_requests_total:rate2m15s`, `…_success_total:rate2m15s` | `cache_tier` | the cache ratio on the Metrics page's hero |
+| `spec_router:smartrouter_consistency_failed_total:rate2m15s` | — | Consistency caught, on the cross-validation card |
+| `spec_endpoint:rpc_endpoint_fetch_latest_success:rate2m15s`, `…_fails:rate2m15s` | `endpoint_id` | the block polls of the upstream roster and the Availability blocks |
+
+The last five arrived after the others, so the api asks after each of them on
+its own (below): a store that has the first rules and not these reads these
+three counts raw and everything else recorded.
 
 The dashboard then reads a window total as `sum_over_time(rule[W]) * 60`, a
 ratio as the ratio of two such sums, a quantile as `histogram_quantile` over
@@ -89,6 +96,14 @@ answer says:
 
 `GET /api/metrics/reads` reports which case the deployment is in and which
 windows read recorded series right now.
+
+The cache, consistency and block-poll series (the last five rows of the table)
+are probed apart: the newest sample of each one once a minute, its oldest once
+an hour, on the same grid. A read of one of them goes recorded only when the
+case above is the last one and that series is itself fresh and holds the
+window, twice over for the window before; otherwise that read stays raw and
+the rest of the page does not change. The reads route lists each one under
+`series` with its age and its history.
 
 The probe sees the newest and the oldest sample, not the minutes between:
 a minute the ruler did not evaluate (the store restarting, say) has no
@@ -167,9 +182,9 @@ series carry them; a collector that names the router differently needs the
 # needs W = 2 × 60 s + that interval, and the dashboard reads raw there.
 #
 # What stays raw on purpose: gauges (health, scores, tips, in-flight), the small
-# counter families (consistency, retries, node errors, classified errors, cache,
-# cross-validation — a few hundred series at most, cheap at any window), and the
-# per-method latency quantile (near raw cardinality, always read for one chain).
+# counter families (retries, node errors, classified errors, cross-validation —
+# a few hundred series at most, cheap at any window), and the per-method latency
+# quantile (near raw cardinality, always read for one chain).
 #
 # The `:rate2m15s` suffix is the second generation. The first (`:rate2m`,
 # 2026-10-15) carried the phase bias above; its samples stay in the stores as
@@ -219,6 +234,25 @@ groups:
         expr: sum by (cluster, chain, spec, router, endpoint_id) (rate(rpc_endpoint_total_relays_serviced[2m15s]))
       - record: spec_endpoint:rpc_endpoint_total_errored:rate2m15s
         expr: sum by (cluster, chain, spec, router, endpoint_id) (rate(rpc_endpoint_total_errored[2m15s]))
+      # The router's latest-block polls of each upstream, answered and failed:
+      # the roster's and the Availability blocks' polls. Zero on both is "not
+      # polled", not healthy.
+      - record: spec_endpoint:rpc_endpoint_fetch_latest_success:rate2m15s
+        expr: sum by (cluster, chain, spec, router, endpoint_id) (rate(rpc_endpoint_fetch_latest_success[2m15s]))
+      - record: spec_endpoint:rpc_endpoint_fetch_latest_fails:rate2m15s
+        expr: sum by (cluster, chain, spec, router, endpoint_id) (rate(rpc_endpoint_fetch_latest_fails[2m15s]))
+
+  - name: smartrouter-small-counters
+    interval: 1m
+    rules:
+      # The cache ratio: the successes over the primary tier's lookups.
+      - record: spec_router_tier:smartrouter_cache_requests_total:rate2m15s
+        expr: sum by (cluster, chain, spec, router, cache_tier) (rate(smartrouter_cache_requests_total[2m15s]))
+      - record: spec_router_tier:smartrouter_cache_success_total:rate2m15s
+        expr: sum by (cluster, chain, spec, router, cache_tier) (rate(smartrouter_cache_success_total[2m15s]))
+      # Consistency-enforced requests that failed, methods and interfaces summed.
+      - record: spec_router:smartrouter_consistency_failed_total:rate2m15s
+        expr: sum by (cluster, chain, spec, router) (rate(smartrouter_consistency_failed_total[2m15s]))
 ```
 
 ## Backfilling

@@ -17,6 +17,7 @@ import {
   qClientRequestsTotal,
   qClientRps,
   qClientRpsSeriesExpr,
+  qCacheOffload,
   qConsistencyCaught,
   qErrorsBy,
   qEndpointRelaysBySpec,
@@ -219,16 +220,6 @@ export class MetricsService {
       const [value, p] = await Promise.all([this.prom.scalar(cur), this.prom.scalar(prior)]);
       return { value, prior: p };
     };
-    // Answers a cache served, on either tier, over the lookups on the router's
-    // own cache: a secondary hit follows a primary miss of the same request,
-    // so the primary's lookups are the denominator. `offset` reads the window before.
-    const cacheOffload = (offset?: PromQL): PromQL => {
-      const o = offset ? promql` offset ${offset}` : promql``;
-      const inc = (metric: PromQL, tier?: string) =>
-        promql`sum(increase(${metric}${selector({ spec, cache_tier: tier })}[${r}]${o}))`;
-      return promql`${inc(OPTIONAL_METRICS.cacheSuccessTotal)} / ${inc(OPTIONAL_METRICS.cacheRequestsTotal, "primary")}`;
-    };
-
     const [
       retriesPresent,
       cachePresent,
@@ -259,7 +250,7 @@ export class MetricsService {
       kpi(qConsistencyCaught(window, undefined, spec), qConsistencyCaught(window, r, spec)),
       // Counted as the Errors tab's retry cards count it, births included.
       kpi(qRetriesTotal("recovered", window, spec), qRetriesTotal("recovered", window, spec, r)),
-      kpi(cacheOffload(), cacheOffload(r)),
+      kpi(qCacheOffload(window, spec), qCacheOffload(window, spec, r)),
       this.listSpecs(),
       // The blocked gauge carries {spec, apiInterface, provider_address} for
       // every configured provider, so it scopes exactly like the KPIs above —

@@ -280,7 +280,10 @@ describe("METRICS_SCOPE_LABEL / METRICS_SCOPE_VALUE (deployment scope)", () => {
 
     // The hero cards read the cache hit rate once its presence probe answers.
     expect((await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary" })).statusCode).toBe(200);
-    const cacheReads = sent.filter((q) => q.includes("smartrouter_cache_success_total") && !q.includes("__name__"));
+    // The recorded-reads probes name the cache series too and ask the whole store, on purpose.
+    const cacheReads = sent.filter(
+      (q) => q.includes("smartrouter_cache_success_total") && !q.includes("__name__") && !q.startsWith("time() - "),
+    );
     expect(cacheReads.length).toBeGreaterThan(0);
     for (const q of cacheReads) {
       expect(q).not.toMatch(/smartrouter_cache_(?:success|requests)_total(?!\{zone="eu-west")/);
@@ -444,7 +447,10 @@ describe("ROUTER_SCOPE_LABEL left unset (MAG-4303)", () => {
 
     const res = await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?router=eth-router" });
     expect(res.statusCode).toBe(200);
-    const cacheReads = sent.filter((q) => q.includes("smartrouter_cache_success_total") && !q.includes("__name__"));
+    // The recorded-reads probes name the cache series too and ask the whole store, on purpose.
+    const cacheReads = sent.filter(
+      (q) => q.includes("smartrouter_cache_success_total") && !q.includes("__name__") && !q.startsWith("time() - "),
+    );
     expect(cacheReads.length).toBeGreaterThan(0);
     for (const q of cacheReads) {
       expect(q).not.toMatch(/smartrouter_cache_(?:success|requests)_total(?!\{service="eth-router")/);
