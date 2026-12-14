@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.106.0]
+
+### Added
+
+- **The api's `request completed` log line names the route and the window**
+  (MAG-6378). Its `res` reads `{"statusCode":200,"route":"api/metrics/dashboard-summary","window":"14d"}`
+  beside `responseTime`, so a log store can say how long each page's reads
+  take. The route is the template Fastify matched, without its leading slash,
+  so a collector that masks absolute paths in log lines leaves it whole; a
+  request no route matched names none. The window is named only when it is
+  one the api reads, with `24h` read as `1d`.
+
 ## [0.105.4]
 
 ### Changed
