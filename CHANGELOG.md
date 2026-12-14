@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.105.2]
+
+### Fixed
+
+- **The chain catalogs match lava-specs `main` again (MAG-6374).** lava-specs
+  #294 declares `scantxoutset` on Bitcoin testnet3 (BTCT) and #293 declares
+  `getaddressutxos` on Zcash testnet (ZCASHT). Try it lists each on its
+  chain. Both take an argument, so neither has a ready command. Bitcoin
+  testnet4 (BTCT4) keeps the list it had, as its own entry.
+
+  297 chains, 255 with an explorer, 207 primaries linking a height.
+
 ## [0.105.1]
 
 ### Fixed
