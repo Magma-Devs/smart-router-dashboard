@@ -15,6 +15,10 @@ export interface ScopedServices {
   metricsDashboard: MetricsDashboardService;
 }
 
+/** How far behind now the history probe's older stretch ends: the widest window. */
+const RECORDED_HISTORY_STRETCH = "30d" as const;
+const RECORDED_HISTORY_STRETCH_SEC = 30 * 86_400;
+
 /** What the last freshness probe saw. */
 interface RecordedReadsProbe {
   at: string | null;
@@ -109,19 +113,46 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
   let probeTimer: NodeJS.Timeout | null = null;
   let armed = false;
   let lastProbe: RecordedReadsProbe = { at: null, ageSec: null, historySec: null, scrapeSec: null, fresh: false, scrapeOk: true };
+  // How far back the oldest recorded sample is, looked for in two stretches,
+  // each inside the span the store lets one read cover. The older stretch
+  // counts only when the newer one is full, so a gap between them is not
+  // read as history. Undefined when the store did not answer either read.
+  const readHistory = async (): Promise<number | null | undefined> => {
+    const at = Date.now() / 1000;
+    const stretch = duration(recorded.historyLookback);
+    const oldest = (rows: { value: [number, string] }[] | null): number | null | undefined => {
+      if (rows === null) return undefined;
+      const n = Number(rows[0]?.value[1]);
+      return rows[0] && Number.isFinite(n) ? n : null;
+    };
+    const [near, far] = await Promise.all([
+      prom.queryAtOrNull(promql`time() - min(min_over_time(timestamp(${RECORDED.requests})[${stretch}:1h]))`, at).then(oldest, () => undefined),
+      prom.queryAtOrNull(promql`time() - min(min_over_time(timestamp(${RECORDED.requests})[${stretch}:1h] offset ${duration(RECORDED_HISTORY_STRETCH)}))`, at).then(oldest, () => undefined),
+    ]);
+    if (near === undefined || far === undefined) return undefined;
+    if (near === null) return null;
+    return far !== null && near >= RECORDED_HISTORY_STRETCH_SEC ? Math.max(near, far) : near;
+  };
+  // The last history reading. One that found samples stands for `historyMs`,
+  // and past that until the store answers a new one: the oldest sample only
+  // grows older while the series stay fresh, which the probe below checks
+  // every time. One that found none is read again by the next probe.
+  let historyReading: { at: number; seconds: number | null } | null = null;
   const probe = async (): Promise<void> => {
     const from = recorded.from;
     if (!from) return;
-    // Three cheap reads: how old the newest recorded sample is, how far
-    // back the oldest one within the widest window reaches, and how far
-    // apart the raw router samples are — the rules' 2m15s window counts
-    // exactly for a 15-second scrape and is phase-biased for any other. A
-    // store that cannot answer the first is a store without fresh series.
-    const [ageSec, historySec, scrapeSec] = await Promise.all([
+    // How old the newest recorded sample is, and how far apart the raw
+    // router samples are — the rules' 2m15s window counts exactly for a
+    // 15-second scrape and is phase-biased for any other. A store that
+    // cannot answer the first is a store without fresh series.
+    const due = historyReading === null || historyReading.seconds === null || Date.now() - historyReading.at >= recorded.historyMs;
+    const [ageSec, read, scrapeSec] = await Promise.all([
       prom.scalar(promql`time() - max(timestamp(${RECORDED.requests}))`).catch(() => null),
-      prom.scalar(promql`time() - min(min_over_time(timestamp(${RECORDED.requests})[${duration(recorded.historyLookback)}:1h]))`).catch(() => null),
+      due ? readHistory() : undefined,
       prom.scalar(promql`600 / max(count_over_time(${ROUTER_METRICS.requestsTotal}[10m]))`).catch(() => null),
     ]);
+    if (read !== undefined) historyReading = { at: Date.now(), seconds: read };
+    const historySec = historyReading?.seconds ?? null;
     const fresh = ageSec !== null && Number.isFinite(ageSec) && ageSec * 1000 <= recorded.staleMs;
     // No router series at all is not a wrong interval — there is nothing to be wrong about yet.
     const scrapeOk = scrapeSec === null || !Number.isFinite(scrapeSec) || scrapeIntervalMatches(scrapeSec);
