@@ -67,6 +67,44 @@ describe("the freshness probe", () => {
     expect(sent.findIndex((q) => q.startsWith("count by (spec)"))).toBeGreaterThan(probeAt);
   });
 
+  it("holds every request that arrives before the first answer, so none reads ahead of the policy", async () => {
+    // A store that takes its time over the probe, as a busy one does. A page
+    // sends its reads together: the second must not run while the first waits.
+    const sent: string[] = [];
+    const probes = ["time() - max(timestamp(", "time() - min(min_over_time(timestamp(", "600 / max(count_over_time("];
+    vi.stubGlobal("fetch", async (input: URL | string) => {
+      const query = new URL(typeof input === "string" ? input : input.toString()).searchParams.get("query") ?? "";
+      sent.push(query);
+      const value = query.startsWith(probes[0]!) ? "40" : query.startsWith(probes[1]!) ? "2592000" : query.startsWith(probes[2]!) ? "15" : null;
+      if (value === null) return Response.json({ status: "success", data: { resultType: "vector", result: [] } });
+      await new Promise((done) => setTimeout(done, 60));
+      sent.push("<probe answered>");
+      return Response.json({ status: "success", data: { resultType: "vector", result: [{ metric: {}, value: [1, value] }] } });
+    });
+    app = await buildApp();
+    await app.ready();
+    const timers = vi.spyOn(globalThis, "setInterval");
+    const [first, second, third] = await Promise.all([
+      app.inject({ method: "GET", url: "/api/metrics/specs" }),
+      app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=1d" }),
+      app.inject({ method: "GET", url: "/api/metrics/routers-rollup?window=3d" }),
+    ]);
+    expect([first.statusCode, second.statusCode, third.statusCode]).toEqual([200, 200, 200]);
+    // One probe for the three of them: its three reads sent once each, and one
+    // timer for the probes that follow.
+    for (const probe of probes) expect(sent.filter((q) => q.startsWith(probe))).toHaveLength(1);
+    const probeTimers = timers.mock.calls.filter(([, ms]) => ms === config.prometheus.recorded.probeMs);
+    timers.mockRestore();
+    expect(probeTimers).toHaveLength(1);
+    const answered = sent.lastIndexOf("<probe answered>");
+    const reads = sent.map((q, at) => ({ q, at })).filter(({ q }) => q !== "<probe answered>" && !probes.some((probe) => q.startsWith(probe)));
+    expect(reads.length).toBeGreaterThan(2);
+    expect(reads.filter(({ at }) => at < answered).map(({ q }) => q)).toEqual([]);
+    // And what they read is what the policy says for a day and for three.
+    expect(reads.some(({ q }) => q.includes(RECORDED.requests))).toBe(true);
+    expect(recordedReadsPolicy()).toEqual({ from: "3h", available: true, historySeconds: 2_592_000 });
+  });
+
   it("looks for the oldest sample past a 30-day read's first stretch, and inside the store's 31-day span", async () => {
     const sent = mockStore(40);
     app = await buildApp();
