@@ -5,6 +5,20 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.1]
+
+### Changed
+
+- **The chain catalogs match lava-specs `main`** (MAG-6439). Four chains list
+  a different set of methods in Try it. Celestia and Juno take the Cosmos SDK
+  query set their specs now import (59 and 62 entries added, 56 and 34
+  removed, on REST and gRPC). Fetch.ai gains the circuit, epochs, nft and
+  protocolpool queries (32 entries). Filecoin gains 21 `Filecoin.*` methods
+  and lists four `trace_*` methods as regular ones; its debug and trace
+  add-on tiers and `ChainExport` are gone.
+
+295 chains, 253 with an explorer, 205 primaries linking a height.
+
 ## [0.107.0]
 
 ### Added
