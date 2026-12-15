@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.0]
+
+### Changed
+
+- **The Overview drops the "Downtime avoided" card.** Five cards remain, in
+  one row on a wide screen. `GET /api/metrics/downtime-avoided` stays as a
+  read surface with no web consumer.
+- **"Requests answered" shows two decimals, rounded down**: 99.992% reads
+  99.99%. While any request failed it reads 99.99% at most, never 100%;
+  it used to add decimals (up to five) or say "under 100%".
+- **Setup opens on "By router"** instead of "By chain".
+
 ## [0.106.2]
 
 ### Changed

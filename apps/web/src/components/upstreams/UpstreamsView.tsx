@@ -245,7 +245,7 @@ export function UpstreamsView() {
      question people open this page with. The router grouping - the endpoints
      a router publishes, the address to dial - and the upstream grouping answer
      the follow-up questions off the same config. */
-  const [groupBy, setGroupBy] = useState<GroupBy>("chain");
+  const [groupBy, setGroupBy] = useState<GroupBy>("router");
   const [newChainCtas, setNewChainCtas] = useState<{ chainId: string; upstreamName: string }[]>([]);
 
   const routers = useMemo(() => config.data?.routers ?? [], [config.data]);
