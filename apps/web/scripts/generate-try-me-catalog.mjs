@@ -265,6 +265,12 @@ const JSONRPC_HINTS = [
   // Filecoin
   { m: "Filecoin.ChainHead", p: "[]", d: "Returns the current head of the chain." },
   { m: "Filecoin.Version", p: "[]", d: "Returns the node version." },
+  // Sent to api.node.glif.io on 2026-12-15 and answered. The F3 reads it does
+  // not serve (F3GetManifest, F3GetProgress, F3IsRunning,
+  // F3ListParticipants) get no example.
+  { m: "Filecoin.ChainGetFinalizedTipSet", p: "[]", d: "Returns the latest finalized tipset." },
+  { m: "Filecoin.EthBaseFee", p: "[]", d: "Returns the base fee, in attoFIL." },
+  { m: "Filecoin.F3GetLatestCertificate", p: "[]", d: "Returns the latest F3 finality certificate." },
   // Polkadot / Substrate (relay chains, asset hubs, and the parachains whose
   // base surface is substrate — Hydration, Bittensor, Enjin, Polymesh)
   { m: "chain_getBlock", p: "[]", d: "Returns the latest block." },
@@ -613,6 +619,28 @@ const REST_HINTS = [
   { m: "/injective/exchange/v2/balances_with_balance_holds", unserved: true, d: "Returns every balance on the exchange. The answer is over 34 MB, past the public gateway's 10 MB limit.", only: ["INJECTIVE"] },
   { m: "/injective/exchange/v2/exchange/exchangeBalances", unserved: true, d: "Returns every balance on the exchange. The answer is over 34 MB, past the public gateway's 10 MB limit.", only: ["INJECTIVE"] },
   { m: "/injective/exchange/v2/module_state", unserved: true, d: "Returns the exchange module's whole state. Injective's public endpoints refuse it.", only: ["INJECTIVE"] },
+  // Declared through COSMOSSDK50, and 501 on three public nodes of each chain
+  // on 2026-12-15, with the parameter as without it.
+  { m: "/cosmos/bank/v1beta1/denom_owners_by_query", unserved: true, d: "Returns the holders of a denom. Not served here: the chain's nodes answer 501.", only: ["KAVA", "SEI"] },
+  { m: "/cosmos/bank/v1beta1/denoms_metadata_by_query_string", unserved: true, d: "Returns a denom's metadata. Not served here: the chain's nodes answer 501.", only: ["KAVA", "SEI"] },
+  { m: "/cosmos/nft/v1beta1/nfts", unserved: true, d: "Returns the NFTs of a class or an owner. Not served here: the chain's nodes answer 501.", only: ["SEI"] },
+  // Cosmos SDK queries whose argument is a query parameter, so the path shows
+  // none. Sent bare on 2026-12-15 and refused: the bank two on nine chains, the
+  // epoch on Akash and Fetch.ai, the NFT list on Fetch.ai.
+  { m: "/cosmos/bank/v1beta1/denom_owners_by_query", needs: true, d: "Returns the holders of a denom — append ?denom=<denom>." },
+  { m: "/cosmos/bank/v1beta1/denoms_metadata_by_query_string", needs: true, d: "Returns a denom's metadata — append ?denom=<denom>." },
+  { m: "/cosmos/epochs/v1beta1/current_epoch", needs: true, d: "Returns an epoch's current number — append ?identifier=<identifier>, one that /cosmos/epochs/v1beta1/epochs lists." },
+  { m: "/cosmos/nft/v1beta1/nfts", needs: true, d: "Returns the NFTs of a class or an owner — append ?class_id=<class id> or ?owner=<address>." },
+  // Declared through COSMOSSDK50, and 501 on two public nodes of each chain
+  // on 2026-12-15: neither runs the module.
+  { m: "/cosmos/staking/v1beta1/last_tokenize_share_record_id", unserved: true, d: "Returns the id of the last tokenized share record. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
+  { m: "/cosmos/staking/v1beta1/tokenize_share_records", unserved: true, d: "Returns every tokenized share record. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
+  { m: "/cosmos/staking/v1beta1/total_liquid_staked", unserved: true, d: "Returns the total of liquid staked tokens. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
+  { m: "/cosmos/staking/v1beta1/total_tokenize_shared_assets", unserved: true, d: "Returns the total of tokenized staked assets. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
+  { m: "/ibc/apps/fee/v1/fee_enabled", unserved: true, d: "Returns the channels with relayer fees on. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
+  { m: "/ibc/apps/fee/v1/incentivized_packets", unserved: true, d: "Returns the packets that carry a relayer fee. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
+  { m: "/ibc/apps/packetforward/v1/params", unserved: true, d: "Returns the packet forwarding parameters. Not served here: the chain's nodes answer 501.", only: ["JUN1", "JUNT1"] },
+  { m: "/ibc/core/channel/v1/params", unserved: true, d: "Returns the IBC channel parameters. Not served here: the chain's nodes answer 501.", only: ["JUN1", "JUNT1"] },
 ];
 
 /**
