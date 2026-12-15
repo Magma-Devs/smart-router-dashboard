@@ -562,13 +562,27 @@ const RETRY_OUTCOME_METRIC: Record<RetryOutcome, PromQL> = {
   failed: OPTIONAL_METRICS.retriesFailedTotal,
 };
 
-/** Retried requests with one outcome over the window, per (spec × method); `offset` = a window back. */
+const RETRY_OUTCOME_RECORDED: Record<RetryOutcome, PromQL> = {
+  recovered: RECORDED.retriesRecovered,
+  failed: RECORDED.retriesFailed,
+};
+
+/**
+ * Retried requests with one outcome over the window, per (spec × method), whole;
+ * `offset` = a window back. From the recorded counts where their history covers
+ * the window, raw otherwise; both count a new counter's first value. The
+ * recorded samples are counts, so their sum takes no `K`.
+ */
 export function qRetriesByMethod(
   outcome: RetryOutcome,
   window: MetricWindow = DEFAULT_WINDOW,
   spec?: string,
   offset?: string,
 ): PromQL {
+  const recorded = RETRY_OUTCOME_RECORDED[outcome];
+  if (recordedReadsFor(window, offset ? 2 : 1, [recorded])) {
+    return promql`sum by (spec, method) (${sot(promql`${recorded}${selector({ spec })}`, rangeFor(window), offset)})`;
+  }
   return promql`round(sum by (spec, method) ${increaseFromBirth(promql`${RETRY_OUTCOME_METRIC[outcome]}${selector({ spec })}`, rangeFor(window), offset)})`;
 }
 

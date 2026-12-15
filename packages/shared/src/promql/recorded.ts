@@ -9,7 +9,10 @@
  * `sum_over_time(rule[W]) * RECORDED_INTERVAL_SECONDS` (one sample a minute,
  * each a per-second rate); a ratio is the ratio of two such sums; a quantile is
  * `histogram_quantile` over the summed bucket rates; a series point is
- * `avg_over_time(rule[step])`, the mean rate across the step.
+ * `avg_over_time(rule[step])`, the mean rate across the step. The two
+ * `:increase1m` series, the retries by outcome, are counts instead: what the
+ * counters rose by in the minute, the first value of a new counter included, so
+ * a window total is `sum_over_time(rule[W])` as it stands.
  *
  * Why 2m15s: the routers are scraped every SCRAPE_INTERVAL_SECONDS, so a
  * counter step sits inside a window of W seconds for W − 15 s, and the
@@ -89,6 +92,10 @@ export const RECORDED = metricNames({
   nodeResultsByMethod: "spec_endpoint_method:smartrouter_node_results_total:rate2m15s",
   /** Classified errors, by spec, router, error_name, error_category, source. */
   classifiedErrors: "spec_router_error:smartrouter_errors_total:rate2m15s",
+  /** Retried requests that got a reply in the end, a count per minute, by spec, router, method. */
+  retriesRecovered: "spec_router_method:smartrouter_retries_success_total:increase1m",
+  /** Retried requests that ended in an error, a count per minute, by spec, router, method. */
+  retriesFailed: "spec_router_method:smartrouter_retries_failed_total:increase1m",
 });
 
 const RECORDED_NAMES: ReadonlySet<string> = new Set(Object.values(RECORDED));
@@ -108,6 +115,8 @@ export const RECORDED_PROBED_APART: readonly PromQL[] = [
   RECORDED.nodeErrorsByMethod,
   RECORDED.nodeResultsByMethod,
   RECORDED.classifiedErrors,
+  RECORDED.retriesRecovered,
+  RECORDED.retriesFailed,
 ];
 const PROBED_APART: ReadonlySet<string> = new Set(RECORDED_PROBED_APART);
 
