@@ -717,9 +717,16 @@ describe("generated lava-specs catalog", () => {
     expect(enjin?.regular.some((c) => c.method === "account_nextIndex")).toBe(true);
     expect(enjin?.regular.some((c) => c.method.startsWith("eth_"))).toBe(false);
 
-    for (const spec of ["STACKS", "ALGORAND", "ARWEAVE", "MINA", "ALEO", "MULTIVERSX"]) {
-      const cfg = getInterfaceConfig(spec, "rest", []);
-      expect(cfg?.regular.length, `${spec} rest catalog is empty`).toBeGreaterThan(0);
+    for (const [spec, iface] of [
+      ["STACKS", "rest"],
+      ["ALGORAND", "rest"],
+      ["ARWEAVE", "rest"],
+      ["MINA", "graphql"],
+      ["ALEO", "rest"],
+      ["MULTIVERSX", "rest"],
+    ] as const) {
+      const cfg = getInterfaceConfig(spec, iface, []);
+      expect(cfg?.regular.length, `${spec} ${iface} catalog is empty`).toBeGreaterThan(0);
     }
   });
 
@@ -741,6 +748,43 @@ describe("generated lava-specs catalog", () => {
       ["ALEOT", "rest"],
     ] as const) {
       expect(getInterfaceConfig(spec, iface, [])?.regular.length, `${spec} is empty`).toBeGreaterThan(0);
+    }
+  });
+
+  it("serves Story's EVM, consensus and REST interfaces", () => {
+    for (const spec of ["STORY", "STORYT"]) {
+      const evm = getInterfaceConfig(spec, "jsonrpc", []);
+      expect(evm?.regular.some((c) => c.method === "eth_blockNumber"), spec).toBe(true);
+      const tm = getInterfaceConfig(spec, "tendermintrpc", []);
+      expect(tm?.regular.find((c) => c.method === "status")?.ready, spec).toBe(true);
+      const rest = getInterfaceConfig(spec, "rest", []);
+      expect(rest?.regular.some((c) => c.ready), spec).toBe(true);
+    }
+  });
+
+  it("does not offer a bare GET that the node refuses as ready", () => {
+    // A path with no parameter reads as runnable to the generator, so each of
+    // these is ready unless a hint says what it wants.
+    const find = (spec: string, path: string) =>
+      getInterfaceConfig(spec, "rest", [])?.regular.find((c) => c.params === path);
+    for (const [spec, path] of [
+      ["STORY", "/bank/supply/by_denom"],
+      ["INJECTIVE", "/injective/evm/v1/eth_call"],
+      ["INJECTIVE", "/injective/exchange/v2/spot/swapInput"],
+    ] as const) {
+      const cmd = find(spec, path);
+      expect(cmd?.needsInput, path).toBe(true);
+      expect(cmd?.ready, path).toBeUndefined();
+    }
+    for (const [spec, path] of [
+      ["STORY", "/evmengine/pending_upgrade"],
+      ["INJECTIVE", "/injective/evm/v1/trace_tx"],
+      ["INJECTIVE", "/injective/exchange/v2/module_state"],
+    ] as const) {
+      const cmd = find(spec, path);
+      expect(cmd, path).toBeDefined();
+      expect(cmd?.needsInput, path).toBeUndefined();
+      expect(cmd?.ready, path).toBeUndefined();
     }
   });
 
@@ -916,6 +960,42 @@ describe("GraphQL catalog", () => {
     const mainnet = getInterfaceConfig("SUI", "graphql", [])!;
     expect(getInterfaceConfig("SUIT", "graphql", [])).toBe(mainnet);
     expect(getInterfaceConfig("SUID", "graphql", [])?.regular).toEqual(mainnet.regular);
+  });
+
+  it("gives every Mina field a query, and opens on ones that run as they stand", () => {
+    const regular = getInterfaceConfig("MINA", "graphql", [])!.regular;
+    const head = headCommands(regular);
+    expect(head.length).toBe(HEAD_LIMIT);
+    expect(head[0]?.method).toBe("syncStatus");
+    for (const cmd of head) expect(cmd.ready, cmd.method).toBe(true);
+    for (const cmd of regular) {
+      expect(cmd.params, cmd.method).toMatch(new RegExp(`^(mutation )?\\{ ${cmd.method}\\b`));
+      // A slot is what makes a query need input: one without the other is
+      // either a placeholder sent to the node or a runnable query hidden.
+      expect(Boolean(cmd.needsInput), cmd.method).toBe(SLOT.test(cmd.params ?? ""));
+    }
+    expect(getInterfaceConfig("MINAT", "graphql", [])?.regular).toEqual(regular);
+  });
+
+  it("never opens a Mina write ready to send", () => {
+    const regular = getInterfaceConfig("MINA", "graphql", [])!.regular;
+    const writes = regular.filter((c) => c.params?.startsWith("mutation"));
+    expect(writes.map((c) => c.method).sort()).toEqual([
+      "mockZkapp",
+      "sendDelegation",
+      "sendPayment",
+      "sendProofBundle",
+      "sendRosettaTransaction",
+      "sendZkapp",
+    ]);
+    for (const cmd of writes) expect(cmd.ready, cmd.method).toBeUndefined();
+  });
+
+  it("leaves Mina's fork_config unverified: the node does not answer it", () => {
+    const cmd = getInterfaceConfig("MINA", "graphql", [])!.regular.find((c) => c.method === "fork_config");
+    expect(cmd).toBeDefined();
+    expect(cmd?.ready).toBeUndefined();
+    expect(cmd?.needsInput).toBeUndefined();
   });
 
   it("borrows no other chain's schema", () => {

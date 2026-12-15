@@ -5,6 +5,39 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.106.3]
+
+### Added
+
+- **Mina's Try it drawer speaks GraphQL** (MAG-6413), the interface its node
+  serves. Each of the 50 fields has a query: 27 run as they stand, the 22
+  that take an argument show where it goes, and `fork_config`, which the
+  public node does not answer, reads as not verified. The six writes always
+  need their input first.
+- **Story's consensus API and REST, and Injective's EVM JSON-RPC and v2
+  REST** are in Try it. A REST read that the node refuses without a
+  parameter names the parameter instead of reading as ready.
+
+### Changed
+
+- **The chain catalogs match lava-specs `main`** (MAG-6413). The EVM chains
+  gain the standard methods their specs list (`eth_config`,
+  `eth_capabilities`, `eth_simulateV1`, `eth_blobBaseFee` and five others, on
+  up to 129 chains). Polygon's `erigon_*` methods are `bor_*`. Avalanche
+  C-Chain, Mantle, Monad and Unichain drop methods their specs no longer list;
+  Asset Hub, Avalanche, Base, Casper, Starknet, Tezos, VeChain and
+  Zcash gain some. Hyperliquid lists its REST interface, which is an add-on,
+  so Try it offers no command for it.
+- **Story testnet's explorer is curated**: Datanetscan Aeneid, whose block
+  page is checked in a browser.
+
+### Removed
+
+- **Blast and Blast Sepolia**, whose specs lava-specs disables (#264), with
+  Blast's icon.
+
+295 chains, 253 with an explorer, 205 primaries linking a height.
+
 ## [0.106.2]
 
 ### Changed

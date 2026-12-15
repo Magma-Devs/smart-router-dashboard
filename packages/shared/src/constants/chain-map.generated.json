@@ -441,24 +441,6 @@
     ],
     "mainnet": false
   },
-  "BLAST": {
-    "name": "Blast",
-    "family": "evm",
-    "icon": "blast",
-    "interfaces": [
-      "jsonrpc"
-    ],
-    "mainnet": true
-  },
-  "BLASTSP": {
-    "name": "Blast Sepolia Testnet",
-    "family": "evm",
-    "icon": "blast",
-    "interfaces": [
-      "jsonrpc"
-    ],
-    "mainnet": false
-  },
   "BNC": {
     "name": "Bifrost Polkadot",
     "family": "evm",
@@ -1243,7 +1225,8 @@
     "family": "evm",
     "icon": "hyperliquid",
     "interfaces": [
-      "jsonrpc"
+      "jsonrpc",
+      "rest"
     ],
     "mainnet": true
   },
@@ -1252,7 +1235,8 @@
     "family": "evm",
     "icon": "hyperliquid",
     "interfaces": [
-      "jsonrpc"
+      "jsonrpc",
+      "rest"
     ],
     "mainnet": false
   },
@@ -1272,7 +1256,8 @@
     "interfaces": [
       "rest",
       "grpc",
-      "tendermintrpc"
+      "tendermintrpc",
+      "jsonrpc"
     ],
     "mainnet": true
   },
@@ -1283,7 +1268,8 @@
     "interfaces": [
       "rest",
       "grpc",
-      "tendermintrpc"
+      "tendermintrpc",
+      "jsonrpc"
     ],
     "mainnet": false
   },
@@ -1600,7 +1586,7 @@
     "family": "mina",
     "icon": "mina",
     "interfaces": [
-      "rest"
+      "graphql"
     ],
     "mainnet": true
   },
@@ -1609,7 +1595,7 @@
     "family": "mina",
     "icon": "mina",
     "interfaces": [
-      "rest"
+      "graphql"
     ],
     "mainnet": false
   },
@@ -2371,19 +2357,23 @@
   },
   "STORY": {
     "name": "Story",
-    "family": "evm",
+    "family": "cosmos",
     "icon": "story",
     "interfaces": [
-      "jsonrpc"
+      "jsonrpc",
+      "tendermintrpc",
+      "rest"
     ],
     "mainnet": true
   },
   "STORYT": {
     "name": "Story Testnet",
-    "family": "evm",
+    "family": "cosmos",
     "icon": "story",
     "interfaces": [
-      "jsonrpc"
+      "jsonrpc",
+      "tendermintrpc",
+      "rest"
     ],
     "mainnet": false
   },

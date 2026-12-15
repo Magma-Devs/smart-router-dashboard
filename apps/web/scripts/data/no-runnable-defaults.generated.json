@@ -5,8 +5,6 @@
   "ICP/rest",
   "ION/rest",
   "IONT/rest",
-  "MINA/rest",
-  "MINAT/rest",
   "MORALIS/rest",
   "QUAI/jsonrpc/debug",
   "QUAIT/jsonrpc/debug",
