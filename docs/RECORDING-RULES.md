@@ -10,8 +10,9 @@ changes, and how the dashboard behaves either way.
 ## What the rules do
 
 Each rule is a 2m15s rate of one counter family, evaluated once a
-minute and summed to `cluster, chain, spec, router` plus at most one more
-label — the labels the dashboard groups and filters by. On a deployment with
+minute and summed to `cluster, chain, spec, router` plus the labels the
+dashboard groups and filters by: one more for most rules, two for the node
+rules, three for the classified errors. On a deployment with
 40 chains the router latency histogram is some 7,500 raw series and a
 per-chain p95 over seven days costs seconds per read; the recorded buckets
 are about 650 series and the same read is a fraction of that.
@@ -28,10 +29,26 @@ are about 650 series and the same read is a fraction of that.
 | `spec_router_tier:smartrouter_cache_requests_total:rate2m15s`, `…_success_total:rate2m15s` | `cache_tier` | the cache ratio on the Metrics page's hero |
 | `spec_router:smartrouter_consistency_failed_total:rate2m15s` | — | Consistency caught, on the cross-validation card |
 | `spec_endpoint:rpc_endpoint_fetch_latest_success:rate2m15s`, `…_fails:rate2m15s` | `endpoint_id` | the block polls of the upstream roster and the Availability blocks |
+| `spec_endpoint_method:smartrouter_node_errors_total:rate2m15s` | `endpoint_id, method` | node errors: the roster's availability and error rate, the Errors tab's node error count and the methods behind each hotspot, the provider page's node error count, its methods and its availability |
+| `spec_endpoint_method:smartrouter_node_results_total:rate2m15s` | `endpoint_id, method` | the roster's results column |
+| `spec_router_error:smartrouter_errors_total:rate2m15s` | `error_name, error_category, source` | the Errors tab's code and category pivots |
 
-The last five arrived after the others, so the api asks after each of them on
-its own (below): a store that has the first rules and not these reads these
-three counts raw and everything else recorded.
+The api asks after each series of the last six rows on its own (below): a
+store that evaluates the first rules and not these reads these counts raw and
+everything else recorded.
+
+The node rules name the upstream `endpoint_id`, where the routers' counters
+say `provider_address`, and the classified rule names the chain `spec`, where
+the counter says `chain_id`; the values are the same. A read that returns one
+row per upstream copies `endpoint_id` back to `provider_address` with
+`label_replace`, so its rows are keyed the same from either source.
+
+Three reads of these families stay on the routers' counters at every window:
+the Errors tab's retryability pivot (the classified rule sums `retryable`
+away), the provider page's node error bars and the incidents' error replies
+(both read the short stretches of a chart, not a window total). The retry
+counts read the routers' counters at every window too: the dashboard counts a
+retry counter's first value, which a recorded rate drops.
 
 The dashboard then reads a window total as `sum_over_time(rule[W]) * 60`, a
 ratio as the ratio of two such sums, a quantile as `histogram_quantile` over
@@ -97,7 +114,8 @@ answer says:
 `GET /api/metrics/reads` reports which case the deployment is in and which
 windows read recorded series right now.
 
-The cache, consistency and block-poll series (the last five rows of the table)
+The cache, consistency, block-poll, node error, node result and classified
+error series (the last six rows of the table)
 are probed apart: the newest sample of each one once a minute, its oldest once
 an hour, on the same grid. A read of one of them goes recorded only when the
 case above is the last one and that series is itself fresh and holds the
@@ -153,7 +171,9 @@ series carry them; a collector that names the router differently needs the
 # lays this file out once per tenant in tenants.yaml. Each rule is a 2m15s rate
 # of one counter family, summed down to the labels the readers group by:
 # `cluster` (the tenant), `chain` and `spec` (the same value — the router sets
-# both), `router` (the dashboard's per-router filter) and ONE more dimension.
+# both), `router` (the dashboard's per-router filter) and ONE more dimension
+# (the node rules keep two, endpoint_id and method; the classified errors
+# three).
 # The dashboard reads these for windows of three hours and up:
 #
 #   a count over a window   sum_over_time(rule[W]) * 60
@@ -181,10 +201,11 @@ series carry them; a collector that names the router differently needs the
 # assumption is the 15-second scrape. A tenant scraping at another interval
 # needs W = 2 × 60 s + that interval, and the dashboard reads raw there.
 #
-# What stays raw on purpose: gauges (health, scores, tips, in-flight), the small
-# counter families (retries, node errors, classified errors, cross-validation —
-# a few hundred series at most, cheap at any window), and the per-method latency
-# quantile (near raw cardinality, always read for one chain).
+# What stays raw on purpose: gauges (health, scores, tips, in-flight), the
+# retry and cross-validation counters (a few hundred series at most; the
+# dashboard counts a retry counter's first value, which a recorded rate
+# drops), and the per-method latency quantile (near raw cardinality, always
+# read for one chain).
 #
 # The `:rate2m15s` suffix is the second generation. The first (`:rate2m`,
 # 2026-10-15) carried the phase bias above; its samples stay in the stores as
@@ -253,6 +274,25 @@ groups:
       # Consistency-enforced requests that failed, methods and interfaces summed.
       - record: spec_router:smartrouter_consistency_failed_total:rate2m15s
         expr: sum by (cluster, chain, spec, router) (rate(smartrouter_consistency_failed_total[2m15s]))
+      # A node's error replies and its answers with a result, per upstream and
+      # method, interfaces summed. The upstream is written as `endpoint_id`,
+      # the name the endpoint rules use; these counters call it
+      # `provider_address`.
+      - record: spec_endpoint_method:smartrouter_node_errors_total:rate2m15s
+        expr: >-
+          sum by (cluster, chain, spec, router, endpoint_id, method) (
+            label_replace(rate(smartrouter_node_errors_total[2m15s]), "endpoint_id", "$1", "provider_address", "(.+)"))
+      - record: spec_endpoint_method:smartrouter_node_results_total:rate2m15s
+        expr: >-
+          sum by (cluster, chain, spec, router, endpoint_id, method) (
+            label_replace(rate(smartrouter_node_results_total[2m15s]), "endpoint_id", "$1", "provider_address", "(.+)"))
+      # The router's classified errors, by class, category and `source`, who
+      # sent the attempt. The chain is written as `spec`; this counter calls
+      # it `chain_id`. `retryable` and the interface are summed away.
+      - record: spec_router_error:smartrouter_errors_total:rate2m15s
+        expr: >-
+          sum by (cluster, chain, spec, router, error_name, error_category, source) (
+            label_replace(rate(smartrouter_errors_total[2m15s]), "spec", "$1", "chain_id", "(.+)"))
 ```
 
 ## Backfilling

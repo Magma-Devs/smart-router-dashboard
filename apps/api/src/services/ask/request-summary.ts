@@ -275,8 +275,8 @@ function probeCounts(chain: string | undefined, range: string): SummaryCount[] {
  * Relays, successful relays and node-error replies per chain and provider. The
  * relay pair is the store's recorded series, one sample a minute (a window's
  * total is its sum times the interval), so a 30-day read stays small; the
- * node-error counter has no recorded series and is read raw. `Cached` is the
- * router's cache, not a provider.
+ * node errors are read from the routers' counter. `Cached` is the router's
+ * cache, not a provider.
  */
 function providerCounts(input: z.infer<typeof requestSummaryInput>, range: string): SummaryCount[] {
   const matchers = [

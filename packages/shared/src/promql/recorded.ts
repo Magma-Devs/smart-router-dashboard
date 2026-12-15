@@ -5,7 +5,7 @@
  * them instead of the raw families.
  *
  * Every recorded series is a 2m15s rate of one counter family, summed to
- * `cluster, chain, spec, router` and at most one more label. A window total is
+ * `cluster, chain, spec, router` and the labels its level names. A window total is
  * `sum_over_time(rule[W]) * RECORDED_INTERVAL_SECONDS` (one sample a minute,
  * each a per-second rate); a ratio is the ratio of two such sums; a quantile is
  * `histogram_quantile` over the summed bucket rates; a series point is
@@ -83,6 +83,12 @@ export const RECORDED = metricNames({
   endpointPollsOk: "spec_endpoint:rpc_endpoint_fetch_latest_success:rate2m15s",
   /** Latest-block polls an upstream failed, by spec, router, endpoint_id. */
   endpointPollsFailed: "spec_endpoint:rpc_endpoint_fetch_latest_fails:rate2m15s",
+  /** Node error replies an upstream sent, by spec, router, endpoint_id, method. */
+  nodeErrorsByMethod: "spec_endpoint_method:smartrouter_node_errors_total:rate2m15s",
+  /** Clients' reads an upstream answered with a result, by spec, router, endpoint_id, method. */
+  nodeResultsByMethod: "spec_endpoint_method:smartrouter_node_results_total:rate2m15s",
+  /** Classified errors, by spec, router, error_name, error_category, source. */
+  classifiedErrors: "spec_router_error:smartrouter_errors_total:rate2m15s",
 });
 
 const RECORDED_NAMES: ReadonlySet<string> = new Set(Object.values(RECORDED));
@@ -99,6 +105,9 @@ export const RECORDED_PROBED_APART: readonly PromQL[] = [
   RECORDED.consistencyFailed,
   RECORDED.endpointPollsOk,
   RECORDED.endpointPollsFailed,
+  RECORDED.nodeErrorsByMethod,
+  RECORDED.nodeResultsByMethod,
+  RECORDED.classifiedErrors,
 ];
 const PROBED_APART: ReadonlySet<string> = new Set(RECORDED_PROBED_APART);
 

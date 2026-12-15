@@ -62,6 +62,10 @@ import {
   qUpstreamRequestsTotal,
   qUpstreamAvailability,
   qUpstreamFailedCount,
+  qUpstreamNodeErrorCount,
+  qUpstreamNodeErrorsByMethod,
+  qNodeErrorsTotal,
+  qNodeErrorsByUpstreamMethod,
   qRequestsByUpstream,
   qUpstreamReadVolumeSeriesExpr,
   qUpstreamVolumeSeriesExpr,
@@ -69,7 +73,6 @@ import {
   qClientRpsSeriesExpr,
   qScoreExpr,
   rangeFor,
-  selector,
   upstreamEndpointSelector,
   upstreamProviderSelector,
   SCORE_TYPES,
@@ -730,15 +733,9 @@ export class MetricsDetailService {
       availOver("1d"),
       availOver("7d"),
       this.prom.scalar(qUpstreamFailedCount(ref, window)),
+      nodeErrs ? this.prom.scalar(qUpstreamNodeErrorCount(ref, window)) : Promise.resolve(0),
       nodeErrs
-        ? this.prom.scalar(
-            promql`round(sum(increase(${OPTIONAL_METRICS.nodeErrorsTotal}${provSel}[${r}])))`,
-          )
-        : Promise.resolve(0),
-      nodeErrs
-        ? this.prom.query(
-            promql`round(sum by (method) (increase(${OPTIONAL_METRICS.nodeErrorsTotal}${provSel}[${r}])))`,
-          )
+        ? this.prom.query(qUpstreamNodeErrorsByMethod(ref, window))
         : Promise.resolve([] as Awaited<ReturnType<PrometheusClient["query"]>>),
       this.prom.scalar(
         promql`round(sum(increase(${OPTIONAL_METRICS.crossValidationAgreementsTotal}${provSel}[${r}])))`,
@@ -833,8 +830,6 @@ export class MetricsDetailService {
     // empirically: a -32601 reply increments requests_success_total). node
     // comes from its labelled counter; absent family ⇒ zero events.
     const nodePresent = families[1];
-    const sel = selector({ spec });
-    const rr = rangeFor(window);
 
     // Classified errors — smartrouter_errors_total carries {chain_id (NOT
     // spec), error_category ∈ internal|external, error_name, retryable,
@@ -869,15 +864,9 @@ export class MetricsDetailService {
       v === "true" ? "Retryable" : "Non-retryable",
     );
     const [nodeTotal, nodeByPairMethod] = await Promise.all([
+      nodePresent ? this.prom.scalar(qNodeErrorsTotal(window, spec)) : Promise.resolve(0),
       nodePresent
-        ? this.prom.scalar(
-            promql`round(sum(increase(${OPTIONAL_METRICS.nodeErrorsTotal}${sel}[${rr}])))`,
-          )
-        : Promise.resolve(0),
-      nodePresent
-        ? this.prom.query(
-            promql`round(sum by (spec, provider_address, method) (increase(${OPTIONAL_METRICS.nodeErrorsTotal}${sel}[${rr}])))`,
-          )
+        ? this.prom.query(qNodeErrorsByUpstreamMethod(window, spec))
         : Promise.resolve([] as Awaited<ReturnType<PrometheusClient["query"]>>),
     ]);
     const nodeMethodsByPair = new Map<string, { method: string; count: number }[]>();

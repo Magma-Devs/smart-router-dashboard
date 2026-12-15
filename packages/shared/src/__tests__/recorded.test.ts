@@ -16,6 +16,7 @@ import {
   qAvailability,
   qAvailabilitySeriesExpr,
   qBackupShareExpr,
+  qClassifiedErrorsBy,
   qClientRequestsBy,
   qClientRequestsTotal,
   qClientRpsSeriesExpr,
@@ -29,6 +30,7 @@ import {
   qErrorCountSeriesExpr,
   qErrorRate,
   qErrorRateSeriesExpr,
+  qErrorRepliesBySpecProvider,
   qErrorsBy,
   qErrorsByUpstream,
   qGroupedAvailability,
@@ -37,6 +39,8 @@ import {
   qLatencyQuantile,
   qLatencySeriesExpr,
   qMethodLatencyQuantile,
+  qNodeErrorsByUpstreamMethod,
+  qNodeErrorsTotal,
   qPerSpecLatencySeriesExpr,
   qPerSpecRpsExpr,
   qPerUpstreamRpsExpr,
@@ -50,7 +54,10 @@ import {
   qRpsSeriesExpr,
   qUpstreamAvailability,
   qUpstreamErrorRate,
+  qUpstreamNodeErrorCount,
+  qUpstreamNodeErrorSeriesExpr,
   qUpstreamNodeErrors,
+  qUpstreamNodeErrorsByMethod,
   qUpstreamResults,
   qUpstreamFailedCount,
   qUpstreamFailedSeriesExpr,
@@ -124,9 +131,40 @@ const STAYS_RAW: Array<[string, (w: "6h") => string]> = [
   ["qMethodLatencyQuantile", (w) => qMethodLatencyQuantile(0.95, w, "ETH1")],
   ["qRetriesTotal", (w) => qRetriesTotal("recovered", w)],
   ["qPerEndpointPollsSeriesExpr", () => qPerEndpointPollsSeriesExpr("ok", "ETH1", "2m")],
-  ["qUpstreamNodeErrors", (w) => qUpstreamNodeErrors(w, "ETH1")],
-  ["qUpstreamResults", (w) => qUpstreamResults(w, "ETH1")],
 ];
+
+/** The node and classified families on their own, not inside a recorded name. */
+const RAW_ERROR_FAMILIES = /(?<![:a-z_])smartrouter_(?:node_errors|node_results|errors)_total(?![:a-z_])/;
+
+/** Builders that read a node or classified series, each probed apart: the series it reads, and the read for one window. */
+const PROBED: Array<[string, string, (w: "1h" | "6h" | "1d") => string]> = [
+  ["qUpstreamNodeErrors", RECORDED.nodeErrorsByMethod, (w) => qUpstreamNodeErrors(w, "ETH1")],
+  ["qNodeErrorsTotal", RECORDED.nodeErrorsByMethod, (w) => qNodeErrorsTotal(w, "ETH1")],
+  ["qNodeErrorsByUpstreamMethod", RECORDED.nodeErrorsByMethod, (w) => qNodeErrorsByUpstreamMethod(w, "ETH1")],
+  ["qUpstreamNodeErrorCount", RECORDED.nodeErrorsByMethod, (w) => qUpstreamNodeErrorCount(REF, w)],
+  ["qUpstreamNodeErrorsByMethod", RECORDED.nodeErrorsByMethod, (w) => qUpstreamNodeErrorsByMethod(REF, w)],
+  ["qUpstreamResults", RECORDED.nodeResultsByMethod, (w) => qUpstreamResults(w, "ETH1")],
+  ["qClassifiedErrorsBy error_name", RECORDED.classifiedErrors, (w) => qClassifiedErrorsBy("error_name", w, "ETH1")],
+  ["qClassifiedErrorsBy error_category", RECORDED.classifiedErrors, (w) => qClassifiedErrorsBy("error_category", w, "ETH1")],
+];
+
+/** Reads of the same families that no window moves to a recorded series. */
+const ERRORS_STAY_RAW: Array<[string, () => string]> = [
+  ["qClassifiedErrorsBy retryable", () => qClassifiedErrorsBy("retryable", "1d", "ETH1")],
+  ["qUpstreamNodeErrorSeriesExpr", () => qUpstreamNodeErrorSeriesExpr(REF, "10m")],
+  ["qErrorRepliesBySpecProvider", () => qErrorRepliesBySpecProvider("3600s", "ETH1")],
+];
+
+/** The requests series fresh with 30 days behind them, and each given series with `seconds` of its own. */
+function withReadings(names: readonly string[], seconds: number, available = true): void {
+  setRecordedReads({
+    from: "3h",
+    available: true,
+    historySeconds: 2_592_000,
+    series: Object.fromEntries(names.map((name) => [name, { available, historySeconds: seconds }])),
+  });
+}
+const EVERY_ERROR_SERIES = [RECORDED.nodeErrorsByMethod, RECORDED.nodeResultsByMethod, RECORDED.classifiedErrors];
 
 afterEach(() => setRecordedReads({ from: null, available: false }));
 
@@ -236,9 +274,9 @@ describe("builders under the recorded reads policy", () => {
     expect(build("6h")).toBe(raw);
   });
 
-  // MAG-5194: no rule records node errors, so the recorded success count is
-  // scaled back to whole relays to meet the raw node errors, and the total with
-  // it; the share itself is unchanged by the scaling.
+  // MAG-5194: without a reading of their own the node errors read raw, so the
+  // recorded success count is scaled back to whole relays to meet them, and the
+  // total with it; the share itself is unchanged by the scaling.
   it("an upstream's recorded success rate meets its raw node errors in whole relays", () => {
     setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000 });
     const sel = '{spec="ETH1",provider_address="eth-primary"}';
@@ -261,6 +299,107 @@ describe("builders under the recorded reads policy", () => {
     expect(qLatencySeriesExpr(0.5, "10m", undefined, "1d")).toBe(
       `histogram_quantile(0.5, sum by (le) (avg_over_time(${RECORDED.latencyBucket}[10m])))`,
     );
+  });
+});
+
+describe("the node and classified error reads under the policy", () => {
+  it.each(PROBED)("%s reads its recorded series at 6h and the raw family at 1h", (_name, series, build) => {
+    const rawSixHours = build("6h");
+    const rawOneHour = build("1h");
+    expect(rawSixHours).toMatch(RAW_ERROR_FAMILIES);
+    withReadings([series], 21_600);
+    const recorded = build("6h");
+    expect(recorded).toContain(series);
+    expect(recorded).not.toMatch(RAW_ERROR_FAMILIES);
+    // Every read keeps its chain filter, its grouping and its sender; one upstream is the same upstream.
+    for (const token of ['spec="ETH1"', "sum by (provider_address, spec)", "sum by (spec, provider_address, method)", "by (method)", "by (error_name)", "by (error_category)", 'source="client"']) {
+      if (rawSixHours.includes(token)) expect(recorded).toContain(token);
+    }
+    if (rawSixHours.includes('provider_address="eth-primary"')) expect(recorded).toContain('endpoint_id="eth-primary"');
+    expect(build("1h")).toBe(rawOneHour);
+  });
+
+  it.each(PROBED)("%s reads raw without a reading of its series, with a stale one and with one shorter than the window", (_name, series, build) => {
+    const raw = build("1d");
+    // Every other series has its reading: this one alone decides.
+    withReadings(EVERY_ERROR_SERIES.filter((name) => name !== series), 2_592_000);
+    expect(build("1d")).toBe(raw);
+    withReadings([series], 2_592_000, false);
+    expect(build("1d")).toBe(raw);
+    withReadings([series], 86_399);
+    expect(build("1d")).toBe(raw);
+    withReadings([series], 86_400);
+    expect(build("1d")).not.toBe(raw);
+    // The requests series' own state still gates it.
+    setRecordedReads({ from: "3h", available: false, historySeconds: 2_592_000, series: { [series]: { available: true, historySeconds: 2_592_000 } } });
+    expect(build("1d")).toBe(raw);
+  });
+
+  it.each(ERRORS_STAY_RAW)("%s stays raw with every reading", (_name, build) => {
+    const raw = build();
+    withReadings(EVERY_ERROR_SERIES, 2_592_000);
+    expect(build()).toBe(raw);
+    expect(build()).not.toContain(":rate2m15s");
+  });
+
+  it("a per-upstream row keeps provider_address: the recorded node series name the upstream endpoint_id", () => {
+    withReadings(EVERY_ERROR_SERIES, 2_592_000);
+    const relabel = (series: string) => `label_replace(sum_over_time(${series}{spec="ETH1"}[86400s]), "provider_address", "$1", "endpoint_id", "(.+)")`;
+    expect(qUpstreamNodeErrors("1d", "ETH1")).toBe(`sum by (provider_address, spec) (${relabel(RECORDED.nodeErrorsByMethod)}) * 60`);
+    expect(qUpstreamResults("1d", "ETH1")).toBe(`round(sum by (provider_address, spec) (${relabel(RECORDED.nodeResultsByMethod)}) * 60)`);
+    expect(qNodeErrorsByUpstreamMethod("1d", "ETH1")).toBe(
+      `round(sum by (spec, provider_address, method) (${relabel(RECORDED.nodeErrorsByMethod)}) * 60)`,
+    );
+  });
+
+  it("one upstream is selected by endpoint_id on the recorded side and by provider_address on the raw", () => {
+    const raw = '{spec="ETH1",provider_address="eth-primary"}';
+    expect(qUpstreamNodeErrorCount(REF, "1d")).toBe(`round(sum(increase(smartrouter_node_errors_total${raw}[86400s])))`);
+    expect(qUpstreamNodeErrorsByMethod(REF, "1d")).toBe(`round(sum by (method) (increase(smartrouter_node_errors_total${raw}[86400s])))`);
+    withReadings(EVERY_ERROR_SERIES, 2_592_000);
+    const recorded = `${RECORDED.nodeErrorsByMethod}{spec="ETH1",endpoint_id="eth-primary"}`;
+    expect(qUpstreamNodeErrorCount(REF, "1d")).toBe(`round(sum(sum_over_time(${recorded}[86400s])) * 60)`);
+    expect(qUpstreamNodeErrorsByMethod(REF, "1d")).toBe(`round(sum by (method) (sum_over_time(${recorded}[86400s])) * 60)`);
+  });
+
+  it("the totals scale by the ruler interval, and the classified read selects spec where the raw selects chain_id", () => {
+    expect(qNodeErrorsTotal("1d", "ETH1")).toBe('round(sum(increase(smartrouter_node_errors_total{spec="ETH1"}[86400s])))');
+    expect(qNodeErrorsByUpstreamMethod("1d")).toBe("round(sum by (spec, provider_address, method) (increase(smartrouter_node_errors_total[86400s])))");
+    withReadings(EVERY_ERROR_SERIES, 2_592_000);
+    expect(qNodeErrorsTotal("1d", "ETH1")).toBe(`round(sum(sum_over_time(${RECORDED.nodeErrorsByMethod}{spec="ETH1"}[86400s])) * 60)`);
+    expect(qClassifiedErrorsBy("error_name", "1d", "ETH1")).toBe(
+      `round(sum by (error_name) (sum_over_time(${RECORDED.classifiedErrors}{spec="ETH1",source="client"}[86400s])) * 60)`,
+    );
+    expect(qClassifiedErrorsBy("error_category", "7d")).toBe(
+      `round(sum by (error_category) (sum_over_time(${RECORDED.classifiedErrors}{source="client"}[604800s])) * 60)`,
+    );
+    expect(qClassifiedErrorsBy("retryable", "1d", "ETH1")).toBe(
+      'round(sum by (retryable) (increase(smartrouter_errors_total{chain_id="ETH1",source="client"}[86400s])))',
+    );
+  });
+
+  it("an upstream's success rate takes its recorded node errors off its recorded successes, both in whole relays", () => {
+    withReadings(EVERY_ERROR_SERIES, 2_592_000);
+    const sel = '{spec="ETH1",provider_address="eth-primary"}';
+    const node = `sum(sum_over_time(${RECORDED.nodeErrorsByMethod}{spec="ETH1",endpoint_id="eth-primary"}[21600s])) * 60`;
+    expect(qUpstreamAvailability(REF, "6h")).toBe(
+      `clamp((sum(sum_over_time(${RECORDED.successByProvider}${sel}[21600s])) * 60 - (${node} or vector(0))) / (sum(sum_over_time(${RECORDED.requestsByProvider}${sel}[21600s])) * 60), 0, 1)`,
+    );
+    // Below the narrowest recorded window all three are raw.
+    expect(qUpstreamAvailability(REF, "1h")).not.toContain(":rate2m15s");
+  });
+
+  it("the router scope reaches the recorded node and classified series, inside the relabel too", () => {
+    withReadings(EVERY_ERROR_SERIES, 2_592_000);
+    for (const [, series, build] of PROBED) {
+      const scoped = applyScope(build("1d"), { label: "router", value: "eth-router" });
+      const names = scoped.match(/[a-z_]+:smartrouter_[a-z_]+:rate2m15s(\{[^}]*\})?/g) ?? [];
+      expect(names.length).toBeGreaterThan(0);
+      for (const n of names) {
+        expect(n).toContain(series);
+        expect(n).toContain('router="eth-router"');
+      }
+    }
   });
 });
 

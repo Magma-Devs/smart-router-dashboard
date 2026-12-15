@@ -556,6 +556,197 @@ describe("services under the policy", () => {
     }
   });
 
+  const REF = { spec: "ETH1", endpointId: "eth-primary" };
+
+  it("the roster's node errors and results, the Errors report's node and classified errors and the provider page's node errors read them at 1d and raw at 1h", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(2_592_000) });
+    const node = RECORDED.nodeErrorsByMethod;
+    const relabelled = (by: string, name: string) => `sum by (${by}) (label_replace(sum_over_time(${name}{spec="ETH1"}[86400s]), "provider_address", "$1", "endpoint_id", "(.+)")) * 60`;
+    const READS: [recorded: string, raw: string][] = [
+      [relabelled("provider_address, spec", node), "sum by (provider_address, spec) (increase(smartrouter_node_errors_total{spec=\"ETH1\"}[3600s]))"],
+      [`round(${relabelled("provider_address, spec", RECORDED.nodeResultsByMethod)})`, "round(sum by (provider_address, spec) (increase(smartrouter_node_results_total{spec=\"ETH1\"}[3600s])))"],
+      [`round(sum(sum_over_time(${node}{spec="ETH1"}[86400s])) * 60)`, "round(sum(increase(smartrouter_node_errors_total{spec=\"ETH1\"}[3600s])))"],
+      [`round(${relabelled("spec, provider_address, method", node)})`, "round(sum by (spec, provider_address, method) (increase(smartrouter_node_errors_total{spec=\"ETH1\"}[3600s])))"],
+      [
+        `round(sum(sum_over_time(${node}{spec="ETH1",endpoint_id="eth-primary"}[86400s])) * 60)`,
+        "round(sum(increase(smartrouter_node_errors_total{spec=\"ETH1\",provider_address=\"eth-primary\"}[3600s])))",
+      ],
+      [
+        `round(sum by (method) (sum_over_time(${node}{spec="ETH1",endpoint_id="eth-primary"}[86400s])) * 60)`,
+        "round(sum by (method) (increase(smartrouter_node_errors_total{spec=\"ETH1\",provider_address=\"eth-primary\"}[3600s])))",
+      ],
+      ...(["error_name", "error_category"] as const).map((by): [string, string] => [
+        `round(sum by (${by}) (sum_over_time(${RECORDED.classifiedErrors}{spec="ETH1",source="client"}[86400s])) * 60)`,
+        `round(sum by (${by}) (increase(smartrouter_errors_total{chain_id="ETH1",source="client"}[3600s])))`,
+      ]),
+    ];
+    for (const [window, recorded] of [["1d", true], ["1h", false]] as const) {
+      const { prom, queries } = capturingAll();
+      await new MetricsService(prom).upstreams("ETH1", window);
+      await new MetricsDetailService(prom).errors(window, "ETH1");
+      await new MetricsDetailService(prom).upstreamDetail(REF, window);
+      for (const [recordedRead, rawRead] of READS) {
+        expect(queries.includes(recordedRead), recordedRead).toBe(recorded);
+        expect(queries.includes(rawRead), rawRead).toBe(!recorded);
+      }
+      // The retryability pivot and the provider page's error bars read the routers' counters at every window.
+      const range = recorded ? "86400s" : "3600s";
+      expect(queries).toContain(`round(sum by (retryable) (increase(smartrouter_errors_total{chain_id="ETH1",source="client"}[${range}])))`);
+      expect(queries.some((q) => q.includes(RECORDED.classifiedErrors) && q.includes("retryable"))).toBe(false);
+      expect(queries.some((q) => q.startsWith('round(sum((rate(smartrouter_node_errors_total{spec="ETH1",provider_address="eth-primary"}['))).toBe(true);
+      expect(queries.filter((q) => q.includes(node) && !q.includes(`sum_over_time(${node}`))).toEqual([]);
+    }
+  });
+
+  it("the same reads stay on the routers' counters at 1d while their own history is shorter than a day, beside the recorded relays", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(43_200) });
+    const { prom, queries } = capturingAll();
+    await new MetricsService(prom).upstreams("ETH1", "1d");
+    await new MetricsDetailService(prom).errors("1d", "ETH1");
+    await new MetricsDetailService(prom).upstreamDetail(REF, "1d");
+    for (const name of [RECORDED.nodeErrorsByMethod, RECORDED.nodeResultsByMethod, RECORDED.classifiedErrors]) {
+      expect(queries.filter((q) => q.includes(name))).toEqual([]);
+    }
+    expect(queries).toContain('sum by (provider_address, spec) (increase(smartrouter_node_errors_total{spec="ETH1"}[86400s]))');
+    expect(queries).toContain('round(sum by (provider_address, spec) (increase(smartrouter_node_results_total{spec="ETH1"}[86400s])))');
+    expect(queries).toContain('round(sum by (error_name) (increase(smartrouter_errors_total{chain_id="ETH1",source="client"}[86400s])))');
+    expect(queries).toContain('round(sum(increase(smartrouter_node_errors_total{spec="ETH1",provider_address="eth-primary"}[86400s])))');
+    expect(queries.some((q) => q.includes(RECORDED.requestsByProvider))).toBe(true);
+  });
+
+  /** One series of a recorded family as the store holds it: its labels, and its samples summed over the window. */
+  interface Held {
+    labels: Record<string, string>;
+    sum: number;
+  }
+  /**
+   * The store's answer to a window total of `name`, from the series it holds.
+   * A matcher on a label a series lacks selects nothing, and a row carries
+   * `provider_address` only where the query copies it from `endpoint_id`.
+   * Null for a read of anything else, or one that folds `name` into a ratio.
+   */
+  function windowTotal(query: string, name: string, held: Held[]): PromVectorSample[] | null {
+    const read = `sum_over_time(${name}`;
+    const at = query.indexOf(read);
+    if (at < 0 || query.includes(" / ")) return null;
+    const matchers = [...(/^\{([^}]*)\}/.exec(query.slice(at + read.length))?.[1] ?? "").matchAll(/(\w+)="([^"]*)"/g)];
+    const relabels = query.includes(', "provider_address", "$1", "endpoint_id", "(.+)")');
+    const by = /sum by \(([^)]*)\)/.exec(query.slice(0, at))?.[1]?.split(",").map((label) => label.trim()) ?? [];
+    const scale = query.includes(" * 60") ? 60 : 1;
+    const groups = new Map<string, { metric: Record<string, string>; total: number }>();
+    for (const series of held) {
+      if (!matchers.every(([, label, value]) => series.labels[label!] === value)) continue;
+      const labels = relabels && series.labels.endpoint_id ? { ...series.labels, provider_address: series.labels.endpoint_id } : series.labels;
+      const metric = Object.fromEntries(by.filter((label) => labels[label] !== undefined).map((label) => [label, labels[label]!]));
+      const key = JSON.stringify(metric);
+      const group = groups.get(key) ?? { metric, total: 0 };
+      group.total += series.sum;
+      groups.set(key, group);
+    }
+    return [...groups.values()].map((g) => ({ metric: g.metric, value: [1, String(g.total * scale)] }));
+  }
+
+  const nodeSeries = (endpoint_id: string, spec: string, method: string, sum: number): Held => ({ labels: { endpoint_id, spec, method, router: "r1" }, sum });
+  const HELD: Record<string, Held[]> = {
+    [RECORDED.nodeErrorsByMethod]: [
+      nodeSeries("eth-primary", "ETH1", "eth_call", 2),
+      nodeSeries("eth-primary", "ETH1", "eth_getLogs", 0.5),
+      nodeSeries("eth-backup", "ETH1", "eth_call", 1),
+      nodeSeries("eth-primary", "BASE", "eth_call", 3),
+    ],
+    [RECORDED.nodeResultsByMethod]: [
+      nodeSeries("eth-primary", "ETH1", "eth_call", 90),
+      nodeSeries("eth-primary", "ETH1", "eth_getLogs", 10),
+      nodeSeries("eth-backup", "ETH1", "eth_call", 10),
+      nodeSeries("eth-primary", "BASE", "eth_call", 500),
+    ],
+    [RECORDED.classifiedErrors]: [
+      { labels: { spec: "ETH1", router: "r1", error_name: "USER_INVALID_REQUEST", error_category: "external", source: "client" }, sum: 4 },
+      { labels: { spec: "ETH1", router: "r1", error_name: "NODE_UNAVAILABLE", error_category: "external", source: "client" }, sum: 1 },
+      { labels: { spec: "ETH1", router: "r1", error_name: "INTERNAL_TIMEOUT", error_category: "internal", source: "client" }, sum: 0.5 },
+      { labels: { spec: "ETH1", router: "r1", error_name: "USER_INVALID_REQUEST", error_category: "external", source: "relay" }, sum: 7 },
+      { labels: { spec: "BASE", router: "r1", error_name: "USER_INVALID_REQUEST", error_category: "external", source: "client" }, sum: 9 },
+    ],
+  };
+  /** A store holding `HELD` and a day of two upstreams' relays on ETH1. */
+  function holding() {
+    const c = capturingAll();
+    const prom = c.prom as unknown as Record<string, unknown>;
+    const empty = { query: prom.query as (expr: string) => Promise<PromVectorSample[]>, scalar: prom.scalar as (expr: string) => Promise<number | null> };
+    const recorded = (expr: string): PromVectorSample[] | null => {
+      for (const [name, held] of Object.entries(HELD)) {
+        const rows = windowTotal(expr, name, held);
+        if (rows) return rows;
+      }
+      return null;
+    };
+    const pair = (label: string, value: number, upstream: string): PromVectorSample => ({ metric: { [label]: upstream, spec: "ETH1" }, value: [1, String(value)] });
+    prom.query = async (expr: string) => {
+      const rows = recorded(expr);
+      if (rows) return c.queries.push(expr), rows;
+      if (expr.startsWith(`sum by (endpoint_id, spec) (sum_over_time(${RECORDED.endpointRelays}`)) return [pair("endpoint_id", 1000, "eth-primary"), pair("endpoint_id", 100, "eth-backup")];
+      if (expr.startsWith(`sum by (provider_address, spec) (sum_over_time(${RECORDED.requestsByProvider}`)) return [pair("provider_address", 1000, "eth-primary"), pair("provider_address", 100, "eth-backup")];
+      if (expr.startsWith(`sum by (provider_address, spec) (sum_over_time(${RECORDED.successByProvider}`)) return [pair("provider_address", 900, "eth-primary"), pair("provider_address", 100, "eth-backup")];
+      if (expr.startsWith("round(clamp_min((sum by (spec, provider_address)")) return [pair("provider_address", 100, "eth-primary"), pair("provider_address", 0, "eth-backup")];
+      if (expr.startsWith("round(sum by (retryable) (increase(smartrouter_errors_total{")) return [{ metric: { retryable: "true" }, value: [1, "330"] }];
+      return empty.query(expr);
+    };
+    prom.scalar = async (expr: string) => {
+      const rows = recorded(expr);
+      if (rows) return c.queries.push(expr), rows.length ? Number(rows[0]!.value[1]) : null;
+      return empty.scalar(expr);
+    };
+    return c;
+  }
+
+  it("the roster takes each upstream's node errors off its successes and counts its results from the recorded rows", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(2_592_000) });
+    const { prom, queries } = holding();
+    const rows = await new MetricsService(prom).upstreams("ETH1", "1d");
+    expect(queries.some((q) => q.includes(RECORDED.nodeErrorsByMethod))).toBe(true);
+    const row = (id: string) => rows.find((r) => r.endpointId === id && r.spec === "ETH1");
+    // 150 node errors in 900 successes of 1,000 relays; 60 in 100 of 100. The BASE series are another chain's.
+    expect(row("eth-primary")).toMatchObject({ requests: 1000, uptime: 0.75, errorRate: 0.25, results: 6000 });
+    expect(row("eth-backup")).toMatchObject({ requests: 100, uptime: 0.4, results: 600 });
+    expect(row("eth-backup")?.errorRate).toBeCloseTo(0.6, 10);
+    expect(rows.filter((r) => r.spec === "BASE")).toEqual([]);
+  });
+
+  it("the Errors report names each pair's node errors by method and counts the classified errors from the recorded rows", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(2_592_000) });
+    const { prom } = holding();
+    const report = await new MetricsDetailService(prom).errors("1d", "ETH1");
+    const hotspot = (upstream: string) => report.hotspots.find((h) => h.upstream === upstream && h.spec === "ETH1");
+    expect(hotspot("eth-primary")).toMatchObject({ errors: 100, nodeErrors: 150, nodeMethods: [{ method: "eth_call", count: 120 }, { method: "eth_getLogs", count: 30 }] });
+    // A pair no attempt failed on is listed for its node errors.
+    expect(hotspot("eth-backup")).toMatchObject({ errors: 0, nodeErrors: 60, nodeMethods: [{ method: "eth_call", count: 60 }] });
+    // The clients' own attempts on this chain: the relay-sourced series and BASE's are left out.
+    expect(report.pivots.code.map((p) => [p.key, p.errors])).toEqual([["USER_INVALID_REQUEST", 240], ["NODE_UNAVAILABLE", 60], ["INTERNAL_TIMEOUT", 30]]);
+    expect(report.pivots.category.map((p) => [p.key, p.errors])).toEqual([["external", 300], ["internal", 30]]);
+    expect(report.pivots.retryability.map((p) => [p.key, p.errors])).toEqual([["true", 330]]);
+  });
+
+  it("the Errors report's node error class is the recorded total where no classified error is held", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(2_592_000) });
+    const classified = HELD[RECORDED.classifiedErrors]!;
+    HELD[RECORDED.classifiedErrors] = [];
+    try {
+      const { prom } = holding();
+      const report = await new MetricsDetailService(prom).errors("1d", "ETH1");
+      expect(report.pivots.category.find((p) => p.key === "node-error")?.errors).toBe(210);
+    } finally {
+      HELD[RECORDED.classifiedErrors] = classified;
+    }
+  });
+
+  it("the provider page counts one upstream's node errors on one chain, and names them by method, from the recorded rows", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(2_592_000) });
+    const { prom } = holding();
+    const detail = await new MetricsDetailService(prom).upstreamDetail(REF, "1d");
+    expect(detail.errorSplit.node).toBe(150);
+    expect(detail.nodeErrorsByMethod).toEqual([{ method: "eth_call", count: 120 }, { method: "eth_getLogs", count: 30 }]);
+  });
+
   it("the hero's cache ratio and consistency failures read their previous window raw when the history covers the window alone", async () => {
     setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(1.5 * 86_400) });
     const { prom, queries } = capturingAll();

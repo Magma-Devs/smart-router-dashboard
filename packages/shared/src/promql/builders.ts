@@ -98,6 +98,15 @@ function recordedPair(by: ErrorsGroupBy): { total: PromQL; ok: PromQL } {
 }
 
 /**
+ * A read of the recorded node series under the label the raw families use.
+ * The rules write the upstream as `endpoint_id`; the raw counters, and every
+ * reader of these rows, call it `provider_address`. The values are the same.
+ */
+function asProviderAddress(expr: PromQL): PromQL {
+  return promql`label_replace(${expr}, "provider_address", "$1", "endpoint_id", "(.+)")`;
+}
+
+/**
  * Total RELAYS over the window (optionally scoped to one spec).
  *
  * ⚠ `smartrouter_requests_total` is RELAY-scoped: a cross-validated request
@@ -372,13 +381,20 @@ export type ClassifiedErrorsGroupBy = "error_name" | "error_category" | "retryab
  * attempt (MAG-5598): `client` is the customer's attempts. `request` (a
  * client request's own failure, counted again), the router's own probes,
  * boot checks, reverifies and polls, and WebSocket subscription errors stay
- * out.
+ * out. The code and category pivots read the recorded series where its
+ * history covers the window: the rule keeps `source`, writes the chain as
+ * `spec` and sums `retryable` away, so the retryability pivot is raw at
+ * every window.
  */
 export function qClassifiedErrorsBy(
   by: ClassifiedErrorsGroupBy,
   window: MetricWindow = DEFAULT_WINDOW,
   spec?: string,
 ): PromQL {
+  if (by !== "retryable" && recordedReadsFor(window, 1, [RECORDED.classifiedErrors])) {
+    const sel = selector({ spec, source: "client" });
+    return promql`round(sum by (${labelName(by)}) (${sot(promql`${RECORDED.classifiedErrors}${sel}`, rangeFor(window))}) * ${K})`;
+  }
   const sel = selector({ chain_id: spec, source: "client" });
   return promql`round(sum by (${labelName(by)}) (increase(${OPTIONAL_METRICS.errorsClassifiedTotal}${sel}[${rangeFor(window)}])))`;
 }
@@ -417,20 +433,48 @@ export function qUpstreamSuccesses(window: MetricWindow = DEFAULT_WINDOW, spec?:
 /**
  * Relays per (upstream, chain) the upstream answered with a node error, over the
  * window, unrounded: the part of `qUpstreamSuccesses` that was not a success.
- * Raw at every window — no rule records this family — and an absent family
- * (no node error yet) matches nothing, which the roster reads as zero.
+ * From the recorded series where its history covers the window, raw otherwise.
+ * An absent family (no node error yet) matches nothing either way, which the
+ * roster reads as zero.
  */
 export function qUpstreamNodeErrors(window: MetricWindow = DEFAULT_WINDOW, spec?: string): PromQL {
-  return promql`sum by (provider_address, spec) (increase(${OPTIONAL_METRICS.nodeErrorsTotal}${selector({ spec })}[${rangeFor(window)}]))`;
+  const sel = selector({ spec });
+  if (recordedReadsFor(window, 1, [RECORDED.nodeErrorsByMethod])) {
+    return promql`sum by (provider_address, spec) (${asProviderAddress(sot(promql`${RECORDED.nodeErrorsByMethod}${sel}`, rangeFor(window)))}) * ${K}`;
+  }
+  return promql`sum by (provider_address, spec) (increase(${OPTIONAL_METRICS.nodeErrorsTotal}${sel}[${rangeFor(window)}]))`;
+}
+
+/** Node errors over the window, every upstream summed, whole: the Errors tab's node card. */
+export function qNodeErrorsTotal(window: MetricWindow = DEFAULT_WINDOW, spec?: string): PromQL {
+  const sel = selector({ spec });
+  if (recordedReadsFor(window, 1, [RECORDED.nodeErrorsByMethod])) {
+    return promql`round(sum(${sot(promql`${RECORDED.nodeErrorsByMethod}${sel}`, rangeFor(window))}) * ${K})`;
+  }
+  return promql`round(sum(increase(${OPTIONAL_METRICS.nodeErrorsTotal}${sel}[${rangeFor(window)}])))`;
+}
+
+/** Node errors over the window per (chain, upstream, method), whole: the methods behind each Errors hotspot. */
+export function qNodeErrorsByUpstreamMethod(window: MetricWindow = DEFAULT_WINDOW, spec?: string): PromQL {
+  const sel = selector({ spec });
+  if (recordedReadsFor(window, 1, [RECORDED.nodeErrorsByMethod])) {
+    return promql`round(sum by (spec, provider_address, method) (${asProviderAddress(sot(promql`${RECORDED.nodeErrorsByMethod}${sel}`, rangeFor(window)))}) * ${K})`;
+  }
+  return promql`round(sum by (spec, provider_address, method) (increase(${OPTIONAL_METRICS.nodeErrorsTotal}${sel}[${rangeFor(window)}])))`;
 }
 
 /**
  * Clients' reads per (upstream, chain) answered with a result over the window,
- * whole. Raw at every window, like `qUpstreamNodeErrors`. Read only where the
- * family exists: on a router that predates it, no series is not zero.
+ * whole. From the recorded series where its history covers the window, raw
+ * otherwise. Read only where the family exists: on a router that predates it,
+ * no series is not zero.
  */
 export function qUpstreamResults(window: MetricWindow = DEFAULT_WINDOW, spec?: string): PromQL {
-  return promql`round(sum by (provider_address, spec) (increase(${OPTIONAL_METRICS.nodeResultsTotal}${selector({ spec })}[${rangeFor(window)}])))`;
+  const sel = selector({ spec });
+  if (recordedReadsFor(window, 1, [RECORDED.nodeResultsByMethod])) {
+    return promql`round(sum by (provider_address, spec) (${asProviderAddress(sot(promql`${RECORDED.nodeResultsByMethod}${sel}`, rangeFor(window)))}) * ${K})`;
+  }
+  return promql`round(sum by (provider_address, spec) (increase(${OPTIONAL_METRICS.nodeResultsTotal}${sel}[${rangeFor(window)}])))`;
 }
 
 /** Read relays per method over the window — the methods tab's read column. */
@@ -901,17 +945,43 @@ export function qUpstreamRequestsTotal(ref: UpstreamRef, window: MetricWindow = 
 }
 
 /**
+ * One upstream's node errors over the window, unrounded. From the recorded
+ * series, which names the upstream `endpoint_id`, where its history covers
+ * the window; raw otherwise.
+ */
+function upstreamNodeErrors(ref: UpstreamRef, window: MetricWindow): PromQL {
+  if (recordedReadsFor(window, 1, [RECORDED.nodeErrorsByMethod])) {
+    return promql`sum(${sot(promql`${RECORDED.nodeErrorsByMethod}${upstreamEndpointSelector(ref)}`, rangeFor(window))}) * ${K}`;
+  }
+  return promql`sum(increase(${OPTIONAL_METRICS.nodeErrorsTotal}${upstreamProviderSelector(ref)}[${rangeFor(window)}]))`;
+}
+
+/** One upstream's node errors over the window, whole: the provider page's node card. */
+export function qUpstreamNodeErrorCount(ref: UpstreamRef, window: MetricWindow = DEFAULT_WINDOW): PromQL {
+  return promql`round(${upstreamNodeErrors(ref, window)})`;
+}
+
+/** One upstream's node errors over the window per method, whole: the provider page's breakdown. */
+export function qUpstreamNodeErrorsByMethod(ref: UpstreamRef, window: MetricWindow = DEFAULT_WINDOW): PromQL {
+  if (recordedReadsFor(window, 1, [RECORDED.nodeErrorsByMethod])) {
+    return promql`round(sum by (method) (${sot(promql`${RECORDED.nodeErrorsByMethod}${upstreamEndpointSelector(ref)}`, rangeFor(window))}) * ${K})`;
+  }
+  return promql`round(sum by (method) (increase(${OPTIONAL_METRICS.nodeErrorsTotal}${upstreamProviderSelector(ref)}[${rangeFor(window)}])))`;
+}
+
+/**
  * One upstream's relays answered without an error, as a share of its relays over
  * the window (router scope), clamped to 0..1. The router's success counter takes
  * in an answer that carried a node error, so the node errors come off it; with
  * that family absent (no node error yet) they read as zero and the share is the
- * plain success / total. The node errors are raw at every window: no rule records
- * them, so a recorded success count is scaled back to whole relays to meet them.
+ * plain success / total. The node errors are whole relays from either of their
+ * reads (`upstreamNodeErrors`), so a recorded success count is scaled to whole
+ * relays to meet them.
  */
 function upstreamAnsweredShare(ref: UpstreamRef, window: MetricWindow): PromQL {
   const sel = upstreamProviderSelector(ref);
   const r = rangeFor(window);
-  const nodeErrors = promql`(sum(increase(${OPTIONAL_METRICS.nodeErrorsTotal}${sel}[${r}])) or vector(0))`;
+  const nodeErrors = promql`(${upstreamNodeErrors(ref, window)} or vector(0))`;
   if (recordedReadsFor(window)) {
     const ok = promql`sum(${sot(promql`${RECORDED.successByProvider}${sel}`, r)}) * ${K}`;
     const tot = promql`sum(${sot(promql`${RECORDED.requestsByProvider}${sel}`, r)}) * ${K}`;

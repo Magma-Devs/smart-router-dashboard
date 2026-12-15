@@ -5,6 +5,28 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.106.2]
+
+### Changed
+
+- **Node errors, node results and the classified errors read the recorded
+  series on windows of three hours and up** (MAG-6385), where the store's
+  ruler writes them:
+  `spec_endpoint_method:smartrouter_node_{errors,results}_total:rate2m15s`
+  and `spec_router_error:smartrouter_errors_total:rate2m15s`. That is the
+  upstream roster's availability, error rate and results, the Errors tab's
+  node error count, the methods behind each hotspot and its code and
+  category pivots, and the provider page's node error count, its methods
+  and its availability. Each of the three series is probed apart, as the
+  cache, consistency and block-poll series are, and a read of one goes
+  recorded only where that series is fresh and holds the window. The node
+  rules name the upstream `endpoint_id`; a read that returns a row per
+  upstream copies it to `provider_address`, so the rows are keyed as the
+  raw ones are. The retryability pivot, the retry counts, the provider
+  page's node error bars and the incidents' error replies read the routers'
+  counters at every window. `GET /api/metrics/reads` lists the three under
+  `series`.
+
 ## [0.106.1]
 
 ### Changed
