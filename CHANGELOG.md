@@ -5,6 +5,34 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.1]
+
+### Added
+
+- **Filecoin, Fetch.ai, Celestia and Juno list the methods their nodes serve**
+  (MAG-6438). The chain catalogs are in step with lava-specs `main` at
+  `cd60640`. Filecoin gains 21 Lotus methods, the F3 finality ones among them,
+  and its four `trace_*` reads sit with its regular methods. Fetch.ai gains the
+  epochs, protocol pool, NFT and circuit queries. Celestia and Juno list the
+  queries of the Cosmos SDK their nodes run, and Juno's mint queries carry the
+  name its nodes answer to.
+
+### Changed
+
+- **Filecoin has no Debug or Trace add-on in Try it now** (MAG-6438): Lotus
+  serves neither. Celestia no longer lists CosmWasm queries, which its nodes do
+  not run.
+
+### Fixed
+
+- **Try it now no longer calls a Cosmos query ready when it needs a parameter**
+  (MAG-6438). A denom's holders, a denom's metadata, an epoch's current number
+  and the list of NFTs take their argument after a `?`, so the path alone looked
+  complete and a node refused it. Each now says what to append. A query that the
+  nodes of Celestia, Juno, Kava or Sei do not serve reads as not verified.
+
+295 chains, 253 with an explorer, 205 primaries linking a height.
+
 ## [0.107.0]
 
 ### Added

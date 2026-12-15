@@ -771,6 +771,10 @@ describe("generated lava-specs catalog", () => {
       ["STORY", "/bank/supply/by_denom"],
       ["INJECTIVE", "/injective/evm/v1/eth_call"],
       ["INJECTIVE", "/injective/exchange/v2/spot/swapInput"],
+      ["COSMOSHUB", "/cosmos/bank/v1beta1/denom_owners_by_query"],
+      ["CELESTIA", "/cosmos/bank/v1beta1/denoms_metadata_by_query_string"],
+      ["FETCHAI", "/cosmos/epochs/v1beta1/current_epoch"],
+      ["FETCHAI", "/cosmos/nft/v1beta1/nfts"],
     ] as const) {
       const cmd = find(spec, path);
       expect(cmd?.needsInput, path).toBe(true);
@@ -780,12 +784,51 @@ describe("generated lava-specs catalog", () => {
       ["STORY", "/evmengine/pending_upgrade"],
       ["INJECTIVE", "/injective/evm/v1/trace_tx"],
       ["INJECTIVE", "/injective/exchange/v2/module_state"],
+      ["KAVA", "/cosmos/bank/v1beta1/denom_owners_by_query"],
+      ["SEI", "/cosmos/bank/v1beta1/denom_owners_by_query"],
+      ["KAVA", "/cosmos/bank/v1beta1/denoms_metadata_by_query_string"],
+      ["SEI", "/cosmos/bank/v1beta1/denoms_metadata_by_query_string"],
+      ["SEI", "/cosmos/nft/v1beta1/nfts"],
+      ["CELESTIA", "/cosmos/staking/v1beta1/total_liquid_staked"],
+      ["CELESTIA", "/cosmos/staking/v1beta1/last_tokenize_share_record_id"],
+      ["CELESTIA", "/ibc/apps/fee/v1/fee_enabled"],
+      ["JUN1", "/cosmos/staking/v1beta1/tokenize_share_records"],
+      ["JUN1", "/cosmos/staking/v1beta1/total_tokenize_shared_assets"],
+      ["JUN1", "/ibc/apps/fee/v1/incentivized_packets"],
+      ["JUN1", "/ibc/apps/packetforward/v1/params"],
+      ["JUN1", "/ibc/core/channel/v1/params"],
+      ["JUNT1", "/ibc/core/channel/v1/params"],
     ] as const) {
       const cmd = find(spec, path);
       expect(cmd, path).toBeDefined();
       expect(cmd?.needsInput, path).toBeUndefined();
       expect(cmd?.ready, path).toBeUndefined();
     }
+  });
+
+  it("keeps ready what a chain's own nodes answer", () => {
+    // Juno's nodes refuse this path and Celestia's serve it: the hint that
+    // says so is Juno's alone.
+    for (const [spec, iface, name] of [
+      ["CELESTIA", "rest", "/ibc/core/channel/v1/params"],
+      ["FETCHAI", "rest", "/cosmos/epochs/v1beta1/epochs"],
+      ["FETCHAI", "rest", "/cosmos/protocolpool/v1/params"],
+      ["FVM", "jsonrpc", "trace_block"],
+      ["FVM", "jsonrpc", "Filecoin.ChainGetFinalizedTipSet"],
+      ["FVM", "jsonrpc", "Filecoin.EthBaseFee"],
+      ["FVM", "jsonrpc", "Filecoin.F3GetLatestCertificate"],
+    ] as const) {
+      const cmd = getInterfaceConfig(spec, iface, [])?.regular.find((c) => (iface === "rest" ? c.params : c.method) === name);
+      expect(cmd?.ready, `${spec} ${name}`).toBe(true);
+    }
+  });
+
+  it("lists Filecoin's trace reads on its base surface, with no debug or trace tier", () => {
+    const fvm = getInterfaceConfig("FVM", "jsonrpc", ["debug", "trace"]);
+    expect(fvm?.regular.some((c) => c.method === "trace_transaction")).toBe(true);
+    const all = JSON.stringify(fvm);
+    expect(all).not.toContain("debug_traceTransaction");
+    expect(all).not.toContain("trace_call");
   });
 
   it("COSMOSHUB inherits rest + tendermintrpc + grpc through transitive imports", () => {
