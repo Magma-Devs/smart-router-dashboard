@@ -9,8 +9,8 @@ changes, and how the dashboard behaves either way.
 
 ## What the rules do
 
-Each rule is a 2m15s rate of one counter family, evaluated once a
-minute and summed to `cluster, chain, spec, router` plus the labels the
+Each rule but the two `:increase1m` ones is a 2m15s rate of one counter family,
+evaluated once a minute and summed to `cluster, chain, spec, router` plus the labels the
 dashboard groups and filters by: one more for most rules, two for the node
 rules, three for the classified errors. On a deployment with
 40 chains the router latency histogram is some 7,500 raw series and a
@@ -32,10 +32,23 @@ are about 650 series and the same read is a fraction of that.
 | `spec_endpoint_method:smartrouter_node_errors_total:rate2m15s` | `endpoint_id, method` | node errors: the roster's availability and error rate, the Errors tab's node error count and the methods behind each hotspot, the provider page's node error count, its methods and its availability |
 | `spec_endpoint_method:smartrouter_node_results_total:rate2m15s` | `endpoint_id, method` | the roster's results column |
 | `spec_router_error:smartrouter_errors_total:rate2m15s` | `error_name, error_category, source` | the Errors tab's code and category pivots |
+| `spec_router_method:smartrouter_retries_success_total:increase1m`, `…_failed_total:increase1m` | `method` | Recovered by retries on the Overview, the Errors tab's recovered and failed retries |
 
-The api asks after each series of the last six rows on its own (below): a
+The api asks after each series of the last seven rows on its own (below): a
 store that evaluates the first rules and not these reads these counts raw and
 everything else recorded.
+
+The two `:increase1m` rules are counts, not rates: what each retry counter rose
+by since the minute before. The router creates a retry counter at its first
+retry, so it starts at 1 or more, never at 0, and a rate never holds that first
+value; where retries are rare the first values are a quarter to a half of them.
+A counter that comes back after a gap in scraping carries everything it ever
+counted, so the rule counts a whole value as new only when the counter has no
+sample in the ten minutes before, and the same scrape target reported the
+router's health gauge in the minute before or started its process in the last
+two. What a counter rises by in a gap over ten minutes is not recorded. A
+counter that alone goes missing for over ten minutes, while its target reports,
+counts whole when it returns; only a partial delivery loss does that.
 
 The node rules name the upstream `endpoint_id`, where the routers' counters
 say `provider_address`, and the classified rule names the chain `spec`, where
@@ -46,12 +59,12 @@ row per upstream copies `endpoint_id` back to `provider_address` with
 Three reads of these families stay on the routers' counters at every window:
 the Errors tab's retryability pivot (the classified rule sums `retryable`
 away), the provider page's node error bars and the incidents' error replies
-(both read the short stretches of a chart, not a window total). The retry
-counts read the routers' counters at every window too: the dashboard counts a
-retry counter's first value, which a recorded rate drops.
+(both read the short stretches of a chart, not a window total). The Errors tab's
+average number of extra attempts and the retry rate's request count read the
+routers' counters at every window too, first values included.
 
-The dashboard then reads a window total as `sum_over_time(rule[W]) * 60`, a
-ratio as the ratio of two such sums, a quantile as `histogram_quantile` over
+The dashboard then reads a window total as `sum_over_time(rule[W]) * 60` (the
+retries without the `* 60`), a ratio as the ratio of two such sums, a quantile as `histogram_quantile` over
 the summed bucket rates, and the window before as the same read with
 `offset W`. Measured over six hours against the exact counter delta (last
 sample minus first, no extrapolation): within 0.1 % on quiet and busy routers
@@ -114,8 +127,8 @@ answer says:
 `GET /api/metrics/reads` reports which case the deployment is in and which
 windows read recorded series right now.
 
-The cache, consistency, block-poll, node error, node result and classified
-error series (the last six rows of the table)
+The cache, consistency, block-poll, node error, node result, classified
+error and retry series (the last seven rows of the table)
 are probed apart: the newest sample of each one once a minute, its oldest once
 an hour, on the same grid. A read of one of them goes recorded only when the
 case above is the last one and that series is itself fresh and holds the
@@ -173,10 +186,11 @@ series carry them; a collector that names the router differently needs the
 # `cluster` (the tenant), `chain` and `spec` (the same value — the router sets
 # both), `router` (the dashboard's per-router filter) and ONE more dimension
 # (the node rules keep two, endpoint_id and method; the classified errors
-# three).
+# three). The two `:increase1m` rules, the retries by outcome, are a count per
+# minute instead of a rate.
 # The dashboard reads these for windows of three hours and up:
 #
-#   a count over a window   sum_over_time(rule[W]) * 60
+#   a count over a window   sum_over_time(rule[W]) * 60, or with no * 60 for `:increase1m`
 #   a ratio (availability)  sum_over_time(success[W]) / sum_over_time(total[W])
 #   a quantile              histogram_quantile(q, sum by (…, le) (sum_over_time(bucket[W])))
 #   the window before       the same with `offset W`
@@ -202,9 +216,8 @@ series carry them; a collector that names the router differently needs the
 # needs W = 2 × 60 s + that interval, and the dashboard reads raw there.
 #
 # What stays raw on purpose: gauges (health, scores, tips, in-flight), the
-# retry and cross-validation counters (a few hundred series at most; the
-# dashboard counts a retry counter's first value, which a recorded rate
-# drops), and the per-method latency quantile (near raw cardinality, always
+# cross-validation counters (a few hundred series at most), the retry attempts
+# histogram, and the per-method latency quantile (near raw cardinality, always
 # read for one chain).
 #
 # The `:rate2m15s` suffix is the second generation. The first (`:rate2m`,
@@ -293,6 +306,34 @@ groups:
         expr: >-
           sum by (cluster, chain, spec, router, error_name, error_category, source) (
             label_replace(rate(smartrouter_errors_total[2m15s]), "spec", "$1", "chain_id", "(.+)"))
+      # Retried requests by how they ended, per method, as counts: the rise since
+      # the counter's last sample before this minute; the whole value where it is
+      # lower than that sample (a restart); and the whole value of a new counter,
+      # which the router creates at its first retry. A counter back from a scrape
+      # gap carries everything it ever counted, so a counter is new only when it
+      # has no sample in the ten minutes before and its own scrape target reported
+      # the health gauge in the minute before, or started its process in the last
+      # two minutes. A gap takes the gauge with the counter.
+      - record: spec_router_method:smartrouter_retries_success_total:increase1m
+        expr: >-
+          sum by (cluster, chain, spec, router, method) (
+            (last_over_time(smartrouter_retries_success_total[1m])
+              - (last_over_time(smartrouter_retries_success_total[10m] offset 1m) <= last_over_time(smartrouter_retries_success_total[1m])
+                or last_over_time(smartrouter_retries_success_total[10m] offset 1m) * 0))
+            or
+            ((last_over_time(smartrouter_retries_success_total[1m]) unless last_over_time(smartrouter_retries_success_total[10m] offset 1m))
+              and on (cluster, chain, router, pod, instance, job)
+              (last_over_time(smartrouter_overall_health[1m] offset 1m) or process_start_time_seconds > time() - 120)))
+      - record: spec_router_method:smartrouter_retries_failed_total:increase1m
+        expr: >-
+          sum by (cluster, chain, spec, router, method) (
+            (last_over_time(smartrouter_retries_failed_total[1m])
+              - (last_over_time(smartrouter_retries_failed_total[10m] offset 1m) <= last_over_time(smartrouter_retries_failed_total[1m])
+                or last_over_time(smartrouter_retries_failed_total[10m] offset 1m) * 0))
+            or
+            ((last_over_time(smartrouter_retries_failed_total[1m]) unless last_over_time(smartrouter_retries_failed_total[10m] offset 1m))
+              and on (cluster, chain, router, pod, instance, job)
+              (last_over_time(smartrouter_overall_health[1m] offset 1m) or process_start_time_seconds > time() - 120)))
 ```
 
 ## Backfilling

@@ -3,6 +3,7 @@ import { applyScope } from "../promql/scope.js";
 import {
   RECORDED,
   RECORDED_CHART_FLOOR,
+  RECORDED_PROBED_APART,
   isRecordedMetric,
   recordedReadsFor,
   recordedReadsPolicy,
@@ -18,6 +19,7 @@ import {
   qBackupShareExpr,
   qClassifiedErrorsBy,
   qClientRequestsBy,
+  qClientRequestsFromBirth,
   qClientRequestsTotal,
   qClientRpsSeriesExpr,
   qEndpointLatencyByEndpointSeriesExpr,
@@ -50,7 +52,9 @@ import {
   qRequestsBy,
   qRequestsByUpstream,
   qRequestsTotal,
+  qRetriesByMethod,
   qRetriesTotal,
+  qRetryAvgExtraAttempts,
   qRpsSeriesExpr,
   qUpstreamAvailability,
   qUpstreamErrorRate,
@@ -129,7 +133,8 @@ const SERIES: Array<[string, (w: "1h" | "6h" | "1d") => string]> = [
 const STAYS_RAW: Array<[string, (w: "6h") => string]> = [
   ["qClientRequestsBy function", (w) => qClientRequestsBy("function", w)],
   ["qMethodLatencyQuantile", (w) => qMethodLatencyQuantile(0.95, w, "ETH1")],
-  ["qRetriesTotal", (w) => qRetriesTotal("recovered", w)],
+  ["qRetryAvgExtraAttempts", (w) => qRetryAvgExtraAttempts(w, "ETH1")],
+  ["qClientRequestsFromBirth", (w) => qClientRequestsFromBirth(w, "ETH1")],
   ["qPerEndpointPollsSeriesExpr", () => qPerEndpointPollsSeriesExpr("ok", "ETH1", "2m")],
 ];
 
@@ -399,6 +404,56 @@ describe("the node and classified error reads under the policy", () => {
         expect(n).toContain(series);
         expect(n).toContain('router="eth-router"');
       }
+    }
+  });
+});
+
+describe("the retry counts under the policy", () => {
+  const RETRIES = [
+    ["recovered", RECORDED.retriesRecovered, "smartrouter_retries_success_total"],
+    ["failed", RECORDED.retriesFailed, "smartrouter_retries_failed_total"],
+  ] as const;
+
+  it.each(RETRIES)("%s retries add up the recorded counts per chain and method, unscaled: each sample is a count, not a rate", (outcome, series) => {
+    withReadings([series], 2_592_000);
+    expect(qRetriesByMethod(outcome, "7d", "ETH1")).toBe(`sum by (spec, method) (sum_over_time(${series}{spec="ETH1"}[604800s]))`);
+  });
+
+  it.each(RETRIES)("%s retries read raw at 1h, and at 6h without their own fresh reading that holds the window", (outcome, series, family) => {
+    const raw = { "1h": qRetriesByMethod(outcome, "1h"), "6h": qRetriesByMethod(outcome, "6h") } as const;
+    expect(raw["6h"]).toContain(`increase(${family}[21600s])`);
+    // Every other series has its reading: this one alone decides.
+    withReadings(RECORDED_PROBED_APART.filter((name) => name !== series), 2_592_000);
+    expect(qRetriesByMethod(outcome, "6h")).toBe(raw["6h"]);
+    withReadings([series], 2_592_000, false);
+    expect(qRetriesByMethod(outcome, "6h")).toBe(raw["6h"]);
+    withReadings([series], 21_599);
+    expect(qRetriesByMethod(outcome, "6h")).toBe(raw["6h"]);
+    withReadings([series], 21_600);
+    expect(qRetriesByMethod(outcome, "6h")).toBe(`sum by (spec, method) (sum_over_time(${series}[21600s]))`);
+    expect(qRetriesByMethod(outcome, "1h")).toBe(raw["1h"]);
+  });
+
+  it("the hero's recovered retries are the card's rows added up, recorded and raw alike", () => {
+    for (const seconds of [2_592_000, 3600]) {
+      withReadings([RECORDED.retriesRecovered], seconds);
+      expect(qRetriesTotal("recovered", "7d", "ETH1")).toBe(`sum(${qRetriesByMethod("recovered", "7d", "ETH1")})`);
+    }
+  });
+
+  it("the window before needs twice the history", () => {
+    const raw = qRetriesTotal("recovered", "1d", undefined, "86400s");
+    withReadings([RECORDED.retriesRecovered], 172_799);
+    expect(qRetriesTotal("recovered", "1d", undefined, "86400s")).toBe(raw);
+    expect(qRetriesTotal("recovered", "1d")).toContain(RECORDED.retriesRecovered);
+    withReadings([RECORDED.retriesRecovered], 172_800);
+    expect(qRetriesTotal("recovered", "1d", undefined, "86400s")).toBe(`sum(sum by (spec, method) (sum_over_time(${RECORDED.retriesRecovered}[86400s] offset 86400s)))`);
+  });
+
+  it("the router scope reaches the recorded counts", () => {
+    withReadings(RETRIES.map(([, series]) => series), 2_592_000);
+    for (const [outcome, series] of RETRIES) {
+      expect(applyScope(qRetriesTotal(outcome, "1d", "ETH1"), { label: "router", value: "eth-router" })).toContain(`${series}{router="eth-router",spec="ETH1"}`);
     }
   });
 });

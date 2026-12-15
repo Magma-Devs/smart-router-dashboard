@@ -759,6 +759,47 @@ describe("services under the policy", () => {
     expect(queries.some((q) => /(?<![:\w])smartrouter_consistency_failed_total.*offset 86400s/.test(q))).toBe(true);
   });
 
+  it("the hero's recovered retries and the Errors tab's card read the recorded counts at 1d and give one number", async () => {
+    setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(2_592_000) });
+    const { prom, queries } = capturingAll();
+    // What the store answers for each read's rows: the recovered ones of two methods, and one failed.
+    const rows = (expr: string): number[] => (expr.includes(RECORDED.retriesRecovered) ? (expr.includes("offset") ? [5] : [12, 3]) : expr.includes(RECORDED.retriesFailed) ? [1] : []);
+    const p = prom as unknown as { query: (expr: string) => Promise<PromVectorSample[]>; scalar: (expr: string) => Promise<number | null> };
+    const empty = { query: p.query, scalar: p.scalar };
+    p.query = async (expr) => {
+      const held = rows(expr);
+      if (!held.length) return empty.query(expr);
+      queries.push(expr);
+      return held.map((n, i) => ({ metric: { spec: "ETH1", method: `m${i}` }, value: [1, String(n)] }));
+    };
+    p.scalar = async (expr) => {
+      const held = rows(expr);
+      if (!held.length) return empty.scalar(expr);
+      queries.push(expr);
+      return held.reduce((a, b) => a + b, 0);
+    };
+    const summary = await new MetricsService(prom).dashboardSummary("1d");
+    const card = await new MetricsDetailService(prom).retries("1d");
+    expect(summary.retriesRecovered).toEqual({ value: 15, prior: 5 });
+    expect(card).toMatchObject({ emitted: true, recovered: 15, failed: 1, retried: 16 });
+    // Now and the window before on the hero, recovered and failed on the card: none scaled, none raw.
+    const recorded = queries.filter((q) => q.includes(":increase1m"));
+    expect(recorded).toHaveLength(4);
+    for (const q of recorded) expect(q).not.toContain("* 60");
+    expect(queries.some((q) => /increase\(smartrouter_retries_/.test(q))).toBe(false);
+  });
+
+  it("the retry counts read the routers' counters at 1h, and at 1d while their own history is short", async () => {
+    for (const [window, history] of [["1h", 2_592_000], ["1d", 43_200]] as const) {
+      setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000, series: apartReadings(history) });
+      const { prom, queries } = capturingAll();
+      await new MetricsService(prom).dashboardSummary(window);
+      await new MetricsDetailService(prom).retries(window);
+      expect(queries.some((q) => q.includes(":increase1m"))).toBe(false);
+      for (const family of ["smartrouter_retries_success_total", "smartrouter_retries_failed_total"]) expect(queries.some((q) => q.includes(`increase(${family}[`))).toBe(true);
+    }
+  });
+
   it("a read of a series probed apart needs its own reading, beside the requests series'", () => {
     setRecordedReads({ from: "3h", available: true, historySeconds: 2_592_000 });
     expect(recordedReadsFor("1d")).toBe(true);

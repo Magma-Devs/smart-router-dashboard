@@ -5,6 +5,24 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.2]
+
+### Changed
+
+- **The retry counts read the recorded series on windows of three hours and
+  up** (MAG-6435), where the store's ruler writes them: Recovered by retries on
+  the Overview, and the recovered and failed retries of the Errors tab, from
+  `spec_router_method:smartrouter_retries_{success,failed}_total:increase1m`.
+  Each is a count per minute that holds a new counter's first value, which a
+  rate does not: the router creates a retry counter at its first retry. The two
+  are probed apart, as the cache and node error series are: a read goes recorded
+  only where its series is fresh and holds the window, and reads the routers'
+  counters otherwise. The Overview's number and the Errors tab's card stay
+  equal. `GET /api/metrics/reads` lists the two under `series`. The rules are in
+  [docs/RECORDING-RULES.md](docs/RECORDING-RULES.md); a store without them reads
+  as before. The Errors tab's average extra attempts and the retry rate's
+  request count read the routers' counters at every window.
+
 ## [0.107.1]
 
 ### Added
