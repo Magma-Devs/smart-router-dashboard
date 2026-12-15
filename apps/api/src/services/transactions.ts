@@ -86,6 +86,14 @@ const FAILED_SET: ReadonlySet<string> = new Set(FAILED_OUTCOMES);
 const TX_METHOD_ALT = regexAlt(TX_METHODS.map(regexLiteral));
 export const TX_EVENT_FILTER = logql`|= ${logLineFilter(RELAY_END)} |~ ${logLineRegex(regex`"stateful":true|"method":"([^"]*[&-])?(${TX_METHOD_ALT})[&"]`)}`;
 
+/**
+ * The transactions a node refused, `rejected` by `txResultOf`: an error reply,
+ * or a normal reply that carries a refusal's code. The outcome is the event's
+ * own, parsed: a transaction goes to every provider at once, so a try's
+ * `node_error` sits in the line of an accepted one too.
+ */
+export const REJECTED_TX_PIPELINE = logql`${TX_EVENT_FILTER} | json outcome="outcome", tx_code="tx_code" | __error__="" | outcome="node_error" or (outcome="ok" and tx_code!="" and tx_code!="0")`;
+
 /** What a transaction's `relay_end` says about how it ended - the fields the list and the chart both read. */
 export interface TxEndFacts {
   /** The event's `outcome`. */

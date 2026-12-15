@@ -1876,6 +1876,137 @@ describe("bounded customer tool orchestration", () => {
     expect(result).toContain("never the whole window asked for");
   });
 
+  describe("a log answer, with its labels kept apart or as the store sends it", () => {
+    const line = JSON.stringify({ event: "relay_end", chain: "ETH1", outcome: "no_answer" });
+    const labels = { chain: "eth1", service_name: "acme-eth" };
+    // Three lines in two entries.
+    const values = [
+      [
+        ["1795456800000000002", line],
+        ["1795456800000000001", line],
+      ],
+      [["1795456800000000000", line]],
+    ];
+    // smart-router-mcp 0.2.0: one entry per run of lines that share their metadata.
+    const apart = {
+      status: "success",
+      data: {
+        resultType: "streams",
+        encodingFlags: ["categorize-labels"],
+        result: ["pod-a", "pod-b"].map((pod, i) => ({
+          stream: labels,
+          structuredMetadata: { pod, level: "warn" },
+          values: values[i],
+        })),
+      },
+    };
+    const asSent = {
+      status: "success",
+      data: {
+        resultType: "streams",
+        result: ["pod-a", "pod-b"].map((pod, i) => ({
+          stream: { ...labels, pod, level: "warn" },
+          values: values[i],
+        })),
+      },
+    };
+    const sample = (input: Record<string, unknown>) =>
+      provider([{ toolUse: { toolUseId: "sample", name: "router_recent_requests", input } }]);
+
+    it.each([
+      ["kept apart", apart],
+      ["as sent", asSent],
+    ])("reaches the model whole, %s, and counts lines, not entries", async (_shape, data) => {
+      for (const [limit, coverage] of [
+        [3, "partial"],
+        [4, "unknown"],
+      ] as const) {
+        const f = fixture({ data, responses: [sample({ only: "failed", limit }), final()] });
+        const answer = await f.answer();
+        expect(answer.evidence[0]).toMatchObject({ coverage, truncated: false });
+        const body = JSON.parse(f.bodies[1]!);
+        const result = JSON.parse(body.messages.at(-1).content[0].toolResult.content[0].text);
+        expect(result.result.untrustedData).toEqual(data);
+        vi.restoreAllMocks();
+      }
+    });
+
+    it("hands on the server's word that the store did not keep them apart", async () => {
+      const f = fixture({
+        data: asSent,
+        envelopes: [{ guidance: "The store answered without categorize-labels." }],
+        responses: [sample({}), final()],
+      });
+      const answer = await f.answer();
+      expect(answer.evidence[0]!.coverage).toBe("unknown");
+      expect(f.bodies[1]).toContain("The store answered without categorize-labels.");
+    });
+
+    it("tells the model how to read either", async () => {
+      const f = fixture({
+        responses: [provider([{ text: "Hello." }, closing({ kind: "conversation" })])],
+      });
+      await f.answer();
+      const prompt = JSON.parse(f.bodies[0]!).system[0].text as string;
+      expect(prompt).toContain("structuredMetadata, when it is there, more of them (pod, level)");
+      expect(prompt).toContain("an entry is not a request: each line is one");
+    });
+  });
+
+  describe("asked what it can do", () => {
+    const ask = (input: unknown = {}) =>
+      provider([{ toolUse: { toolUseId: "able", name: "ask_capabilities", input } }]);
+    const reply = provider([
+      { text: "I answer questions about your router." },
+      closing({ kind: "conversation" }),
+    ]);
+
+    it("answers from the live discovery, with no read of the customer's data and no source", async () => {
+      const f = fixture({ question: "What can you do?", responses: [ask(), reply], status: true });
+      const answer = await f.answer();
+      expect(answer.markdown).toBe("I answer questions about your router.");
+      expect(answer.evidence).toEqual([]);
+      expect(f.hooks.recordTool).not.toHaveBeenCalled();
+      const called = f.call.mock.calls.map(([entry]) => entry.name);
+      expect(called).toContain("search_operations");
+      expect(called).not.toContain("execute_operation");
+      const body = JSON.parse(f.bodies[1]!);
+      const result = JSON.parse(body.messages.at(-1).content[0].toolResult.content[0].text);
+      expect(JSON.stringify(result.canAnswer)).toContain("Are any network upgrades coming up?");
+      // The fixture's key reads no error code reference.
+      expect(result.notConnected).toEqual([expect.stringContaining("error code reference")]);
+      expect(f.bodies[1]).not.toContain("UNTRUSTED CATALOG INSTRUCTION");
+      expect(JSON.stringify(result)).not.toContain("acme");
+    });
+
+    it("drops the counts the server read first from the answer's sources", async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const f = fixture({
+        ranges: true,
+        counts: {
+          status: "success",
+          data: {
+            resultType: "matrix",
+            result: [{ metric: { count: "requests", chain: "eth1" }, values: [[now, "5"]] }],
+          },
+        },
+        responses: [ask(), reply],
+      });
+      expect((await f.answer()).evidence).toEqual([]);
+    });
+
+    it("ends the run when the connection does not answer, and refuses any input", async () => {
+      const down = fixture({ responses: [ask(), reply] });
+      vi.spyOn(McpAdapter.prototype, "open").mockRejectedValue(
+        new AskFailure("ASK_MCP_UNAVAILABLE"),
+      );
+      await expect(down.answer()).rejects.toMatchObject({ code: "ASK_MCP_UNAVAILABLE" });
+      vi.restoreAllMocks();
+      const given = fixture({ responses: [ask({ customer: "other" }), reply] });
+      await expect(given.answer()).rejects.toMatchObject({ code: "ASK_TOOL_DENIED" });
+    });
+  });
+
   it("keeps a read the source only adjusted as it was covered, with what ran", async () => {
     const f = fixture({
       envelopes: [{ adjusted: { step: 236 }, guidance: "The step was raised to 236 seconds." }],

@@ -5,6 +5,36 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.0]
+
+### Added
+
+- **Ask says what it can do** (MAG-6402). **What can you do?** is the
+  first suggested question of a new chat, and a running one has it in the note
+  under the composer. The answer comes from a live look at what the
+  deployment's MCP connection opens: the topics, an example question for each,
+  and what is not connected. It reads no customer data and needs no source.
+- **Sixteen more suggested questions, in four groups** (MAG-6402):
+  Requests, Errors, Providers and networks, and Transactions. They cover one
+  period against another, which customers send the most, requests that recovered
+  on another provider, one failed request try by try, what an error code means,
+  providers behind on blocks, provider incidents, network upgrades coming up,
+  and why a transaction was rejected. They stand in two columns, or one on a
+  narrow screen. Each has its own case in the engineering evaluation.
+- **Ask finds one rare request among many** (MAG-6402).
+  `router_recent_requests` takes `only`: the newest failed requests, the newest
+  transactions, or the newest transactions a node refused, by the filters the
+  dashboard's own pages read with.
+
+### Changed
+
+- **Ask reads log lines in the shape smart-router-mcp 0.2.0 sends, and in the
+  one before it** (MAG-6402). 0.2.0 keeps a line's pod and level apart from its
+  stream's labels (`structuredMetadata`), so one stream can come back as several
+  entries. Coverage counts lines across the entries, and the model reads a
+  request's facts from its line. The dashboard and the MCP server can be upgraded
+  in either order.
+
 ## [0.106.3]
 
 ### Added

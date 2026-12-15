@@ -679,8 +679,24 @@
   letter-spacing: -0.028em;
 }
 .ask-suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 32px;
+  margin-top: 24px;
+}
+/* What Ask can do, the first question: a row across both columns. */
+.ask-suggestions-first {
+  grid-column: 1 / -1;
+}
+.ask-suggestions h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.ask-suggestions ul {
   list-style: none;
-  margin: 28px 0 0;
+  margin: 0;
   padding: 0;
   border-top: 1px solid var(--line);
 }
@@ -693,13 +709,15 @@
   justify-content: space-between;
   gap: 16px;
   width: 100%;
-  padding: 14px 2px;
+  padding: 9px 2px;
   border: 0;
   background: transparent;
   color: var(--text-2);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 13.5px;
+  line-height: 1.45;
   text-align: left;
+  text-wrap: pretty;
   cursor: pointer;
   transition: color 0.12s;
 }
@@ -727,7 +745,7 @@
   cursor: default;
 }
 .ask-conversation--empty .ask-transcript {
-  padding-top: clamp(40px, 14vh, 140px);
+  padding-top: clamp(28px, 7vh, 80px);
 }
 @media (hover: none) {
   .ask-suggestions button svg {
@@ -833,6 +851,10 @@
 .ask-composer-note > span {
   margin-left: 8px;
 }
+.ask-composer-note > button {
+  flex-shrink: 0;
+  margin-left: 3px;
+}
 .ask-page {
   height: calc(100dvh - 56px);
   min-height: 0;
@@ -905,6 +927,23 @@
   }
   .ask-welcome h2 {
     font-size: 22px;
+  }
+  .ask-suggestions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The note wraps as text, and the option under it takes a line of its own. */
+  .ask-composer-note {
+    display: block;
+    text-align: center;
+  }
+  .ask-composer-note > svg {
+    display: inline-block;
+    margin-right: 5px;
+    vertical-align: -2px;
+  }
+  .ask-composer-note > button {
+    display: block;
+    margin: 6px auto 0;
   }
   .ask-answer {
     margin-bottom: 28px;
