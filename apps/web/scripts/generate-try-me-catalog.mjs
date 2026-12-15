@@ -594,6 +594,25 @@ const REST_HINTS = [
   // on it — without this hint it is ICP's only "press Send" command and it is
   // dead. Checked against rosetta-api.internetcomputer.org on 2026-09-17.
   { m: "/status", unserved: true, d: "Not served — the public ICP Rosetta node answers 404 on this path. Sync state comes from /network/status, a POST carrying a Rosetta network_identifier body.", only: ["ICP"] },
+  // Story's consensus API and Injective's added queries: a bare GET that
+  // answered something other than 200 on 2026-12-15, at itrocket's Story node
+  // and at Injective's own LCD.
+  { m: "/bank/supply/by_denom", needs: true, d: "Returns a denom's total supply — append ?denom=stake. A bare GET answers 500.", only: ["STORY"] },
+  { m: "/evmengine/pending_upgrade", unserved: true, d: "Returns the pending upgrade. Answers 500 \"upgrade not found\" while none is pending.", only: ["STORY"] },
+  { m: "/injective/auction/v1beta1/voucher", needs: true, d: "Returns an address's voucher for a denom — append ?denom=<denom>&address=<address>. A bare GET answers 500.", only: ["INJECTIVE"] },
+  { m: "/injective/insurance/v1beta1/voucher", needs: true, d: "Returns an address's voucher for a denom — append ?denom=<denom>&address=<address>. A bare GET answers 500.", only: ["INJECTIVE"] },
+  { m: "/injective/permissions/v1beta1/voucher", needs: true, d: "Returns an address's voucher for a denom — append ?denom=<denom>&address=<address>. A bare GET answers 500.", only: ["INJECTIVE"] },
+  { m: "/injective/exchange/v2/atomic_order_fee_multiplier", needs: true, d: "Returns a market's fee multiplier for atomic orders — append ?market_id=<market id>. A bare GET answers 500.", only: ["INJECTIVE"] },
+  { m: "/injective/exchange/v2/spot/swapInput", needs: true, d: "Projects the input a spot swap needs — append ?market_id=<market id>&output_denom=<denom>&amount_out=<amount>. A bare GET answers 400.", only: ["INJECTIVE"] },
+  { m: "/injective/exchange/v2/spot/swapOutput", needs: true, d: "Projects a spot swap's output — append ?market_id=<market id>&input_denom=<denom>&amount_in=<amount>. A bare GET answers 400.", only: ["INJECTIVE"] },
+  { m: "/injective/evm/v1/eth_call", needs: true, d: "Runs an EVM call — append ?args=<base64 call object>&gas_cap=25000000. A bare GET answers 400.", only: ["INJECTIVE"] },
+  { m: "/injective/evm/v1/estimate_gas", needs: true, d: "Estimates an EVM call's gas — append ?args=<base64 call object>&gas_cap=25000000. A bare GET answers 400.", only: ["INJECTIVE"] },
+  { m: "/injective/evm/v1/trace_tx", unserved: true, d: "Traces an EVM transaction. Injective's public endpoints refuse it: tracing is for clients inside their cluster.", only: ["INJECTIVE"] },
+  { m: "/injective/evm/v1/trace_block", unserved: true, d: "Traces an EVM block. Injective's public endpoints refuse it: tracing is for clients inside their cluster.", only: ["INJECTIVE"] },
+  { m: "/injective/evm/v1/trace_call", unserved: true, d: "Traces an EVM call. Injective's public endpoints refuse it: tracing is for clients inside their cluster.", only: ["INJECTIVE"] },
+  { m: "/injective/exchange/v2/balances_with_balance_holds", unserved: true, d: "Returns every balance on the exchange. The answer is over 34 MB, past the public gateway's 10 MB limit.", only: ["INJECTIVE"] },
+  { m: "/injective/exchange/v2/exchange/exchangeBalances", unserved: true, d: "Returns every balance on the exchange. The answer is over 34 MB, past the public gateway's 10 MB limit.", only: ["INJECTIVE"] },
+  { m: "/injective/exchange/v2/module_state", unserved: true, d: "Returns the exchange module's whole state. Injective's public endpoints refuse it.", only: ["INJECTIVE"] },
 ];
 
 /**
@@ -707,6 +726,60 @@ const GRAPHQL_HINTS = [
   { m: "transactions", p: "{ transactions(first: 5) { edges { node { id owner { address } block { height } } } } }", d: "Lists the five most recent transactions.", only: ["ARWEAVE"] },
   { m: "block", p: '{ block(id: "<block id>") { id height timestamp previous } }', needs: true, d: "Returns a block by id — take one from blocks.", only: ["ARWEAVE"] },
   { m: "transaction", p: '{ transaction(id: "<transaction id>") { id owner { address } block { height } } }', needs: true, d: "Returns a transaction by id — take one from transactions.", only: ["ARWEAVE"] },
+  // Mina's node GraphQL. Each example without a slot was sent to
+  // api.minascan.io's mainnet node on 2026-12-15 and answered; each one with a
+  // slot was sent with real values, except the writes, whose shape is the
+  // node's own schema.
+  { m: "syncStatus", p: "{ syncStatus }", d: "Returns the node's sync status. SYNCED means it is at the tip.", only: ["MINA"] },
+  { m: "bestChain", p: "{ bestChain(maxLength: 5) { stateHash protocolState { consensusState { blockHeight epoch slot } blockchainState { utcDate } } } }", d: "Lists the five most recent blocks of the node's best chain.", only: ["MINA"] },
+  { m: "daemonStatus", p: "{ daemonStatus { blockchainLength highestBlockLengthReceived syncStatus stateHash chainId commitId uptimeSecs } }", d: "Returns the node's status: block height, sync state, chain id and build.", only: ["MINA"] },
+  { m: "networkID", p: "{ networkID }", d: "Returns the network's id, such as mina:mainnet.", only: ["MINA"] },
+  { m: "version", p: "{ version }", d: "Returns the commit the node was built from.", only: ["MINA"] },
+  { m: "genesisBlock", p: "{ genesisBlock { stateHash protocolState { consensusState { blockHeight } blockchainState { utcDate } } } }", d: "Returns the genesis block of the current fork.", only: ["MINA"] },
+  { m: "genesisConstants", p: "{ genesisConstants { accountCreationFee coinbase genesisTimestamp } }", d: "Returns the account creation fee, the block reward and the genesis time.", only: ["MINA"] },
+  { m: "transactionPoolStatus", p: "{ transactionPoolStatus { size maxSize minimumFeePerWeightUnit } }", d: "Returns how full the transaction pool is.", only: ["MINA"] },
+  { m: "pooledUserCommands", p: "{ pooledUserCommands { hash kind amount fee from to } }", d: "Lists payments and delegations waiting in the transaction pool.", only: ["MINA"] },
+  { m: "pooledZkappCommands", p: "{ pooledZkappCommands { hash } }", d: "Lists zkApp transactions waiting in the transaction pool.", only: ["MINA"] },
+  { m: "snarkPool", p: "{ snarkPool { fee prover workIds } }", d: "Lists finished SNARK work for sale. A long answer: hundreds of entries.", only: ["MINA"] },
+  { m: "pendingSnarkWork", p: "{ pendingSnarkWork { workBundle { workId } } }", d: "Lists SNARK work that is still to be done.", only: ["MINA"] },
+  { m: "scanState", p: "{ scanState { stateHash } }", d: "Returns the scan state of the best tip.", only: ["MINA"] },
+  { m: "protocolState", p: "{ protocolState }", d: "Returns the best tip's protocol state, encoded as text.", only: ["MINA"] },
+  { m: "blockchainVerificationKey", p: "{ blockchainVerificationKey }", d: "Returns the verification key of the chain's proof.", only: ["MINA"] },
+  { m: "runtimeConfig", p: "{ runtimeConfig }", d: "Returns the node's runtime configuration.", only: ["MINA"] },
+  { m: "fork_config", p: "{ fork_config }", unserved: true, d: "Returns a runtime configuration that forks from the best tip, with its whole ledger. The public node did not answer within 45 seconds.", only: ["MINA"] },
+  { m: "signatureKind", p: "{ signatureKind }", d: "Returns the signature kind transactions on this network use.", only: ["MINA"] },
+  { m: "timeOffset", p: "{ timeOffset }", d: "Returns the node's clock offset, in seconds.", only: ["MINA"] },
+  { m: "bootstrapStatus", p: "{ bootstrapStatus { phase phaseStartedAt bootstrapAttempts } }", d: "Returns where the node is in its bootstrap.", only: ["MINA"] },
+  { m: "getPeers", p: "{ getPeers { host libp2pPort peerId } }", d: "Lists the node's connected peers.", only: ["MINA"] },
+  { m: "initialPeers", p: "{ initialPeers }", d: "Lists the peers the node first connects to.", only: ["MINA"] },
+  { m: "trustStatusAll", p: "{ trustStatusAll { ipAddr peerId trust } }", d: "Lists the trust score of every peer the node knows. A long answer: thousands of entries.", only: ["MINA"] },
+  { m: "connectionGatingConfig", p: "{ connectionGatingConfig { isolate } }", d: "Returns which peers the node accepts.", only: ["MINA"] },
+  { m: "currentSnarkWorker", p: "{ currentSnarkWorker { key fee } }", d: "Returns the node's own SNARK worker, or null when it runs none.", only: ["MINA"] },
+  { m: "threadGraph", p: "{ threadGraph }", d: "Returns the node's internal thread graph, in Graphviz form.", only: ["MINA"] },
+  { m: "ownedWallets", p: "{ ownedWallets { publicKey } }", d: "Lists accounts whose keys the node holds.", only: ["MINA"] },
+  { m: "trackedAccounts", p: "{ trackedAccounts { publicKey } }", d: "Lists accounts the node tracks.", only: ["MINA"] },
+  { m: "account", p: '{ account(publicKey: "<public key>") { publicKey balance { total } nonce delegate } }', needs: true, d: "Returns an account's balance, nonce and delegate.", only: ["MINA"] },
+  { m: "accounts", p: '{ accounts(publicKey: "<public key>") { publicKey tokenId balance { total } } }', needs: true, d: "Lists a public key's accounts, one per token.", only: ["MINA"] },
+  { m: "block", p: "{ block(height: <block height>) { stateHash protocolState { consensusState { blockHeight } blockchainState { utcDate } } commandTransactionCount } }", needs: true, d: "Returns a block by height. A node keeps its last 290 blocks: take a height from bestChain.", only: ["MINA"] },
+  { m: "transactionStatus", p: '{ transactionStatus(payment: "<transaction id>") }', needs: true, d: "Returns whether a payment is pending, included or unknown. Takes the transaction's id, not its hash.", only: ["MINA"] },
+  { m: "accountActions", p: '{ accountActions(publicKey: "<zkapp public key>", maxLength: 5) { blockNumber actionSequenceNo } }', needs: true, d: "Lists a zkApp account's recent actions.", only: ["MINA"] },
+  { m: "tokenOwner", p: '{ tokenOwner(tokenId: "<token id>") { publicKey } }', needs: true, d: "Returns the account that owns a token.", only: ["MINA"] },
+  { m: "tokenAccounts", p: '{ tokenAccounts(tokenId: "<token id>") { publicKey balance { total } } }', needs: true, d: "Lists the accounts that hold a token.", only: ["MINA"] },
+  { m: "wallet", p: '{ wallet(publicKey: "<public key>") { publicKey balance { total } } }', needs: true, d: "Returns one of the node's own accounts, by public key.", only: ["MINA"] },
+  { m: "trustStatus", p: '{ trustStatus(ipAddress: "<ip address>") { ipAddr peerId trust } }', needs: true, d: "Returns the trust score of one peer.", only: ["MINA"] },
+  { m: "snarkWorkRange", p: "{ snarkWorkRange(startingIndex: <start index>, endingIndex: <end index>) { workBundleSpec { spec } } }", needs: true, d: "Returns the specifications of pending SNARK work, by index.", only: ["MINA"] },
+  { m: "getFilteredLogEntries", p: "{ getFilteredLogEntries(offset: <log offset>) { isCapturing logMessages } }", needs: true, d: "Returns captured log messages from an offset.", only: ["MINA"] },
+  { m: "snarkedLedgerAccountMembership", p: '{ snarkedLedgerAccountMembership(stateHash: "<state hash>", accountInfos: [{ publicKey: "<public key>" }]) { nonce accountBalance { total } } }', needs: true, d: "Proves accounts against a block's snarked ledger.", only: ["MINA"] },
+  { m: "encodedSnarkedLedgerAccountMembership", p: '{ encodedSnarkedLedgerAccountMembership(stateHash: "<state hash>", accountInfos: [{ publicKey: "<public key>" }]) { account } }', needs: true, d: "Proves accounts against a block's snarked ledger, with each account encoded.", only: ["MINA"] },
+  { m: "validatePayment", p: '{ validatePayment(input: { from: "<sender key>", to: "<receiver key>", amount: "<nanomina amount>", fee: "<nanomina fee>", nonce: "<sender nonce>" }, signature: { rawSignature: "<raw signature>" }) }', needs: true, d: "Checks a payment's signature without sending it.", only: ["MINA"] },
+  { m: "evaluateVrf", p: '{ evaluateVrf(publicKey: "<public key>", message: { globalSlot: "<global slot>", epochSeed: "<epoch seed>", delegatorIndex: <delegator index> }) { vrfOutput } }', needs: true, d: "Evaluates the block lottery for a key the node holds.", only: ["MINA"] },
+  { m: "checkVrf", p: '{ checkVrf(input: { publicKey: "<public key>", message: { globalSlot: "<global slot>", epochSeed: "<epoch seed>", delegatorIndex: <delegator index> }, c: "<c scalar>", s: "<s scalar>", scaledMessageHash: ["<x coordinate>", "<y coordinate>"] }) { vrfOutput } }', needs: true, d: "Checks a block lottery evaluation.", only: ["MINA"] },
+  { m: "sendPayment", p: 'mutation { sendPayment(input: { from: "<sender key>", to: "<receiver key>", amount: "<nanomina amount>", fee: "<nanomina fee>", nonce: "<sender nonce>" }, signature: { rawSignature: "<raw signature>" }) { payment { id hash } } }', needs: true, d: "Submits a signed payment. A mutation, so the request starts with `mutation`.", only: ["MINA"] },
+  { m: "sendDelegation", p: 'mutation { sendDelegation(input: { from: "<sender key>", to: "<delegate key>", fee: "<nanomina fee>", nonce: "<sender nonce>" }, signature: { rawSignature: "<raw signature>" }) { delegation { id hash } } }', needs: true, d: "Submits a signed delegation.", only: ["MINA"] },
+  { m: "sendZkapp", p: "mutation { sendZkapp(input: { zkappCommand: <zkapp command> }) { zkapp { id hash } } }", needs: true, d: "Submits a signed zkApp transaction.", only: ["MINA"] },
+  { m: "mockZkapp", p: "mutation { mockZkapp(input: { zkappCommand: <zkapp command> }) { zkapp { id hash } } }", needs: true, d: "Runs a zkApp transaction on the node without sending it to the network.", only: ["MINA"] },
+  { m: "sendRosettaTransaction", p: "mutation { sendRosettaTransaction(input: <rosetta transaction>) { userCommand { id hash } } }", needs: true, d: "Submits a transaction in Rosetta's format.", only: ["MINA"] },
+  { m: "sendProofBundle", p: "mutation { sendProofBundle(input: <proof bundle>) }", needs: true, d: "Submits finished SNARK work.", only: ["MINA"] },
 ];
 
 const HINTS = {

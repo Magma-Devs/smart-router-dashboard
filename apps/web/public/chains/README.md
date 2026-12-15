@@ -56,7 +56,7 @@ would otherwise leave the circle mostly empty.
 `ethereum-classic` is web3icons' `networks/mono` glyph on the `#01C853` its
 `background` variant uses. Its glyph is `#111`, not white: that green is light
 enough that white sits at roughly 2:1 against it, which is the case the house
-style covers (`flow`, `astar`, `blast` do the same). Before it was vendored,
+style covers (`flow`, `astar` do the same). Before it was vendored,
 Ethereum Classic wore **Ethereum's** icon — `resolveIcon` falls back to the
 first segment of the name slug, and `ethereum` exists.
 
