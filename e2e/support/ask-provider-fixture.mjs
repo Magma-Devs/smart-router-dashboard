@@ -14,6 +14,10 @@ const customer = "e2e-customer";
 // below remain unchanged for the behavioral/security suite.
 const presentation = process.env.ASK_TEST_PRESENTATION === "true";
 const sourceId = presentation ? "demo-metrics" : "e2e-metrics";
+const demoSources = [
+  { id: "demo-logs", name: "Demo logs", kind: "loki", operations: ["logs.query_range"] },
+  { id: "demo-reference", name: "Demo", kind: "mimir", operations: ["router.error_codes"] },
+];
 const usage = { inputTokens: 300, outputTokens: 100, totalTokens: 400 };
 const pause = (ms, signal) =>
   new Promise((resolve, reject) => {
@@ -73,6 +77,12 @@ globalThis.fetch = async (input, init) => {
             kind: "mimir",
             operationIds: ["metrics.query"],
           },
+          // Read by no question here: what Ask says it can do names them.
+          ...(presentation ? demoSources : []).map(({ operations, ...source }) => ({
+            ...source,
+            tenantId: customer,
+            operationIds: operations,
+          })),
         ];
       else if (name === "search_operations")
         data = {
@@ -91,6 +101,17 @@ globalThis.fetch = async (input, init) => {
                 },
               ],
             },
+            ...(presentation ? demoSources : []).map(({ id, operations }) => ({
+              sourceId: id,
+              tenantId: customer,
+              operations: operations.map((operation) => ({
+                id: operation,
+                description: "Synthetic read",
+                method: "GET",
+                readOnly: true,
+                inputSchema: { type: "object" },
+              })),
+            })),
           ],
         };
       else if (
@@ -226,6 +247,41 @@ globalThis.fetch = async (input, init) => {
                 },
               ],
             };
+    }
+    // What Ask can do, written out from the api's own answer to its tool.
+    if (question === "What can you do?") {
+      const asked = body.messages
+        .flatMap((message) => message.content)
+        .findLast((part) => part.toolResult?.toolUseId === "synthetic-able");
+      const able = asked && JSON.parse(asked.toolResult.content[0].text);
+      content.splice(
+        0,
+        content.length,
+        ...(able
+          ? [
+              {
+                text: [
+                  "I answer questions about your router from its live data:",
+                  able.canAnswer
+                    .map(
+                      ({ topic, abilities, examples }) =>
+                        `- **${topic}**: ${abilities.join("; ")}. For example, “${examples[0]}”`,
+                    )
+                    .join("\n"),
+                  `Not connected here: ${able.notConnected.join("; ")}.`,
+                  able.limits,
+                ].join("\n\n"),
+              },
+              {
+                toolUse: {
+                  toolUseId: "synthetic-answer-1",
+                  name: "present_answer",
+                  input: { kind: "conversation" },
+                },
+              },
+            ]
+          : [{ toolUse: { toolUseId: "synthetic-able", name: "ask_capabilities", input: {} } }]),
+      );
     }
     if (question === "what is the date today?")
       content.splice(0, content.length, {

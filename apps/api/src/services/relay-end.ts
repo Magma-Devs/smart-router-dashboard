@@ -29,13 +29,16 @@ export const WRONG_OUTCOMES = [...FAILED_OUTCOMES, "node_error", "rate_limited",
  */
 export const PARSED_PIPELINE = logql`| json outcome="outcome", method="method", selection="selection" | __error__="" | method!="" or selection!=""`;
 
+const FAILED_OUTCOME_ALT = regexAlt(FAILED_OUTCOMES.map(regexLiteral));
+/** The line filters that find a failed request's `relay_end`: no try takes those outcomes. */
+export const FAILED_EVENT_FILTER = logql`|= ${logLineFilter(RELAY_END)} |~ ${logLineRegex(regex`"outcome":"(${FAILED_OUTCOME_ALT})"`)}`;
+
 /**
  * The event's failed requests, as a LogQL pipeline: the server-errors alert's
- * leg, so the two count the same requests. The `outcome` line filter only
- * spares the parser lines it would drop anyway: no try takes those values.
+ * leg, so the two count the same requests. The line filters only spare the
+ * parser lines it would drop anyway.
  */
-const FAILED_OUTCOME_ALT = regexAlt(FAILED_OUTCOMES.map(regexLiteral));
-export const FAILED_PIPELINE = logql`|= ${logLineFilter(RELAY_END)} |~ ${logLineRegex(regex`"outcome":"(${FAILED_OUTCOME_ALT})"`)} ${PARSED_PIPELINE} | selection!="subscription" | outcome=~${logLabelRegex(FAILED_OUTCOME_ALT)}`;
+export const FAILED_PIPELINE = logql`${FAILED_EVENT_FILTER} ${PARSED_PIPELINE} | selection!="subscription" | outcome=~${logLabelRegex(FAILED_OUTCOME_ALT)}`;
 
 export const isRelayEnd = (l: RouterLine) => l.f.event === "relay_end";
 

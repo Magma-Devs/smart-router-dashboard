@@ -1,6 +1,14 @@
 import { z } from "zod";
-import { RELAY_END } from "../relay-end.js";
+import { FAILED_EVENT_FILTER, RELAY_END } from "../relay-end.js";
+import { REJECTED_TX_PIPELINE, TX_EVENT_FILTER } from "../transactions.js";
 import { MAX_RAW_SECONDS, requestSummaryInput, requestSummaryQueries } from "./request-summary.js";
+
+/** The events a sample can be kept to, and what finds them. */
+const ONLY = {
+  failed: FAILED_EVENT_FILTER,
+  transactions: TX_EVENT_FILTER,
+  rejected_transactions: REJECTED_TX_PIPELINE,
+} as const;
 
 export const routerLogsInput = z
   .object({
@@ -11,12 +19,15 @@ export const routerLogsInput = z
     from: requestSummaryInput.shape.from,
     to: requestSummaryInput.shape.to,
     limit: z.number().int().min(1).max(100).optional(),
+    only: z.enum(["failed", "transactions", "rejected_transactions"]).optional(),
   })
   .strict();
 
 /** The managed fleet's own stream labels and request event, as the dashboard
  * reads them. Sample recent requests; never claim that a sample counts errors
- * or establishes the absence of errors across the whole window. */
+ * or establishes the absence of errors across the whole window. `only` keeps
+ * the newest failed requests, transactions or rejected transactions, however
+ * rare they are among the rest. */
 export function routerLogQuery(
   customerId: string,
   input: z.infer<typeof routerLogsInput>,
@@ -33,7 +44,7 @@ export function routerLogQuery(
   const matchers = [`service_name=~${JSON.stringify(`${customerId}-.*`)}`];
   if (input.chain) matchers.push(`chain=${JSON.stringify(input.chain.toLowerCase())}`);
   return {
-    query: `{${matchers.join(",")}} |= ${JSON.stringify(RELAY_END)}`,
+    query: `{${matchers.join(",")}} ${input.only ? ONLY[input.only] : `|= ${JSON.stringify(RELAY_END)}`}`,
     start: window.start,
     end: window.end,
     limit: input.limit ?? 20,

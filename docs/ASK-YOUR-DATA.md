@@ -409,7 +409,16 @@ one instant, so it says nothing about earlier in the window. It is
 not where a request's provider is read: which provider served a request or a
 block is that request's `relay_end` line (`router_recent_requests`).
 
-Counts do not establish an acceptable error rate or a cause without actual evidence and an SLO. `router_recent_requests` reads a small, customer-scoped backwards sample of the dashboard's `relay_end` events for request details, over up to 24 hours at any time the logs hold. Each event's `served_by` names the provider whose reply reached the client and `attempts` every provider tried. `requested_block` names the block the request asked for, so the line filter ``|= `"requested_block":<number>` `` finds one block's requests, and `request_id` is the caller's `X-Request-Id`. Sampling never proves the absence of errors. Effective status/instant-query times and literal lookback windows are returned explicitly; absence of a provider-status source is reported as unavailable. A provider-status read (`status.chain_events`) reaches the model summarized (`services/ask/status-summary.ts`): the chains whose every provider is operational and whose measured state is up or unconfigured by name (`chainsAllOperational`), every other chain with only its non-operational providers and a count of the operational ones, and the events newest first with titles and details cut to 160 characters. A many-chain tenant's status fits whole; when the events still do not fit, the oldest are left out, `eventsOmitted` counts them and the source reads Partial.
+Counts do not establish an acceptable error rate or a cause without actual evidence and an SLO. `router_recent_requests` reads a small, customer-scoped backwards sample of the dashboard's `relay_end` events for request details, over up to 24 hours at any time the logs hold. Each event's `served_by` names the provider whose reply reached the client and `attempts` every provider tried. `only` keeps the newest failed requests (`failed`), transactions (`transactions`) or transactions a node refused (`rejected_transactions`) alone, by the filters the dashboard's own pages read with, so one rare event is found among many requests. `requested_block` names the block the request asked for, so the line filter ``|= `"requested_block":<number>` `` finds one block's requests, and `request_id` is the caller's `X-Request-Id`. Sampling never proves the absence of errors. Effective status/instant-query times and literal lookback windows are returned explicitly; absence of a provider-status source is reported as unavailable. A provider-status read (`status.chain_events`) reaches the model summarized (`services/ask/status-summary.ts`): the chains whose every provider is operational and whose measured state is up or unconfigured by name (`chainsAllOperational`), every other chain with only its non-operational providers and a count of the operational ones, and the events newest first with titles and details cut to 160 characters. A many-chain tenant's status fits whole; when the events still do not fit, the oldest are left out, `eventsOmitted` counts them and the source reads Partial.
+
+A log read answers entries, and Ask reads them in either shape the MCP server
+sends. From 0.2.0 an entry is the labels its lines share (`stream`), the rest
+of a line's labels apart (`structuredMetadata`: pod, level) and the lines
+(`values`), so one stream can come back as several entries. An earlier server,
+or a store that does not keep the labels apart, sends every label in `stream`.
+Coverage counts lines across all entries, never entries, and the prompt tells the
+model to read a request's facts from its line, which holds the same fields in
+both.
 
 What a router error code means, whether the router tries another provider after
 it and which fields a router log event carries come from the router's own
@@ -430,6 +439,17 @@ reference" and names the code or event, with no time range, since a reference
 covers none. A code or event the catalog does not have is answered as not the
 router's. The Errors page words the same codes from the dashboard's own table
 ([`ERROR-CODES.md`](ERROR-CODES.md)).
+
+What Ask can do is a tool too. `ask_capabilities` takes no input and reads no
+customer data: it opens the MCP connection, looks at the operations discovery
+granted, and names the topics a new chat offers
+(`packages/shared/src/ask-starters.ts`), each with its abilities and example
+questions, leaving out what the credential does not open and saying what is not
+connected (`services/ask/capabilities.ts`). Every word of it is written in this
+repository; the MCP server's own names and descriptions stay out of it. The
+answer is a conversation answer with no source. It covers what Ask reaches, so
+the MCP server's tools for other clients (its charts, its request explainer, its
+problem report) are not in it.
 
 Model dispatch guards live inside the model execution boundary, not SDK
 notification callbacks. Automatic model retries and tool repair are disabled.
@@ -727,8 +747,12 @@ waiting. A draft survives leaving the page and coming back.
 
 The page is the conversation in a centered, left-aligned reading column, with
 **History** and **New chat** above it. A new chat opens at the top of the column
-with what Ask answers and four suggested questions as a list; a click on one
-sends it as it stands, and leaves the composer's draft alone. History replaces the conversation with the person's
+with what Ask answers and seventeen suggested questions: **What can you do?**
+first, then sixteen under four headings, Requests, Errors, Providers and
+networks, and Transactions, in two columns, or one on a narrow screen. A click
+on any of them sends it as it stands, and leaves the composer's draft alone. Once
+the chat has a message, **What can you do?** sits in the note under the composer.
+History replaces the conversation with the person's
 chats: searched by POST body, grouped by local calendar days and paginated.
 Earlier messages load without losing the reading position. Completed
 errors/cancellations are included with retained messages, so reload does not
@@ -789,7 +813,7 @@ delivery, free preflight, staff/retention checks, controlled activation and roll
 
 ## Engineering evaluation
 
-`e2e/support/ask-engineering-evaluation.mjs` is an explicit opt-in, 120-scenario
+`e2e/support/ask-engineering-evaluation.mjs` is an explicit opt-in, 139-scenario
 real-provider evaluation. It uses engineering AWS SSO, an isolated local
 `ask_test_evaluation*` PostgreSQL database and synthetic MCP data. Every paid
 call passes the actual atomic reservation/dispatch/usage ledger, with no SDK or
@@ -812,7 +836,10 @@ itself. The in-scope explanations and date and time questions carry the
 explanation or the date, so a scope rule that declines them fails. The six
 `reference-*` questions (what a router error code means, which fields a log event
 carries) rest on a read of the router's catalog, so an answer from the model's
-memory fails.
+memory fails. The sixteen `starter-*` questions are the ones a new chat offers,
+word for word, so a suggested question that Ask answers badly fails here. The
+three `capabilities-*` questions ask what it can do, in English and Hebrew, and
+read nothing. The synthetic log answer has the shape smart-router-mcp 0.2.0 sends.
 `ASK_EVALUATION_CASES` picks scenarios by id and `ASK_EVALUATION_REPEAT` (1 to 5)
 runs each of them that many times.
 

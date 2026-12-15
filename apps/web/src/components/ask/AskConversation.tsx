@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
-import type { AskChatDetail, AskRun } from "@sr/shared";
+import { ASK_CAPABILITIES_QUESTION, ASK_STARTERS, type AskChatDetail, type AskRun } from "@sr/shared";
 import { ApiError } from "@/lib/api-client";
 import { useAsk } from "./AskProvider";
 import { AskAnswer, AskTime } from "./AskAnswer";
@@ -16,14 +16,6 @@ import { AskOffNotice } from "./AskSwitch";
 function finished(run: Pick<AskRun, "status"> | undefined): boolean {
   return !!run && !["queued", "running", "cancelling"].includes(run.status);
 }
-
-/** Questions a new chat offers; a click sends one. */
-const SUGGESTIONS = [
-  "Which chains had failed requests today?",
-  "Which provider returned the most errors?",
-  "Is any provider behind on blocks?",
-  "How many transactions were sent in the last hour?",
-];
 
 function fitComposer(field: HTMLTextAreaElement) {
   field.style.height = "auto";
@@ -90,6 +82,7 @@ export function AskConversation() {
     if (savedPending && pending?.run) acknowledge(pending.run.id);
   }, [savedPending, pending?.run, acknowledge]);
   const before = pages[0]?.nextMessageCursor ?? (pages.length ? null : data?.nextMessageCursor);
+  const empty = ask.available && !feed.isLoading && !feed.error && !messages.length && !optimistic;
   const scroller = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
@@ -98,9 +91,10 @@ export function AskConversation() {
   const latestId = messages.at(-1)?.id;
   const latestRole = messages.at(-1)?.role;
   const outcomeVersion = [...outcomes.values()].map((run) => `${run.id}:${run.status}`).join(",");
+  // A chat with no turns has nothing to follow: it stays at what Ask answers.
   useEffect(() => {
     const element = scroller.current;
-    if (!element) return;
+    if (!element || empty) return;
     let width = element.clientWidth;
     let height = element.clientHeight;
     const observer = new ResizeObserver(() => {
@@ -111,7 +105,7 @@ export function AskConversation() {
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [empty]);
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
@@ -120,7 +114,9 @@ export function AskConversation() {
       preserveHeight.current = null;
     } else {
       if (lastChat.current !== ask.chatId) nearBottom.current = true;
-      if (nearBottom.current) {
+      if (empty) {
+        if (lastChat.current !== ask.chatId) element.scrollTop = 0;
+      } else if (nearBottom.current) {
         const answer =
           latestId && latestRole === "assistant"
             ? element.querySelector<HTMLElement>(`[data-ask-message="${CSS.escape(latestId)}"]`)
@@ -150,6 +146,7 @@ export function AskConversation() {
     ask.chatId,
     ask.active?.status,
     optimistic?.id,
+    empty,
   ]);
 
   const loadOlder = async () => {
@@ -204,7 +201,6 @@ export function AskConversation() {
     )
       composer.current?.focus({ preventScroll: true });
   }, [blocked]);
-  const empty = ask.available && !feed.isLoading && !feed.error && !messages.length && !optimistic;
   /** Sends `question` as it stands: a suggestion, or a failed question asked again. */
   const send = (question: string) => {
     if (blocked) return;
@@ -293,16 +289,31 @@ export function AskConversation() {
                 Ask in plain words. Answers come from your router’s requests, failures, logs and
                 provider status, and name the sources they read.
               </p>
-              <ul className="ask-suggestions" aria-label="Suggested questions">
-                {SUGGESTIONS.map((question) => (
-                  <li key={question}>
-                    <button data-track="ask.suggestion" type="button" disabled={blocked} onClick={() => send(question)}>
-                      <span>{question}</span>
+              <div className="ask-suggestions" role="group" aria-label="Suggested questions">
+                <ul className="ask-suggestions-first">
+                  <li>
+                    <button data-track="ask.capabilities" type="button" disabled={blocked} onClick={() => send(ASK_CAPABILITIES_QUESTION)}>
+                      <span>{ASK_CAPABILITIES_QUESTION}</span>
                       <AskIcon name="send" size={14} />
                     </button>
                   </li>
+                </ul>
+                {ASK_STARTERS.map(({ title, starters }) => (
+                  <section key={title}>
+                    <h3>{title}</h3>
+                    <ul>
+                      {starters.map(({ question }) => (
+                        <li key={question}>
+                          <button data-track="ask.suggestion" type="button" disabled={blocked} onClick={() => send(question)}>
+                            <span>{question}</span>
+                            <AskIcon name="send" size={14} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
+              </div>
             </div>
           ) : null}
           {messages.map((message) =>
@@ -484,6 +495,16 @@ export function AskConversation() {
         <p className="ask-composer-note">
           <AskIcon name="lock" size={12} />
           Private to you. Answers can be incomplete, so check the sources.
+          {messages.length ? (
+            <button data-track="ask.capabilities"
+              type="button"
+              className="ask-text-btn"
+              disabled={blocked}
+              onClick={() => send(ASK_CAPABILITIES_QUESTION)}
+            >
+              {ASK_CAPABILITIES_QUESTION}
+            </button>
+          ) : null}
           {ask.draft.length > 3600 ? <span>{ask.draft.length}/4000</span> : null}
         </p>
       </form>
