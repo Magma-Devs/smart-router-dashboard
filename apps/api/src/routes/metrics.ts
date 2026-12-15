@@ -370,7 +370,7 @@ export async function metricRoutes(app: FastifyInstance, opts: MetricRoutesOptio
       app.scoped(router).metricsDetail.errorIncidents(window, spec || undefined, routerId || undefined));
   });
 
-  // The Overview's "Downtime avoided" card: how long a provider was failing while its chain kept answering.
+  // How long a provider was failing while its chain kept answering. No page reads it.
   app.get<{ Querystring: WindowQuery & { spec?: string } }>("/api/metrics/downtime-avoided", {
     schema: {
       tags: ["Metrics"],
