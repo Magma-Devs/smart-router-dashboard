@@ -17,6 +17,10 @@ const isApartFar = (query: string): boolean => query.startsWith(APART_HISTORY) &
 /** The history probe's older stretch: the same read, ending 30 days back. */
 const isFar = (query: string): boolean => query.startsWith(HISTORY) && query.includes(" offset 30d");
 const isNear = (query: string): boolean => query.startsWith(HISTORY) && !isFar(query);
+/** The probe's widest reads: how far back the recorded series reach. */
+const isHistory = (query: string): boolean => query.startsWith(HISTORY) || query.startsWith(APART_HISTORY);
+/** Any read of the probe, as against a page's own. */
+const isProbe = (query: string): boolean => isHistory(query) || [AGE, SCRAPE, APART_AGE].some((probe) => query.startsWith(probe));
 
 /** What the stubbed store answers each probe read with; a test may change it between probes. */
 interface StoreState {
@@ -66,6 +70,29 @@ function mockStore(ageSec: number | null | "error", historySec = 2_592_000, scra
   return store({ age: ageSec, near: ageSec === null || ageSec === "error" ? null : historySec, far: null, scrape: scrapeSec });
 }
 
+/**
+ * Keeps the answers to the reads `which` names until the returned function is
+ * called, as a store that takes its time over them does. The reads are still
+ * sent, so the list `store()` returned names them at once.
+ */
+function hold(which: (query: string) => boolean): () => void {
+  const answer = globalThis.fetch;
+  let release = (): void => {};
+  const released = new Promise<void>((done) => {
+    release = done;
+  });
+  vi.stubGlobal("fetch", async (input: URL | string) => {
+    const query = new URL(typeof input === "string" ? input : input.toString()).searchParams.get("query") ?? "";
+    const reply = await answer(input);
+    if (which(query)) await released;
+    return reply;
+  });
+  return release;
+}
+
+/** The text of every recorded series name, for "this read is a recorded one". */
+const RECORDED_READ = new RegExp(Object.values(RECORDED).join("|"));
+
 let app: FastifyInstance | null = null;
 
 beforeEach(() => {
@@ -89,26 +116,27 @@ describe("the freshness probe", () => {
     await app.ready();
     expect(sent.filter((q) => q.startsWith(PROBE))).toHaveLength(0);
     expect(recordedReadsPolicy()).toEqual({ from: "3h", available: false, historySeconds: null });
-    const res = await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    const res = await app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=1d" });
     expect(res.statusCode).toBe(200);
     expect(recordedReadsPolicy()).toEqual({ from: "3h", available: true, historySeconds: 2_592_000 });
-    // One probe, and the request's own read came after it.
+    // One probe, and the request's own reads came after it.
     const probeAt = sent.findIndex((q) => q.startsWith(PROBE));
     expect(probeAt).toBeGreaterThanOrEqual(0);
     expect(sent.filter((q) => q.startsWith(PROBE))).toHaveLength(1);
-    expect(sent.findIndex((q) => q.startsWith("count by (spec)"))).toBeGreaterThan(probeAt);
+    const own = sent.findIndex((q) => !isProbe(q));
+    expect(own).toBeGreaterThan(probeAt);
+    expect(own).toBeGreaterThan(sent.findLastIndex(isProbe));
   });
 
-  it("holds every request that arrives before the first answer, so none reads ahead of the policy", async () => {
+  it("holds every request that can read a recorded series until the first answer, so none reads ahead of the policy", async () => {
     // A store that takes its time over the probe, as a busy one does. A page
     // sends its reads together: the second must not run while the first waits.
     const sent: string[] = [];
-    const probes = [AGE, HISTORY, SCRAPE, APART_AGE, APART_HISTORY];
     vi.stubGlobal("fetch", async (input: URL | string) => {
       const query = new URL(typeof input === "string" ? input : input.toString()).searchParams.get("query") ?? "";
       sent.push(query);
       const value = query.startsWith(AGE) ? "40" : isNear(query) ? "2592000" : query.startsWith(SCRAPE) ? "15" : null;
-      if (!probes.some((probe) => query.startsWith(probe))) return Response.json({ status: "success", data: { resultType: "vector", result: [] } });
+      if (!isProbe(query)) return Response.json({ status: "success", data: { resultType: "vector", result: [] } });
       await new Promise((done) => setTimeout(done, 60));
       sent.push("<probe answered>");
       return Response.json({ status: "success", data: { resultType: "vector", result: value === null ? [] : [{ metric: {}, value: [1, value] }] } });
@@ -117,7 +145,7 @@ describe("the freshness probe", () => {
     await app.ready();
     const timers = vi.spyOn(globalThis, "setInterval");
     const [first, second, third] = await Promise.all([
-      app.inject({ method: "GET", url: "/api/metrics/specs" }),
+      app.inject({ method: "GET", url: "/api/metrics/chains?window=3h" }),
       app.inject({ method: "GET", url: "/api/metrics/dashboard-summary?window=1d" }),
       app.inject({ method: "GET", url: "/api/metrics/routers-rollup?window=3d" }),
     ]);
@@ -131,7 +159,7 @@ describe("the freshness probe", () => {
     timers.mockRestore();
     expect(probeTimers).toHaveLength(1);
     const answered = sent.lastIndexOf("<probe answered>");
-    const reads = sent.map((q, at) => ({ q, at })).filter(({ q }) => q !== "<probe answered>" && !probes.some((probe) => q.startsWith(probe)));
+    const reads = sent.map((q, at) => ({ q, at })).filter(({ q }) => q !== "<probe answered>" && !isProbe(q));
     expect(reads.length).toBeGreaterThan(2);
     expect(reads.filter(({ at }) => at < answered).map(({ q }) => q)).toEqual([]);
     // And what they read is what the policy says for a day and for three.
@@ -142,7 +170,7 @@ describe("the freshness probe", () => {
   it("looks for the oldest sample in two stretches, each inside the store's 31-day span, 60 days back in all", async () => {
     const sent = mockStore(40);
     app = await buildApp();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     const lookback = config.prometheus.recorded.historyLookback;
     expect(sent).toContain(`time() - min(min_over_time(timestamp(${RECORDED.requests})[${lookback}:1h]))`);
     expect(sent).toContain(`time() - min(min_over_time(timestamp(${RECORDED.requests})[${lookback}:1h] offset 30d))`);
@@ -178,7 +206,7 @@ describe("the freshness probe", () => {
   it("leaves the older stretch out when the newer one is not full: a gap is not history", async () => {
     store({ age: 40, near: 2_000_000, far: 5_000_000, scrape: 15 });
     app = await buildApp();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(recordedReadsPolicy()).toEqual({ from: "3h", available: true, historySeconds: 2_000_000 });
     expect(recordedReadsFor("30d", 2)).toBe(false);
   });
@@ -187,7 +215,7 @@ describe("the freshness probe", () => {
     for (const age of [900, null, "error"] as const) {
       const sent = mockStore(age);
       app = await buildApp();
-      await app.inject({ method: "GET", url: "/api/metrics/specs" });
+      await app.inject({ method: "GET", url: "/api/metrics/reads" });
       expect(sent.filter((q) => q.startsWith(PROBE))).toHaveLength(1);
       expect(recordedReadsPolicy()).toEqual({ from: "3h", available: false, historySeconds: null });
       await app.close();
@@ -247,11 +275,267 @@ describe("the freshness probe", () => {
     const { recordedReadsPolicy: policy } = await import("@sr/shared");
     const sent = mockStore(5);
     app = await build();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(policy().from).toBeNull();
     expect(sent.some((q) => q.startsWith(PROBE))).toBe(false);
     const res = await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(res.json()).toMatchObject({ from: null, reason: "off", available: false });
+  });
+});
+
+describe("who waits for the first probe", () => {
+  const DEEP: StoreState = { age: 40, near: 2_635_000, far: 5_190_000, scrape: 15, apart: { age: 50, near: 2_635_000, far: 5_190_000 } };
+  const get = (url: string) => app!.inject({ method: "GET", url });
+  /** Whether a request has been answered, once every reply the store is not holding has had time to land. */
+  async function answered(pending: Promise<unknown>): Promise<boolean> {
+    let done = false;
+    void pending.then(() => {
+      done = true;
+    });
+    await new Promise((later) => setTimeout(later, 50));
+    return done;
+  }
+
+  it.each([
+    "/api/metrics/specs",
+    "/api/metrics/pulse",
+    "/api/metrics/dashboard-summary",
+    "/api/metrics/dashboard-summary?window=30m",
+    "/api/metrics/chains?window=1h",
+  ])("%s reads raw whatever the answer, so it starts the probe and does not wait for it", async (url) => {
+    const sent = store(DEEP);
+    const release = hold(isProbe);
+    app = await buildApp();
+    const res = await get(url);
+    expect(res.statusCode).toBe(200);
+    // Its own reads went out, with the probe's still unanswered.
+    expect(sent.some((q) => !isProbe(q))).toBe(true);
+    expect(sent.filter((q) => q.startsWith(AGE))).toHaveLength(1);
+    expect(sent.filter(isHistory)).toHaveLength(4);
+    expect(recordedReadsPolicy().available).toBe(false);
+    release();
+    await vi.waitFor(() => expect(recordedReadsPolicy()).toEqual({ from: "3h", available: true, historySeconds: 5_190_000 }));
+  });
+
+  it.each([
+    "/api/metrics/dashboard-summary?window=3h",
+    "/api/metrics/chains?window=24h",
+    "/api/metrics/errors?window=30d",
+    // Its 1-day and 7-day availability are read at every window.
+    "/api/metrics/upstream-detail?spec=ETH1&endpointId=node-a&window=30m",
+    "/api/metrics/upstream-detail?spec=ETH1&endpointId=node-a",
+  ])("%s can read a recorded series, so it waits and then reads it", async (url) => {
+    const sent = store(DEEP);
+    const release = hold(isProbe);
+    app = await buildApp();
+    const page = get(url);
+    expect(await answered(page)).toBe(false);
+    expect(sent.filter((q) => !isProbe(q))).toEqual([]);
+    release();
+    expect((await page).statusCode).toBe(200);
+    expect(sent.some((q) => !isProbe(q) && RECORDED_READ.test(q))).toBe(true);
+  });
+
+  it("the reads state waits: what it reports is the answer", async () => {
+    store(DEEP);
+    const release = hold(isProbe);
+    app = await buildApp();
+    const state = get("/api/metrics/reads");
+    expect(await answered(state)).toBe(false);
+    release();
+    expect((await state).json()).toMatchObject({ available: true, reason: "fresh", historySec: 5_190_000 });
+  });
+
+  it("a path no route serves is a 404, at any window", async () => {
+    store(DEEP);
+    app = await buildApp();
+    for (const url of ["/api/metrics/nope", "/api/metrics/nope?window=30d", "/api/metrics/nope?window=constructor"]) expect((await get(url)).statusCode).toBe(404);
+  });
+
+  it("a wide window waits for a probe that a narrow one started, and none is sent twice", async () => {
+    const sent = store(DEEP);
+    const release = hold(isProbe);
+    app = await buildApp();
+    const wide = get("/api/metrics/chains?window=7d");
+    expect((await get("/api/metrics/chains?window=30m")).statusCode).toBe(200);
+    expect(await answered(wide)).toBe(false);
+    expect(sent.filter((q) => RECORDED_READ.test(q) && !isProbe(q))).toEqual([]);
+    release();
+    expect((await wide).statusCode).toBe(200);
+    expect(sent.some((q) => !isProbe(q) && RECORDED_READ.test(q))).toBe(true);
+    for (const read of [(q: string) => q.startsWith(AGE), (q: string) => q.startsWith(SCRAPE), isNear, isFar]) expect(sent.filter(read)).toHaveLength(1);
+  });
+
+  // A route that reads a wide window of its own under a narrow `?window=` has
+  // to say so (`readsRecorded`), or a new pod's first answer reads it raw.
+  it("no route that answers ahead of the probe reads a recorded series", async () => {
+    const urls = (window: string): string[] =>
+      Object.entries((app!.swagger().paths ?? {}) as Record<string, { get?: { parameters?: { name: string }[] } }>)
+        .filter(([path, at]) => path.startsWith("/api/metrics/") && at.get)
+        .map(([path, at]) => {
+          const takes = new Set((at.get!.parameters ?? []).map((p) => p.name));
+          const query = Object.entries({ window, spec: "ETH1", endpointId: "node-a" }).filter(([name]) => takes.has(name));
+          return `${path}?${new URLSearchParams(query).toString()}`;
+        });
+    /** One row and one series for every read, so a route goes on past its first. */
+    const metric = { spec: "ETH1", router: "r1", endpoint_id: "node-a", provider_address: "node-a", method: "eth_call", le: "+Inf", score_type: "latency" };
+    const rows = (): string[] => {
+      const sent = store(DEEP);
+      const answer = globalThis.fetch;
+      vi.stubGlobal("fetch", async (input: URL | string) => {
+        const url = new URL(typeof input === "string" ? input : input.toString());
+        if (isProbe(url.searchParams.get("query") ?? "")) return answer(input);
+        sent.push(url.searchParams.get("query") ?? "");
+        const range = url.pathname.endsWith("query_range");
+        const at = Math.floor(Date.now() / 1000);
+        const result = range ? [{ metric, values: [[at - 60, "1"], [at, "1"]] }] : [{ metric, value: [at, "1"] }];
+        return Response.json({ status: "success", data: { resultType: range ? "matrix" : "vector", result } });
+      });
+      return sent;
+    };
+    for (const window of ["30m", "1h"]) {
+      rows();
+      const release = hold(isProbe);
+      app = await buildApp();
+      await app.ready();
+      const all = urls(window);
+      expect(all.length).toBeGreaterThan(15);
+      const ahead: string[] = [];
+      for (const url of all) if (await Promise.race([get(url).then(() => true), new Promise<false>((no) => setTimeout(() => no(false), 100))])) ahead.push(url);
+      release();
+      await app.close();
+      vi.unstubAllGlobals();
+
+      const sent = rows();
+      app = await buildApp();
+      await get("/api/metrics/reads");
+      expect(recordedReadsPolicy().available).toBe(true);
+      const recorded: string[] = [];
+      for (const url of all) {
+        sent.length = 0;
+        await get(url);
+        if (sent.some((q) => !isProbe(q) && RECORDED_READ.test(q))) recorded.push(url);
+      }
+      expect(recorded.map((url) => new URL(url, "http://x").pathname)).toEqual(["/api/metrics/upstream-detail"]);
+      expect(ahead.filter((url) => recorded.includes(url))).toEqual([]);
+      expect(all.filter((url) => !ahead.includes(url)).map((url) => new URL(url, "http://x").pathname).sort()).toEqual(["/api/metrics/reads", "/api/metrics/upstream-detail"]);
+      await app.close();
+      app = null;
+      vi.unstubAllGlobals();
+    }
+  }, 30_000);
+
+  it("a probe that answers after the app closed leaves the policy alone and starts no timer", async () => {
+    store(DEEP);
+    const release = hold(isProbe);
+    app = await buildApp();
+    expect((await get("/api/metrics/specs")).statusCode).toBe(200);
+    await app.close();
+    app = null;
+    const timers = vi.spyOn(globalThis, "setInterval");
+    release();
+    await new Promise((later) => setTimeout(later, 50));
+    const started = timers.mock.calls.filter(([, ms]) => ms === config.prometheus.recorded.probeMs);
+    timers.mockRestore();
+    expect(started).toEqual([]);
+    expect(recordedReadsPolicy()).toEqual({ from: null, available: false, historySeconds: null });
+  });
+});
+
+describe("the history read at the start", () => {
+  const DEEP: StoreState = { age: 40, near: 2_635_000, far: 5_190_000, scrape: 15, apart: { age: 50, near: 2_635_000, far: 5_190_000 } };
+  const listen = () => app!.listen({ port: 0, host: "127.0.0.1" });
+  const get = (url: string) => app!.inject({ method: "GET", url });
+
+  it("goes out as the server starts to listen, alone, and holds nothing up", async () => {
+    const sent = store(DEEP);
+    const release = hold(isProbe);
+    app = await buildApp();
+    await app.ready();
+    expect(sent).toEqual([]);
+    await listen();
+    await vi.waitFor(() => expect(sent.filter(isHistory)).toHaveLength(4));
+    // The freshness is for the first request to ask: a server nobody opens probes nothing.
+    expect(sent.filter((q) => !isHistory(q))).toEqual([]);
+    expect((await get("/health")).statusCode).toBe(200);
+    expect((await get("/health/ready")).statusCode).toBe(200);
+    release();
+  });
+
+  it("is the one the first request waits for while it is under way", async () => {
+    const sent = store(DEEP);
+    const release = hold(isHistory);
+    app = await buildApp();
+    await listen();
+    await vi.waitFor(() => expect(sent.filter(isHistory)).toHaveLength(4));
+    const page = get("/api/metrics/dashboard-summary?window=30d");
+    await vi.waitFor(() => expect(sent.filter((q) => q.startsWith(AGE))).toHaveLength(1));
+    expect(sent.filter((q) => !isProbe(q))).toEqual([]);
+    release();
+    expect((await page).statusCode).toBe(200);
+    expect(sent.filter(isHistory)).toHaveLength(4);
+    expect(recordedReadsPolicy()).toEqual({ from: "3h", available: true, historySeconds: 5_190_000 });
+  });
+
+  it("stands for a first request that comes later, however old it is: a newer one is read without holding the request", async () => {
+    vi.stubEnv("METRICS_RECORDED_HISTORY_MS", "1");
+    // config is read at import time; the env only reaches a fresh module graph.
+    vi.resetModules();
+    const { buildApp: build } = await import("../app.js");
+    const { recordedReadsPolicy: policy } = await import("@sr/shared");
+    const sent = store(DEEP);
+    app = await build();
+    await listen();
+    await vi.waitFor(() => expect(sent.filter(isHistory)).toHaveLength(4));
+    await new Promise((later) => setTimeout(later, 20));
+    const release = hold(isHistory);
+    const res = await get("/api/metrics/dashboard-summary?window=30d");
+    expect(res.statusCode).toBe(200);
+    expect(policy()).toEqual({ from: "3h", available: true, historySeconds: 5_190_000 });
+    expect(sent.some((q) => !isProbe(q) && q.includes(RECORDED.requests))).toBe(true);
+    // The newer reading is under way, not skipped.
+    expect(sent.filter(isHistory)).toHaveLength(8);
+    release();
+  });
+
+  it("that the store does not answer, or that finds no sample, is read again by the first request, which waits for it", async () => {
+    for (const near of ["error", null] as const) {
+      const state: StoreState = { ...DEEP, near, far: null };
+      const sent = store(state);
+      app = await buildApp();
+      await listen();
+      await vi.waitFor(() => expect(sent.filter(isHistory)).toHaveLength(4));
+      await new Promise((later) => setTimeout(later, 20));
+      state.near = 2_000_000;
+      await get("/api/metrics/dashboard-summary?window=7d");
+      expect(recordedReadsPolicy()).toEqual({ from: "3h", available: true, historySeconds: 2_000_000 });
+      await app.close();
+      app = null;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("of the series probed apart that the store does not answer is read again by the first request, which waits for it", async () => {
+    const state: StoreState = { ...DEEP, apart: { age: 50, near: "error", far: "error" } };
+    const sent = store(state);
+    app = await buildApp();
+    await listen();
+    await vi.waitFor(() => expect(sent.filter(isHistory)).toHaveLength(4));
+    await new Promise((later) => setTimeout(later, 20));
+    state.apart = DEEP.apart;
+    await get("/api/metrics/dashboard-summary?window=7d");
+    expect(recordedSeriesReadings()[RECORDED.cacheRequests]).toEqual({ available: true, historySeconds: 5_190_000 });
+  });
+
+  it("is not sent when METRICS_RECORDED_FROM is never", async () => {
+    vi.stubEnv("METRICS_RECORDED_FROM", "never");
+    vi.resetModules();
+    const { buildApp: build } = await import("../app.js");
+    const sent = store(DEEP);
+    app = await build();
+    await listen();
+    await new Promise((later) => setTimeout(later, 20));
+    expect(sent.filter(isProbe)).toEqual([]);
   });
 });
 
@@ -268,7 +552,7 @@ describe("the series probed apart", () => {
   it("are read by name with every probe, and give each its own reading", async () => {
     const sent = store(deep({ age: 50, near: 30 * DAY, far: null }));
     app = await buildApp();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     const ages = sent.filter((q) => q.startsWith(APART_AGE));
     expect(ages).toHaveLength(1);
     for (const name of RECORDED_PROBED_APART) {
@@ -294,13 +578,13 @@ describe("the series probed apart", () => {
   it("count the older stretch only when the newer one is full", async () => {
     store(deep({ age: 50, near: 20 * DAY, far: 50 * DAY }));
     app = await buildApp();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(recordedSeriesReadings()[RECORDED.cacheRequests]?.historySeconds).toBe(20 * DAY);
     await app.close();
     vi.unstubAllGlobals();
     store(deep({ age: 50, near: 30 * DAY + 40_000, far: 50 * DAY }));
     app = await buildApp();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(recordedSeriesReadings()[RECORDED.cacheRequests]?.historySeconds).toBe(50 * DAY);
   });
 
@@ -384,7 +668,7 @@ describe("the history reading", () => {
     const sent = store({ age: 40, near: 2_592_000, far: null, scrape: 15 });
     const { build } = await paced(15, HOUR);
     app = await build();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     await probes(sent, 4);
     expect(count(sent, isAge)).toBeGreaterThanOrEqual(5);
     expect(count(sent, isNear)).toBe(1);
@@ -396,7 +680,7 @@ describe("the history reading", () => {
     const sent = store(state);
     const { build, policy } = await paced(15, 1);
     app = await build();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(policy().historySeconds).toBe(7200);
     state.near = 10_800;
     await vi.waitFor(() => expect(policy().historySeconds).toBe(10_800), { timeout: 3000, interval: 5 });
@@ -408,7 +692,7 @@ describe("the history reading", () => {
     const sent = store(state);
     const { build, policy } = await paced(15, 1);
     app = await build();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(policy()).toEqual({ from: "3h", available: true, historySeconds: 2_635_000 });
     // One stretch fails: neither is a reading, the newer one's answer included.
     state.near = 2_700_000;
@@ -426,7 +710,7 @@ describe("the history reading", () => {
     const sent = store(state);
     const { build, policy } = await paced(15, HOUR);
     app = await build();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(policy()).toEqual({ from: "3h", available: true, historySeconds: null });
     await probes(sent, 2);
     expect(count(sent, isNear)).toBeGreaterThanOrEqual(2);
@@ -439,7 +723,7 @@ describe("the history reading", () => {
     const sent = store({ age: 40, near: 2_592_000, far: null, scrape: 15, apart: { age: 50, near: null, far: null } });
     const { build } = await paced(15, HOUR);
     app = await build();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     await probes(sent, 4);
     expect(count(sent, (q) => q.startsWith(APART_AGE))).toBeGreaterThanOrEqual(5);
     expect(count(sent, isApart)).toBe(2);
@@ -450,7 +734,7 @@ describe("the history reading", () => {
     const sent = store(state);
     const { build } = await paced(15, 1);
     app = await build();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     const { recordedSeriesReadings: readings } = await import("@sr/shared");
     expect(readings()[RECORDED.cacheRequests]?.historySeconds).toBe(7200);
     state.apart!.near = 10_800;
@@ -463,7 +747,7 @@ describe("the history reading", () => {
     const sent = store(state);
     const { build, policy } = await paced(15, HOUR);
     app = await build();
-    await app.inject({ method: "GET", url: "/api/metrics/specs" });
+    await app.inject({ method: "GET", url: "/api/metrics/reads" });
     expect(policy().historySeconds).toBeNull();
     await probes(sent, 2);
     expect(count(sent, isNear)).toBeGreaterThanOrEqual(2);

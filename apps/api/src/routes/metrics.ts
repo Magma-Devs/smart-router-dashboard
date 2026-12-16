@@ -186,6 +186,7 @@ export async function metricRoutes(app: FastifyInstance, opts: MetricRoutesOptio
   // the rules, whether they are behind, and which windows they cover. Process
   // state, not a store read, so never snapshotted.
   app.get("/api/metrics/reads", {
+    config: { readsRecorded: true },
     schema: {
       tags: ["Metrics"],
       summary: "How the api reads long windows now: the store's recorded series or the raw families, and why",
@@ -452,6 +453,8 @@ export async function metricRoutes(app: FastifyInstance, opts: MetricRoutesOptio
   app.get<{ Querystring: { window?: string; endpointId?: string; spec?: string; router?: string } }>("/api/metrics/upstream-detail", {
     // A name the values file lists, or a plain token: refused before any hook reads the store.
     preValidation: upstreamParamCheck("endpointId", () => app.routerConfig),
+    // Its 1-day and 7-day availability are read whatever the window.
+    config: { readsRecorded: true },
     schema: {
       tags: ["Metrics"],
       summary: "Upstream deep-dive (stats, series, QoS sub-scores)",
