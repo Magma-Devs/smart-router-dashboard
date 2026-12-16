@@ -108,9 +108,20 @@ each stretch inside the 31 days the fleet store lets one read span. The
 older stretch counts only when the newer one is full. A history reading
 that found samples stands until the store answers a newer one, so a read
 the store refuses does not send every window to the raw counters; one that
-found no sample is read again a minute later. Every metrics request that arrives before the first answer
-waits for it, so a page that sends its reads together reads the way the
-answer says:
+found no sample is read again a minute later.
+
+A metrics request that can read a recorded series waits for the first answer,
+so a page that sends its reads together reads the way the answer says. Those
+are the windows of `METRICS_RECORDED_FROM` and up, the provider page at any
+window (its 1-day and 7-day availability are fixed) and
+`GET /api/metrics/reads`. Every other request reads raw whatever the answer
+is: it starts the probe and does not wait, the default 30-minute page and the
+topbar included. The history is the slow part, seconds on a store that holds
+60 days of it, so the api also reads it once as it starts to listen; listening
+and readiness do not wait for that read. A history reading older than the hour
+stands while a newer one is read, and no request waits for the newer one.
+
+What the answer decides:
 
 - no recorded series at all (no rules): every window reads raw;
 - the series exist but the newest sample is older than five minutes (the

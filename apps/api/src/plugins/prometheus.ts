@@ -1,11 +1,11 @@
 import fp from "fastify-plugin";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { PrometheusClient } from "../services/prometheus-client.js";
 import { MetricsService } from "../services/metrics.js";
 import { MetricsDetailService } from "../services/metrics-detail.js";
 import { MetricsDashboardService } from "../services/metrics-dashboard.js";
 import { ConfigurationService } from "../services/configuration.js";
-import { RECORDED, RECORDED_CHART_FLOOR, RECORDED_PROBED_APART, ROUTER_METRICS, duration, joinPromQL, promql, promString, recordedReadsPolicy, recordedSeriesReadings, recordedWindows, scrapeIntervalMatches, setRecordedReads, type PromQL, type RecordedReadsState, type RecordedSeriesReading } from "@sr/shared";
+import { RECORDED, RECORDED_CHART_FLOOR, RECORDED_PROBED_APART, ROUTER_METRICS, WINDOWS, duration, joinPromQL, promql, promString, recordedReadsPolicy, recordedSeriesReadings, recordedWindows, scrapeIntervalMatches, setRecordedReads, toMetricWindow, type PromQL, type RecordedReadsState, type RecordedSeriesReading } from "@sr/shared";
 import { ROUTER_SCOPE_CANDIDATES, config, readMetricsScope } from "../config.js";
 
 /** Services bound to one router scope (or to the whole cluster when unset). */
@@ -56,6 +56,14 @@ interface RecordedReadsProbe {
 }
 
 declare module "fastify" {
+  interface FastifyContextConfig {
+    /**
+     * A metrics route whose answer depends on the recorded-reads policy
+     * whatever `?window=` says: it reads a wide window of its own, or reports
+     * the policy. Its requests wait for the first probe at every window.
+     */
+    readsRecorded?: boolean;
+  }
   interface FastifyInstance {
     prom: PrometheusClient;
     /** The recorded-reads policy as the api applies it now — for `/api/metrics/reads`. */
@@ -129,12 +137,15 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
   // newest recorded sample is; past `recordedStaleMs` (or absent) every
   // builder reads raw again. Transitions are logged once, not every probe.
   // Armed by the first metrics request, never at boot — readiness must not
-  // hinge on the store — and every request that arrives before the first
-  // answer waits for it, so the first page a tenant opens already reads the
-  // way the policy says.
+  // hinge on the store. A request that can read a recorded series waits for
+  // the first answer, so the first page a tenant opens already reads the way
+  // the policy says; one that reads raw whatever the answer does not wait.
   const recorded = config.prometheus.recorded;
   let probeTimer: NodeJS.Timeout | null = null;
   let armed = false;
+  // A probe nobody waits for can answer after the app closed: it then leaves
+  // the process-wide policy alone and starts no timer.
+  let closed = false;
   let lastProbe: RecordedReadsProbe = { at: null, ageSec: null, historySec: null, seriesAgeSec: {}, scrapeSec: null, fresh: false, scrapeOk: true };
   // How far back the oldest recorded sample is, looked for in two stretches,
   // each inside the span the store lets one read cover. The older stretch
@@ -185,26 +196,45 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
   // grows older while the series stay fresh, which the probe below checks
   // every time. One that found none is read again by the next probe.
   let historyReading: { at: number; seconds: number | null } | null = null;
+  // Reads the histories that are due, one pass at a time: a caller that comes
+  // while one is in flight gets that one.
+  let historyPass: Promise<void> | null = null;
+  const readDueHistory = (): Promise<void> => {
+    if (historyPass) return historyPass;
+    const due = historyReading === null || historyReading.seconds === null || Date.now() - historyReading.at >= recorded.historyMs;
+    const apartDue = apartHistory === null || Date.now() - apartHistory.at >= recorded.historyMs;
+    if (!due && !apartDue) return Promise.resolve();
+    historyPass = Promise.all([due ? readHistory() : undefined, apartDue ? readApartHistory() : undefined])
+      .then(([read, apartRead]) => {
+        if (read !== undefined) historyReading = { at: Date.now(), seconds: read };
+        if (apartRead !== undefined) apartHistory = { at: Date.now(), seconds: apartRead };
+      })
+      .finally(() => {
+        historyPass = null;
+      });
+    return historyPass;
+  };
   const probe = async (): Promise<void> => {
     const from = recorded.from;
     if (!from) return;
+    // The history takes seconds where the store holds 60 days of it. The probe
+    // waits for it only with no reading to stand on; a reading that is merely
+    // old stands, and a later probe takes the newer one.
+    const pass = readDueHistory();
+    const unread = historyReading === null || historyReading.seconds === null || apartHistory === null;
     // How old the newest recorded sample is, and how far apart the raw
     // router samples are — the rules' 2m15s window counts exactly for a
     // 15-second scrape and is phase-biased for any other. A store that
     // cannot answer the first is a store without fresh series.
-    const due = historyReading === null || historyReading.seconds === null || Date.now() - historyReading.at >= recorded.historyMs;
-    const apartDue = apartHistory === null || Date.now() - apartHistory.at >= recorded.historyMs;
-    const [ageSec, read, scrapeSec, seriesAgeSec, apartHistoryRead] = await Promise.all([
+    const [ageSec, scrapeSec, seriesAgeSec] = await Promise.all([
       prom.scalar(promql`time() - max(timestamp(${RECORDED.requests}))`).catch(() => null),
-      due ? readHistory() : undefined,
       prom.scalar(promql`600 / max(count_over_time(${ROUTER_METRICS.requestsTotal}[10m]))`).catch(() => null),
       prom
         .query(promql`time() - ${apartRead("max", (name) => promql`timestamp(${name})`)}`)
         .then(apartValues, () => apartValues([])),
-      apartDue ? readApartHistory() : undefined,
+      unread ? pass : undefined,
     ]);
-    if (read !== undefined) historyReading = { at: Date.now(), seconds: read };
-    if (apartHistoryRead !== undefined) apartHistory = { at: Date.now(), seconds: apartHistoryRead };
+    if (closed) return;
     const historySec = historyReading?.seconds ?? null;
     const fresh = ageSec !== null && Number.isFinite(ageSec) && ageSec * 1000 <= recorded.staleMs;
     // No router series at all is not a wrong interval — there is nothing to be wrong about yet.
@@ -261,6 +291,7 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
       armed = true;
       // A probe that throws leaves the policy where it stands; the timer still starts.
       await probe().catch((err: unknown) => app.log.warn({ err }, "the first recorded-reads probe failed"));
+      if (closed) return;
       probeTimer = setInterval(() => void probe(), recorded.probeMs);
       probeTimer.unref();
     })();
@@ -275,10 +306,28 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
   } else {
     setRecordedReads({ from: null, available: false });
   }
+  // Whether a request's answer can depend on the policy. A window under `from`
+  // reads raw whatever the probe finds, and a route that takes no window reads
+  // none; the routes with a wide window of their own say so (`readsRecorded`).
+  const canReadRecorded = (request: FastifyRequest): boolean => {
+    if (!recorded.from) return false;
+    if (request.routeOptions.config.readsRecorded) return true;
+    const { window } = (request.query ?? {}) as { window?: string };
+    return WINDOWS[toMetricWindow(window)].rangeSeconds >= WINDOWS[recorded.from].rangeSeconds;
+  };
   app.addHook("preHandler", async (request) => {
-    if (recorded.from && request.url.startsWith("/api/metrics")) await armRecordedReads();
+    if (!recorded.from || !request.url.startsWith("/api/metrics")) return;
+    const first = armRecordedReads();
+    if (canReadRecorded(request)) await first;
+  });
+  // The history is read once as the server starts to listen, so a request that
+  // waits for the first probe finds it read, or under way. Nothing waits for
+  // this read: the port is open, and readiness does not look at it.
+  app.addHook("onListen", async () => {
+    if (recorded.from) void readDueHistory();
   });
   app.addHook("onClose", async () => {
+    closed = true;
     if (probeTimer) clearInterval(probeTimer);
     setRecordedReads({ from: null, available: false });
   });

@@ -5,6 +5,21 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.3]
+
+### Changed
+
+- **The first page after the api starts no longer waits for the recorded
+  history check** (MAG-6452). The api asks the store how far back its recorded
+  series reach, which takes seconds on a store that holds 60 days of them, and
+  every metrics request waited for the first answer. A request that reads the
+  raw counters whatever the answer is now starts the check and goes on: windows
+  under three hours, the default 30 minutes among them, and the topbar. The api
+  also reads the history once as it starts to listen, so a window of three
+  hours or more, the provider page and `GET /api/metrics/reads`, which still
+  wait, usually find it read. A reading older than an hour is read again
+  without holding a request.
+
 ## [0.107.2]
 
 ### Changed
