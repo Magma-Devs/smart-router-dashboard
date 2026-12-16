@@ -1514,18 +1514,36 @@ describe("bounded customer tool orchestration", () => {
       expect(result).not.toHaveProperty("untrustedPreview");
       expect(result.note).toContain("summarized");
       expect(result.untrustedData.chainsAllOperational).toHaveLength(39);
-      expect(result.untrustedData.chains).toEqual([
-        expect.objectContaining({
-          requested_as: "CHAIN7",
-          current: expect.objectContaining({
-            providers: [{ name: "provider-1", status: "major" }],
-            operationalProviders: 5,
-          }),
-        }),
+      expect(result.untrustedData.vendorsNotOperational).toEqual([
+        { provider: "provider-1", status: "major", chains: ["CHAIN7"] },
       ]);
+      expect(result.untrustedData.chains).toEqual([]);
       expect((result.untrustedData.eventsOmitted ?? 0) > 0).toBe(cut);
     },
   );
+
+  it("hands over a full provider-status summary whole beside the source's guidance", async () => {
+    const until = Math.floor(Date.now() / 1000);
+    const guidance = "The source's own account of this answer. ".repeat(22);
+    const f = fixture({
+      status: true,
+      data: {
+        chains: [],
+        events: Array.from({ length: 600 }, (_, e) => ({ kind: "protocol_change", id: e })),
+      },
+      envelopes: [{ guidance }],
+      responses: [
+        provider([tool("acme-status", "status.chain_events", { since: until - 86_400, until })]),
+        final(),
+      ],
+    });
+    await f.answer();
+    const body = JSON.parse(f.bodies[1]!);
+    const result = JSON.parse(body.messages.at(-1).content[0].toolResult.content[0].text);
+    expect(result).not.toHaveProperty("untrustedPreview");
+    expect(result.guidance).toBe(guidance);
+    expect(result.untrustedData.eventsOmitted).toBeGreaterThan(0);
+  });
 
   describe("the router's own reference", () => {
     /** What the model is handed for its first read. */
