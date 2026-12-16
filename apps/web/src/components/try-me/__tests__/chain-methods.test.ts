@@ -775,6 +775,8 @@ describe("generated lava-specs catalog", () => {
       ["CELESTIA", "/cosmos/bank/v1beta1/denoms_metadata_by_query_string"],
       ["FETCHAI", "/cosmos/epochs/v1beta1/current_epoch"],
       ["FETCHAI", "/cosmos/nft/v1beta1/nfts"],
+      ["STACKS", "/extended/v3/search"],
+      ["STACKST", "/extended/v3/transactions/batch"],
     ] as const) {
       const cmd = find(spec, path);
       expect(cmd?.needsInput, path).toBe(true);
@@ -798,6 +800,12 @@ describe("generated lava-specs catalog", () => {
       ["JUN1", "/ibc/apps/packetforward/v1/params"],
       ["JUN1", "/ibc/core/channel/v1/params"],
       ["JUNT1", "/ibc/core/channel/v1/params"],
+      ["STACKS", "/extended/v1/faucets/btc"],
+      ["STACKS", "/extended/v1/faucets/stx"],
+      ["STACKS", "/extended/v1/faucets/sbtc"],
+      ["STACKST", "/extended/v3/faucets/btc"],
+      ["STACKST", "/extended/v3/faucets/stx"],
+      ["STACKST", "/extended/v3/faucets/sbtc"],
     ] as const) {
       const cmd = find(spec, path);
       expect(cmd, path).toBeDefined();
@@ -817,10 +825,58 @@ describe("generated lava-specs catalog", () => {
       ["FVM", "jsonrpc", "Filecoin.ChainGetFinalizedTipSet"],
       ["FVM", "jsonrpc", "Filecoin.EthBaseFee"],
       ["FVM", "jsonrpc", "Filecoin.F3GetLatestCertificate"],
+      ["ALEO", "rest", "/programs/summary"],
+      ["BITTENSORT", "jsonrpc", "betaBasket_getTotalNav"],
+      ["BITTENSOR", "jsonrpc", "swap_currentAlphaPriceAll"],
+      ["STACKS", "rest", "/extended/v3/blocks"],
+      // A list of signers is a read, not something to sign.
+      ["STACKS", "rest", "/extended/v3/staking/signers"],
     ] as const) {
       const cmd = getInterfaceConfig(spec, iface, [])?.regular.find((c) => (iface === "rest" ? c.params : c.method) === name);
       expect(cmd?.ready, `${spec} ${name}`).toBe(true);
     }
+  });
+
+  it("sends BSC's and XRP's own reads with the arguments their nodes take", () => {
+    const find = (spec: string, method: string) =>
+      getInterfaceConfig(spec, "jsonrpc", [])?.regular.find((c) => c.method === method);
+    for (const [spec, method, params] of [
+      ["BSC", "eth_getFinalizedHeader", "[-1]"],
+      ["BSCT", "eth_getFinalizedBlock", "[-1, false]"],
+      ["BSCT", "parlia_getSnapshot", '["latest"]'],
+      ["BSC", "txpool_status", "[]"],
+      ["XRP", "version", "[{}]"],
+      ["XRPT", "book_changes", "[{}]"],
+    ] as const) {
+      expect(find(spec, method), `${spec} ${method}`).toMatchObject({ ready: true, params });
+    }
+    // The pool read was sent to BSC alone, so no other chain claims it.
+    expect(find("POLYGON", "txpool_status")).toBeDefined();
+    expect(find("POLYGON", "txpool_status")?.ready).toBeUndefined();
+  });
+
+  it("offers no write as ready to send", () => {
+    for (const [spec, methods] of [
+      ["BERA", ["eth_sendPrivateTransaction", "eth_sendPrivateRawTransaction", "eth_cancelPrivateTransaction", "eth_cancelBundle"]],
+      ["FLARE", ["eth_resend"]],
+      ["SONGBIRD", ["eth_resend"]],
+      ["LINEA", ["linea_sendBundle", "linea_cancelBundle", "linea_sendForcedRawTransaction"]],
+    ] as const) {
+      const regular = getInterfaceConfig(spec, "jsonrpc", [])?.regular;
+      for (const method of methods) {
+        const cmd = regular?.find((c) => c.method === method);
+        expect(cmd, `${spec} ${method}`).toBeDefined();
+        expect(cmd?.ready, `${spec} ${method}`).toBeUndefined();
+      }
+    }
+  });
+
+  it("says which query argument a Stacks path with a slot also wants", () => {
+    const cmd = getInterfaceConfig("STACKS", "rest", [])?.regular.find(
+      (c) => c.params === "/extended/v3/principals/{principal}/balance-changes",
+    );
+    expect(cmd?.needsInput).toBe(true);
+    expect(cmd?.desc).toContain("?tx_id=");
   });
 
   it("lists Filecoin's trace reads on its base surface, with no debug or trace tier", () => {

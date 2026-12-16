@@ -170,6 +170,15 @@ const JSONRPC_HINTS = [
   { m: "eth_syncing", p: "[]", d: "Returns sync status, or false when in sync." },
   { m: "net_version", p: "[]", d: "Returns the current network ID as a string." },
   { m: "web3_clientVersion", p: "[]", d: "Returns the current client version string." },
+  // BSC's own reads, sent on 2026-12-16 to BNB Chain's and PublicNode's nodes
+  // of both networks and answered by all four. A fixed count of validators is
+  // refused on a network with fewer of them, so the two finalized reads pass
+  // -1. The other parlia_* reads get no example: BNB Chain's nodes do not
+  // serve them.
+  { m: "eth_getFinalizedHeader", p: "[-1]", d: "Returns the newest header that enough validators have confirmed — pass how many, or -1, -2 or -3 for BSC's own thresholds.", only: ["BSC"] },
+  { m: "eth_getFinalizedBlock", p: "[-1, false]", d: "Returns the newest block that enough validators have confirmed — pass how many, or -1, -2 or -3 for BSC's own thresholds.", only: ["BSC"] },
+  { m: "parlia_getSnapshot", p: '["latest"]', d: "Returns the validator set and its recent signers at a block.", only: ["BSC"] },
+  { m: "txpool_status", p: "[]", d: "Returns how many transactions are pending and queued.", only: ["BSC"] },
   // WS-only (the drawer hides them on plain HTTP interfaces).
   { m: "eth_subscribe", p: '["newHeads"]', d: "Subscribe to new block headers over WebSocket." },
   { m: "eth_unsubscribe", p: '["<subscription id>"]', d: "Cancel a WebSocket subscription by id." },
@@ -281,6 +290,10 @@ const JSONRPC_HINTS = [
   { m: "system_version", p: "[]", d: "Returns the node's client version." },
   { m: "system_properties", p: "[]", d: "Returns chain properties: token symbol, decimals, ss58 prefix." },
   { m: "state_getRuntimeVersion", p: "[]", d: "Returns the runtime version (spec name + spec version)." },
+  // Bittensor, sent on 2026-12-16 to four mainnet nodes and the testnet one.
+  // The archive_v1_* reads get no example: two of the four do not serve them.
+  { m: "betaBasket_getTotalNav", p: "[]", d: "Returns the total net asset value of the baskets.", only: ["BITTENSOR"] },
+  { m: "swap_currentAlphaPriceAll", p: "[]", d: "Returns the current alpha price of every subnet.", only: ["BITTENSOR"] },
   // Sui / IOTA
   { m: "sui_getChainIdentifier", p: "[]", d: "Returns the chain identifier." },
   { m: "sui_getLatestCheckpointSequenceNumber", p: "[]", d: "Returns the sequence number of the latest checkpoint." },
@@ -309,6 +322,8 @@ const JSONRPC_HINTS = [
   { m: "ledger_current", p: "[{}]", d: "Returns the index of the ledger currently being built.", only: ["XRP"] },
   { m: "ledger_closed", p: "[{}]", d: "Returns the hash and index of the most recently closed ledger.", only: ["XRP"] },
   { m: "ping", p: "[{}]", d: "Round-trip check — returns an empty success.", only: ["XRP"] },
+  { m: "version", p: "[{}]", d: "Returns the API versions the server supports.", only: ["XRP"] },
+  { m: "book_changes", p: "[{}]", d: "Returns the order books that changed in a ledger.", only: ["XRP"] },
   { m: "random", p: "[{}]", d: "Returns a random number from the server, for client-side seeding.", only: ["XRP"] },
   // Monero — object params, not an array. Verified against a public node;
   // `sync_info` is left out because restricted RPCs refuse it.
@@ -487,11 +502,14 @@ const REST_HINTS = [
   { m: "/extended/v1/tx/multiple", needs: true, d: "Returns several transactions — append ?tx_id=<id>&tx_id=<id>.", only: ["STACKS"] },
   { m: "/extended/v2/smart-contracts/status", needs: true, d: "Returns deployment status — append ?contract_id=<id>.", only: ["STACKS"] },
   { m: "/v2/attachments/inv", needs: true, d: "Returns an attachment inventory — append ?index_block_hash=&pages_indexes=.", only: ["STACKS"] },
-  { m: "/extended/v1/faucets/btc", unserved: true, d: "Declared by the spec; the Hiro API answers 404 — route removed.", only: ["STACKS"] },
-  { m: "/extended/v1/faucets/stx", unserved: true, d: "Declared by the spec; the Hiro API answers 404 — route removed.", only: ["STACKS"] },
-  { m: "/extended/v1/fee_rate/", unserved: true, d: "Declared by the spec; the Hiro API answers 404 — route removed.", only: ["STACKS"] },
-  { m: "/extended/v1/microblock/", unserved: true, d: "Declared by the spec; the Hiro API answers 404 — microblocks are gone post-Nakamoto.", only: ["STACKS"] },
-  { m: "/extended/v1/microblock/unanchored/txs", unserved: true, d: "Declared by the spec; the Hiro API answers 404 — microblocks are gone post-Nakamoto.", only: ["STACKS"] },
+  // The v3 routes, sent to api.hiro.so and api.testnet.hiro.so on 2026-12-16:
+  // these three answered 400 naming the query parameter they wanted.
+  { m: "/extended/v3/search", needs: true, d: "Finds a block, transaction, address or contract — append ?q=<term>.", only: ["STACKS"] },
+  { m: "/extended/v3/transactions/batch", needs: true, d: "Returns several transactions — append ?tx_id=<id>&tx_id=<id>.", only: ["STACKS"] },
+  { m: "/extended/v3/principals/{principal}/balance-changes", needs: true, d: "Returns how one transaction changed a principal's balances — append ?tx_id=<id>.", only: ["STACKS"] },
+  // A faucet pays out test coins: a write, and only a testnet API has one.
+  ...["/extended/v1/faucets/btc", "/extended/v1/faucets/stx", "/extended/v1/faucets/sbtc", "/extended/v3/faucets/btc", "/extended/v3/faucets/stx", "/extended/v3/faucets/sbtc"]
+    .map((m) => ({ m, unserved: true, d: "Testnet faucet — sends test coins to an address. It is not a read, and mainnet has none.", only: ["STACKS"] })),
   // MultiversX — authenticated or operator-disabled on the public gateway.
   // Verified against gateway.multiversx.com.
   { m: "/network/delegated-info", unserved: true, d: "Requires Basic Authentication on the public gateway (401).", only: ["MULTIVERSX"] },
@@ -1166,8 +1184,9 @@ function runnability(iface, cmd, hint, api, specIndex) {
   if (iface === "rest") {
     // A write endpoint never runs out of the box — it wants a signed payload,
     // and several specs declare one as GET (Aptos's encode_submission answers
-    // 405 to the GET its own collection type implies).
-    if (/(submit|broadcast|simulate|encode|sign|estimate_gas_unit)/i.test(cmd.m)) return {};
+    // 405 to the GET its own collection type implies). A list of signers is a
+    // read.
+    if (/(submit|broadcast|simulate|encode|sign(?!er)|estimate_gas_unit)/i.test(cmd.m)) return {};
     // A GET path with nothing to substitute is already a whole request —
     // unless the arguments live in the query string, where no path ever has
     // anything to substitute. There, only a curated hint proves anything.

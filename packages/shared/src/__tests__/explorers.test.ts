@@ -99,6 +99,10 @@ describe("explorerBlockUrl", () => {
     expect(explorerBlockUrl("ETH1", 21345102)).toBe("https://etherscan.io/block/21345102");
   });
 
+  it("links Celestia's Mocha testnet to an explorer that follows the relaunched network", () => {
+    expect(explorerBlockUrl("CELESTIATM", 3_578_000)).toBe("https://mocha.celenium.io/block/3578000");
+  });
+
   it("keeps a network suffix on both the home page and the block link", () => {
     expect(explorerHome("SOLANAD")).toBe("https://explorer.solana.com?cluster=devnet");
     expect(explorerBlockUrl("SOLANAD", 42)).toBe("https://explorer.solana.com/block/42?cluster=devnet");

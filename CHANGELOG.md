@@ -5,6 +5,27 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.5]
+
+### Changed
+
+- **The chain catalogs match lava-specs `3e01bfa`** (MAG-6474). The Try it
+  drawer's method lists move on 13 chains and their testnets:
+  - *Added:* Stacks 61, BSC 29, Bittensor 21, Berachain 14, XRP Ledger 9, Linea
+    6, Flare 5, Aleo 2 and Songbird 2. Berachain and BSC each have a list of
+    their own.
+  - *Removed:* Celestia 21 (the Blobstream queries among them), WEMIX 18 (the
+    trace tier among them), Flare and Songbird 7 each, Stacks, Berachain and Flow
+    6 each, THORChain 5, and BSC 2.
+
+  Eight more reads have an example: four on BSC, two on Bittensor and two on XRP
+  Ledger. Three Stacks queries say which argument to append after the `?`, the
+  six Stacks faucets say that they are writes for a testnet, and the list of
+  Stacks signers is ready to send.
+- **Celestia's Mocha testnet links to Celenium.** Mocha relaunched as `mocha-5`,
+  and the explorers it linked to were registered for `mocha-4`. 295 chains, 253
+  with an explorer, 206 primaries linking a height.
+
 ## [0.107.4]
 
 ### Fixed
