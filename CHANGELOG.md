@@ -5,6 +5,24 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.4]
+
+### Fixed
+
+- **Ask tells most of a many-chain deployment's provider events, and no longer
+  calls a chain healthy that no status page speaks for** (MAG-6473). The summary
+  of a provider-status read repeated a vendor-wide maintenance for every chain,
+  as a chain entry and as an event, until the rest of the history did not fit.
+  A vendor that is not operational is now listed once per status with its
+  chains, and an event the source repeats for each chain is one event with its
+  chains, only when every other field is equal. `eventsCovered` and
+  `eventsOmitted` count the source's events, the ones it left out itself among
+  them. A chain with no vendor status, or with a vendor in use whose page the
+  source cannot read, is named as such and is not in `chainsAllOperational`.
+  The summary leaves about 900 bytes for the source's guidance beside it, and
+  reads the answers of MCP servers from before and after they name the
+  customer's own vendors. The fields are in [docs/ASK-YOUR-DATA.md](docs/ASK-YOUR-DATA.md).
+
 ## [0.107.3]
 
 ### Changed
