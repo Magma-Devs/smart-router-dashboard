@@ -31,7 +31,7 @@
     "ai": "7.0.176",
     "bcryptjs": "3.0.3",
     "drizzle-orm": "0.45.3",
-    "fastify": "5.12.8",
+    "fastify": "5.12.9",
     "fastify-plugin": "6.0.1",
     "pino": "10.4.0",
     "qrcode": "1.5.4",
