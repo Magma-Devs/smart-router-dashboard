@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkPins } from "../lib/pins.mjs";
 
-const NODE = "26.13.1";
+const NODE = "26.15.1";
 const PNPM = "12.18.0";
 const D = "@sha256:" + "a".repeat(64);
 
@@ -54,7 +54,7 @@ describe("checkPins", () => {
       }),
     );
     expect(files(errors)).toEqual(["Dockerfile.dev", "apps/api/Dockerfile", "apps/web/Dockerfile"]);
-    expect(errors[0].message).toBe("FROM node:26.14.0, but .nvmrc pins 26.13.1");
+    expect(errors[0].message).toBe("FROM node:26.14.0, but .nvmrc pins 26.15.1");
   });
 
   it("flags .nvmrc moved alone", () => {
@@ -67,7 +67,7 @@ describe("checkPins", () => {
       pins({ dockerfiles: { ...pins().dockerfiles, "apps/web/Dockerfile": stale } }),
     );
     expect(errors).toEqual([
-      { file: "apps/web/Dockerfile", message: "FROM node:26.12.1, but .nvmrc pins 26.13.1" },
+      { file: "apps/web/Dockerfile", message: "FROM node:26.12.1, but .nvmrc pins 26.15.1" },
     ]);
   });
 

@@ -5,6 +5,19 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.6]
+
+### Fixed
+
+- **Both images run Node 26.15.1 (MAG-6495).** Every Node 26 release up to
+  26.15.0 carries CVE-2026-143945 (critical): malformed, deeply nested input
+  to `JSON.parse()` corrupts memory even when the `SyntaxError` is caught,
+  which can crash the process and, under some conditions, run code. 26.15.1
+  is the first 26.x release with the fix. The api and web images and
+  `Dockerfile.dev` move from 26.13.1 to `node:26.15.1-alpine`, pinned by
+  its multi-arch digest; `.nvmrc`, which CI reads, moves to 26.15.1. The
+  runtime images keep their own `alpine:3.25.0` root and packages; only the Node binary changes.
+
 ## [0.107.5]
 
 ### Changed
