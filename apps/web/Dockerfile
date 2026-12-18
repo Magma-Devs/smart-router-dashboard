@@ -7,7 +7,7 @@ FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12.29.0-alpine@sha256:8d85b4dff
 # The build stage runs on the runner's own architecture whatever the image
 # targets: its output is plain JS and the web loads no native module at
 # runtime, so BuildKit runs it once for linux/amd64,linux/arm64.
-FROM --platform=$BUILDPLATFORM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 # pnpm's native binary and the node-gyp it uses for native builds. A pnpm
 # that is not the one `packageManager` pins fails the build rather than
 # downloading the pinned one.
@@ -51,7 +51,7 @@ RUN cd apps/web/.next/standalone/node_modules/.pnpm && \
 # target architecture's root without executing its scripts. Final stages stay
 # free of RUN and need no QEMU. Only the Node binary/entrypoint cross from the
 # Node image: its unused npm dependency tree never enters production.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime-node
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime-node
 FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime-alpine
 FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime-files
 ARG TARGETARCH
