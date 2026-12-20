@@ -17,7 +17,7 @@
     "ask:preflight": "tsx src/ask-preflight.ts"
   },
   "dependencies": {
-    "@ai-sdk/provider": "4.0.39",
+    "@ai-sdk/provider": "4.0.42",
     "@aws-sdk/client-sesv2": "3.1173.0",
     "@fastify/cors": "11.4.3",
     "@fastify/helmet": "13.2.1",
