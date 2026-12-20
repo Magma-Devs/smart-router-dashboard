@@ -179,6 +179,10 @@ const JSONRPC_HINTS = [
   { m: "eth_getFinalizedBlock", p: "[-1, false]", d: "Returns the newest block that enough validators have confirmed — pass how many, or -1, -2 or -3 for BSC's own thresholds.", only: ["BSC"] },
   { m: "parlia_getSnapshot", p: '["latest"]', d: "Returns the validator set and its recent signers at a block.", only: ["BSC"] },
   { m: "txpool_status", p: "[]", d: "Returns how many transactions are pending and queued.", only: ["BSC"] },
+  // Neo X's own reads. Both networks' nodes answer the first with no
+  // arguments, and ask the second for an address.
+  { m: "eth_maxEnvelopeGas", p: "[]", d: "Returns the most gas the chain's policy allows an Envelope transaction.", only: ["NEOX"] },
+  { m: "eth_isAddressAllowed", d: "Checks whether an address is a validator that may send consensus messages — pass the address.", only: ["NEOX"] },
   // WS-only (the drawer hides them on plain HTTP interfaces).
   { m: "eth_subscribe", p: '["newHeads"]', d: "Subscribe to new block headers over WebSocket." },
   { m: "eth_unsubscribe", p: '["<subscription id>"]', d: "Cancel a WebSocket subscription by id." },
@@ -570,6 +574,12 @@ const REST_HINTS = [
   { m: "/experimental/blocks/head/traces/operations", unserved: true, d: "Not served — the node answers 400 to \"head\" here, and refuses the unsafe RPC that block traces run on for a block number.", only: ["POLYMESH"] },
   { m: "/experimental/blocks/{blockId}/traces", p: "/experimental/blocks/1/traces", unserved: true, d: "Not served — the node refuses the unsafe RPC that block traces run on (500 \"RPC call is unsafe to be called externally\").", only: ["POLYMESH"] },
   { m: "/experimental/blocks/{blockId}/traces/operations", p: "/experimental/blocks/1/traces/operations", unserved: true, d: "Not served — the node refuses the unsafe RPC that block traces run on (500 \"RPC call is unsafe to be called externally\").", only: ["POLYMESH"] },
+  // Polkadot Asset Hub (Substrate API Sidecar). The relay-chain block traces
+  // run on the relay node's `state_traceBlock`, which the public Polkadot,
+  // Westend and Kusama relay nodes refuse as unsafe (4003). No public Sidecar
+  // serves these paths, so neither was sent.
+  { m: "/experimental/rc/blocks/head/traces", unserved: true, d: "Returns the traces of the relay chain's newest block. The relay node must allow the unsafe RPC that block traces run on; public nodes refuse it.", only: ["POLKADOTASSETHUB"] },
+  { m: "/experimental/rc/blocks/head/traces/operations", unserved: true, d: "Returns the balance operations traced in the relay chain's newest block. The relay node must allow the unsafe RPC that block traces run on; public nodes refuse it.", only: ["POLKADOTASSETHUB"] },
   // Concordium (node REST proxy — {…} segments are placeholders to replace)
   { m: "/v0/consensusInfo", d: "Returns consensus state: best block, epoch and finalization info." },
   { m: "/v0/chainParameters", d: "Returns the current chain parameters." },

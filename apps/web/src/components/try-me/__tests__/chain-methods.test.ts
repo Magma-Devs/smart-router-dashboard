@@ -806,12 +806,20 @@ describe("generated lava-specs catalog", () => {
       ["STACKST", "/extended/v3/faucets/btc"],
       ["STACKST", "/extended/v3/faucets/stx"],
       ["STACKST", "/extended/v3/faucets/sbtc"],
+      // The relay node's trace RPC, which public relay nodes refuse.
+      ["POLKADOTASSETHUB", "/experimental/rc/blocks/head/traces"],
+      ["POLKADOTASSETHUBT", "/experimental/rc/blocks/head/traces"],
+      ["POLKADOTASSETHUBP", "/experimental/rc/blocks/head/traces/operations"],
     ] as const) {
       const cmd = find(spec, path);
       expect(cmd, path).toBeDefined();
       expect(cmd?.needsInput, path).toBeUndefined();
       expect(cmd?.ready, path).toBeUndefined();
     }
+    // The other trace routes of the family keep what the generator gives them.
+    expect(find("KUSAMAASSETHUB", "/experimental/rc/blocks/head/traces")?.ready).toBe(true);
+    expect(find("POLKADOT", "/experimental/blocks/head/traces")?.ready).toBe(true);
+    expect(find("POLKADOTASSETHUB", "/experimental/rc/blocks/{blockId}/traces")?.needsInput).toBe(true);
   });
 
   it("keeps ready what a chain's own nodes answer", () => {
@@ -853,6 +861,18 @@ describe("generated lava-specs catalog", () => {
     // The pool read was sent to BSC alone, so no other chain claims it.
     expect(find("POLYGON", "txpool_status")).toBeDefined();
     expect(find("POLYGON", "txpool_status")?.ready).toBeUndefined();
+  });
+
+  it("sends Neo X's envelope gas read as its nodes name it, and asks for an address where they do", () => {
+    const find = (spec: string, method: string) =>
+      getInterfaceConfig(spec, "jsonrpc", [])?.regular.find((c) => c.method === method);
+    for (const spec of ["NEOX", "NEOXT"]) {
+      expect(find(spec, "eth_maxEnvelopeGas"), spec).toMatchObject({ ready: true, params: "[]" });
+      expect(find(spec, "eth_isAddressAllowed"), spec).toMatchObject({ needsInput: true });
+      expect(find(spec, "eth_isAddressAllowed")?.ready, spec).toBeUndefined();
+      // The name the nodes no longer answer.
+      expect(find(spec, "eth_maxEnvelopeGasLimit"), spec).toBeUndefined();
+    }
   });
 
   it("offers no write as ready to send", () => {
