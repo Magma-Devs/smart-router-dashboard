@@ -214,14 +214,17 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
       });
     return historyPass;
   };
-  const probe = async (): Promise<void> => {
+  // `first` is the probe a page's first request starts.
+  const probe = async (first = false): Promise<void> => {
     const from = recorded.from;
     if (!from) return;
-    // The history takes seconds where the store holds 60 days of it. The probe
-    // waits for it only with no reading to stand on; a reading that is merely
-    // old stands, and a later probe takes the newer one.
-    const pass = readDueHistory();
+    // The history takes seconds where the store holds 60 days of it, and the
+    // store queues the tenant's other reads behind it. The probe waits for it
+    // only with no reading to stand on. A reading that is merely old stands:
+    // the first probe leaves the newer one to the next, so the page that
+    // started it does not queue behind it.
     const unread = historyReading === null || historyReading.seconds === null || apartHistory === null;
+    const pass = unread || !first ? readDueHistory() : undefined;
     // How old the newest recorded sample is, and how far apart the raw
     // router samples are — the rules' 2m15s window counts exactly for a
     // 15-second scrape and is phase-biased for any other. A store that
@@ -290,7 +293,7 @@ export const prometheusPlugin = fp(async (app: FastifyInstance) => {
     firstProbe ??= (async () => {
       armed = true;
       // A probe that throws leaves the policy where it stands; the timer still starts.
-      await probe().catch((err: unknown) => app.log.warn({ err }, "the first recorded-reads probe failed"));
+      await probe(true).catch((err: unknown) => app.log.warn({ err }, "the first recorded-reads probe failed"));
       if (closed) return;
       probeTimer = setInterval(() => void probe(), recorded.probeMs);
       probeTimer.unref();
