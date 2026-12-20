@@ -1,0 +1,11 @@
+# Dated exceptions to the image scan in .github/workflows/build-and-push.yml
+# (the Smoke arm64 jobs). Each entry names the packages it covers and the day
+# it stops applying; from that day the scan reports the finding again.
+vulnerabilities:
+  - id: CVE-2026-124747
+    purls:
+      - "pkg:apk/alpine/busybox@1.38.0-r9?arch=aarch64"
+      - "pkg:apk/alpine/busybox-binsh@1.38.0-r9?arch=aarch64"
+      - "pkg:apk/alpine/ssl_client@1.38.0-r9?arch=aarch64"
+    expired_at: 2027-01-11
+    statement: Alpine v3.25 has no fixed busybox for aarch64; the x86_64 images ship 1.38.0-r13.

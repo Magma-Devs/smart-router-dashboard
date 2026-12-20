@@ -7,6 +7,14 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [0.107.7]
 
+### Changed
+
+- **The image scan covers both architectures and reads dated exceptions from
+  `.trivyignore.yaml` (MAG-6495).** The Smoke arm64 jobs scan the linux/amd64
+  half of each image as well as the arm64 half they start. The file's one
+  entry passes CVE-2026-124747 in the three aarch64 busybox packages at
+  1.38.0-r9 until 2027-01-11; from that day the scan fails on it again.
+
 ### Fixed
 
 - **Both images run Node 26.15.1 (MAG-6495).** Every Node 26 release up to
@@ -16,7 +24,12 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   is the first 26.x release with the fix. The api and web images and
   `Dockerfile.dev` move from 26.13.1 to `node:26.15.1-alpine`, pinned by
   its multi-arch digest; `.nvmrc`, which CI reads, moves to 26.15.1. The
-  runtime images keep their own `alpine:3.25.0` root and packages; only the Node binary changes.
+  runtime images keep their own `alpine:3.25.0` root.
+- **The linux/amd64 images ship busybox 1.38.0-r13 (MAG-6495).** busybox,
+  busybox-binsh and ssl_client 1.38.0-r9 carry CVE-2026-124747 (High, fixed
+  in 1.38.0-r12). Alpine's v3.25 repository has 1.38.0-r13 for x86_64 and
+  1.38.0-r9 for aarch64, so the runtime stage of both Dockerfiles pins the
+  release per architecture. The linux/arm64 images stay on 1.38.0-r9.
 
 0.107.6 published no images, so this release is the first with its catalog
 changes.
