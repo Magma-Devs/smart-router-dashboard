@@ -245,6 +245,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
+      contents: read
       packages: read
     strategy:
       fail-fast: false
@@ -261,6 +262,14 @@ jobs:
             path: /health
 
     steps:
+      # The scan's dated exceptions, from the commit the image was built from.
+      - name: Check out the scan exceptions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .trivyignore.yaml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -282,12 +291,20 @@ jobs:
           fi
           # Scan the exact pulled digest before publishing any branch/release
           # tag. Tool and checksum are pinned; DB/download failures fail closed.
+          # .trivyignore.yaml lists the findings the scan passes over, each
+          # for named packages and until a date.
           curl --fail --silent --show-error --location --retry 2 \
             https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-ARM64.tar.gz \
             --output "$RUNNER_TEMP/trivy.tar.gz"
           printf '%s  %s\n' ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3 "$RUNNER_TEMP/trivy.tar.gz" | sha256sum --check --strict -
           tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP" trivy
           "$RUNNER_TEMP/trivy" image --image-src docker --scanners vuln \
+            --ignorefile .trivyignore.yaml --show-suppressed \
+            --no-progress --severity HIGH,CRITICAL --exit-code 1 --timeout 5m "$IMAGE"
+          # The amd64 half installs its own busybox release, so it is scanned
+          # as well, read from the registry.
+          "$RUNNER_TEMP/trivy" image --image-src remote --platform linux/amd64 --scanners vuln \
+            --ignorefile .trivyignore.yaml --show-suppressed \
             --no-progress --severity HIGH,CRITICAL --exit-code 1 --timeout 5m "$IMAGE"
           # Exercise the built runtime, including its default UID, before the
           # app health check. Bundled npm is unnecessary production code and

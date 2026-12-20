@@ -7,7 +7,7 @@ FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12.29.0-alpine@sha256:8d85b4dff
 # The build stage runs on the runner's own architecture whatever the image
 # targets: its output is plain JS and the web loads no native module at
 # runtime, so BuildKit runs it once for linux/amd64,linux/arm64.
-FROM --platform=$BUILDPLATFORM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 # pnpm's native binary and the node-gyp it uses for native builds. A pnpm
 # that is not the one `packageManager` pins fails the build rather than
 # downloading the pinned one.
@@ -51,15 +51,22 @@ RUN cd apps/web/.next/standalone/node_modules/.pnpm && \
 # target architecture's root without executing its scripts. Final stages stay
 # free of RUN and need no QEMU. Only the Node binary/entrypoint cross from the
 # Node image: its unused npm dependency tree never enters production.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime-node
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime-node
 FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime-alpine
 FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime-files
 ARG TARGETARCH
 COPY --from=runtime-alpine / /runtime/
-RUN case "$TARGETARCH" in amd64) apk_arch=x86_64 ;; arm64) apk_arch=aarch64 ;; *) exit 1 ;; esac && \
+# busybox is pinned per architecture: Alpine's v3.25 repository carries
+# 1.38.0-r13 for x86_64 and 1.38.0-r9 for aarch64. `.trivyignore.yaml` holds
+# the image scan's dated exception for the aarch64 release.
+RUN case "$TARGETARCH" in \
+      amd64) apk_arch=x86_64 busybox=1.38.0-r13 ;; \
+      arm64) apk_arch=aarch64 busybox=1.38.0-r9 ;; \
+      *) exit 1 ;; \
+    esac && \
     apk --root /runtime --arch "$apk_arch" --no-scripts add --no-cache \
       libgcc=15.2.0-r9 libstdc++=15.2.0-r9 libatomic=15.2.0-r9 zlib=1.4-r0 \
-      busybox=1.38.0-r9 busybox-binsh=1.38.0-r9 ssl_client=1.38.0-r9 \
+      "busybox=$busybox" "busybox-binsh=$busybox" "ssl_client=$busybox" \
       libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 && \
     mkdir -p /runtime/home/node && chown 1000:1000 /runtime/home/node
 
