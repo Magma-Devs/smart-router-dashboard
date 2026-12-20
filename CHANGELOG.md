@@ -5,6 +5,41 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.7]
+
+### Changed
+
+- **The api and web images carry no busybox and no shell (MAG-6503).** The
+  runtime root holds the four libraries the Node binary links against (musl,
+  libgcc, libstdc++ and libatomic) and nothing else from Alpine: busybox with
+  its shell and `wget`, `ssl_client`, apk, the OpenSSL libraries, zlib and the
+  Alpine base layout are gone, and with them `/etc/ssl` and `/var`. The
+  containers start `node` directly, with no entrypoint script, and the
+  Dockerfile health check is a Node request. What this changes for whoever
+  runs the images:
+  - `docker exec … sh` and `kubectl exec … sh` no longer work in these
+    containers. A command runs as `node <script>`, as
+    `node apps/api/dist/recover.js` does.
+  - A health check of your own that runs `wget` or a shell inside a container
+    calls `node` instead. The chart's probes are HTTP and need no change.
+  - `docker run <image> node <script>` works as before. A command that
+    starts with a script path or a Node flag, which the entrypoint script
+    completed with `node`, now names `node` itself.
+
+  CVE-2026-124747 (High, in busybox 1.38.0-r9, for which Alpine v3.25 has no
+  fixed aarch64 package) is in neither architecture's images, and the image
+  scan passes with no exception. Each image reads as Alpine 3.25 with four
+  packages to a scanner. The Smoke arm64 jobs fail when a shell, busybox,
+  `wget` or apk is back in an image, and wait for the image's own health
+  check to report healthy.
+- **`make prepare-config` runs a Node script in the preparation container**
+  (`apps/api/dist/prepare-config.js`) in place of shell commands: the same
+  group, `0640` on the file, group read and search on the directory, and the
+  same refusal of a symlink.
+
+0.107.6 published no images, so this release is the first with its catalog
+changes.
+
 ## [0.107.6]
 
 ### Changed

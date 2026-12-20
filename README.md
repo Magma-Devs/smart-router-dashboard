@@ -262,6 +262,8 @@ Changes are tracked in [CHANGELOG.md](./CHANGELOG.md). Versioning is driven by t
 
 Both images are published for `linux/amd64` and `linux/arm64` from a single build stage (no emulation; see CLAUDE.md → Docker / images / isolation). A release's tags appear only once its arm64 images have booted in CI, and `latest` is always the highest released version.
 
+The images carry no shell and no package manager: Node, the app and the libraries Node links against. Run a command in a container as `node <script>`, for example `docker exec <api container> node apps/api/dist/recover.js …`, and name `node` in a `docker run` command too (`docker run <image> node <script>`); a health check of your own calls `node` too, as the Dockerfiles' `HEALTHCHECK` does.
+
 Set `DASHBOARD_API_URL` on the web container at runtime to point one published image at any api host.
 
 `apps/auth-proxy`, the dashboards' sign-in redirect proxy, is a Cloudflare Worker rather than an image: each release attaches its bundle, `auth-proxy-<VERSION>.js` with its sha256, to the `v<VERSION>` GitHub release (the `publish-auth-proxy` job), and devops-magmadevs pins and deploys it. See [docs/AUTH.md](docs/AUTH.md#one-callback-for-every-dashboard-the-redirect-proxy).

@@ -1436,6 +1436,19 @@ Compose / Makefile knobs:
   digest on an `ubuntu-24.04-arm` runner and waits for its health endpoint
   (and the web's first page); no tag exists until it passes, so a failed
   smoke leaves the version unpublished and reusable.
+- **The runtime images carry Node, the app and four libraries**: each
+  Dockerfile writes the runtime root on the builder with `apk --root …
+  --initdb`: musl, libgcc, libstdc++ and libatomic, pinned, which is what
+  the Node binary links against. Neither image has a shell, busybox, wget
+  or apk. The containers start `node` directly (`CMD`, no `ENTRYPOINT`),
+  the Dockerfile `HEALTHCHECK` is a Node `fetch` in exec form, and whatever
+  runs inside an image is a Node script (`apps/api/dist/check-config.js`,
+  `prepare-config.js`, `recover.js`, `ask-preflight.js`) whose command
+  names `node`: no entrypoint adds it. The release files
+  of the pinned Alpine image name the distribution, so an image scanner
+  matches the packages in `/lib/apk/db`. `smoke-arm64` asserts that the
+  shell, busybox and apk are absent and waits for the image's own health
+  check.
 
 ## Branches and versions
 

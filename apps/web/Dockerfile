@@ -47,28 +47,33 @@ RUN cd apps/web/.next/standalone/node_modules/.pnpm && \
 # Runtime stage, built once per target architecture. Keep it free of RUN:
 # the CI builder has no QEMU, so a RUN here fails on arm64 with "exec format
 # error". COPY, ENV, USER and CMD need no emulation.
-# Runtime package preparation runs on the builder, while apk writes the
-# target architecture's root without executing its scripts. Final stages stay
-# free of RUN and need no QEMU. Only the Node binary/entrypoint cross from the
-# Node image: its unused npm dependency tree never enters production.
+# The runtime root is written on the builder: apk installs the target
+# architecture's packages into an empty directory, verified with that
+# architecture's keys, without executing their scripts. It holds the four
+# libraries the Node binary links against and nothing else from Alpine: no
+# shell, no busybox, no apk. The Alpine image's release files name the
+# distribution to an image scanner, which reads the packages from /lib/apk/db.
+# Only the Node binary crosses from the Node image: its unused npm dependency
+# tree never enters production.
 FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime-node
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime-alpine
 FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime-files
 ARG TARGETARCH
-COPY --from=runtime-alpine / /runtime/
 RUN case "$TARGETARCH" in amd64) apk_arch=x86_64 ;; arm64) apk_arch=aarch64 ;; *) exit 1 ;; esac && \
-    apk --root /runtime --arch "$apk_arch" --no-scripts add --no-cache \
-      libgcc=15.2.0-r9 libstdc++=15.2.0-r9 libatomic=15.2.0-r9 zlib=1.4-r0 \
-      busybox=1.38.0-r9 busybox-binsh=1.38.0-r9 ssl_client=1.38.0-r9 \
-      libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 && \
-    mkdir -p /runtime/home/node && chown 1000:1000 /runtime/home/node
+    apk --root /runtime --arch "$apk_arch" --initdb --no-scripts \
+      --keys-dir "/usr/share/apk/keys/$apk_arch" --repositories-file /etc/apk/repositories \
+      add --no-cache \
+      musl=1.2.6-r7 libgcc=15.2.0-r9 libstdc++=15.2.0-r9 libatomic=15.2.0-r9 && \
+    rm -rf /runtime/var && \
+    cp /etc/alpine-release /runtime/etc/alpine-release && \
+    cp /usr/lib/os-release /runtime/usr/lib/os-release && \
+    ln -s ../usr/lib/os-release /runtime/etc/os-release && \
+    mkdir -p /runtime/home/node /runtime/tmp && \
+    chown 1000:1000 /runtime/home/node && chmod 1777 /runtime/tmp
 
 FROM scratch AS runtime-base
 COPY --from=runtime-files /runtime/ /
 COPY --from=runtime-node /usr/local/bin/node /usr/local/bin/node
-COPY --from=runtime-node /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 COPY --from=runtime-node /etc/passwd /etc/group /etc/
-ENTRYPOINT ["docker-entrypoint.sh"]
 FROM runtime-base
 WORKDIR /app
 
@@ -86,6 +91,7 @@ ENV HOSTNAME=0.0.0.0
 USER node
 EXPOSE 3000
 # /api/config always answers 200 regardless of AUTH_MODE (with auth enabled,
-# /metrics 307s to /login, which busybox wget handles inconsistently).
-HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3000/api/config || exit 1
+# /metrics 307s to /login). Exec form, run by Node: the image has no shell
+# and no wget.
+HEALTHCHECK --interval=30s --timeout=5s CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/config', { signal: AbortSignal.timeout(4000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "apps/web/server.js"]

@@ -291,15 +291,27 @@ jobs:
             --no-progress --severity HIGH,CRITICAL --exit-code 1 --timeout 5m "$IMAGE"
           # Exercise the built runtime, including its default UID, before the
           # app health check. Bundled npm is unnecessary production code and
-          # previously carried advisories outside the workspace lockfile.
+          # previously carried advisories outside the workspace lockfile; a
+          # shell, busybox and apk are code nothing in the image runs. The
+          # release file and the package database are what the scan above
+          # reads: without them it finds no packages and passes.
           docker run --rm --entrypoint node "$IMAGE" -e '
             const assert = require("node:assert/strict");
             const fs = require("node:fs");
+            const present = (path) => fs.lstatSync(path, { throwIfNoEntry: false }) !== undefined;
             assert.equal(process.getuid(), 1000);
-            assert.equal(fs.existsSync("/usr/local/lib/node_modules/npm"), false);
-            console.log("Non-root runtime excludes bundled npm");
+            assert.equal(present("/usr/local/lib/node_modules/npm"), false);
+            for (const path of ["/bin/sh", "/bin/busybox", "/usr/bin/wget", "/sbin/apk"]) {
+              assert.equal(present(path), false, path);
+            }
+            for (const path of ["/etc/alpine-release", "/lib/apk/db/installed"]) {
+              assert.equal(present(path), true, path);
+            }
+            fs.writeFileSync("/tmp/smoke", "");
+            console.log("Non-root runtime: no bundled npm, shell, busybox or apk; /tmp is writable");
           '
-          docker run -d --name smoke -p ${{ matrix.port }}:${{ matrix.port }} \
+          # The image's own HEALTHCHECK, probed every 2 s here.
+          docker run -d --name smoke --health-interval 2s -p ${{ matrix.port }}:${{ matrix.port }} \
             -e PROMETHEUS_URL=http://127.0.0.1:9090 "$IMAGE"
           for i in $(seq 1 30); do
             if curl -sf "http://127.0.0.1:${{ matrix.port }}${{ matrix.path }}" >/dev/null; then
@@ -313,7 +325,16 @@ jobs:
                 fi
                 echo "✓ ${PAGE} rendered"
               fi
-              exit 0
+              for _ in $(seq 1 15); do
+                if [ "$(docker inspect --format '{{.State.Health.Status}}' smoke)" = healthy ]; then
+                  echo "✓ the image's HEALTHCHECK reports healthy"
+                  exit 0
+                fi
+                sleep 2
+              done
+              echo "::error::$IMAGE answers ${{ matrix.path }} but its HEALTHCHECK is not healthy"
+              docker inspect --format '{{json .State.Health}}' smoke
+              exit 1
             fi
             sleep 2
           done

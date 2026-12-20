@@ -46,15 +46,7 @@ services:
     profiles: [config-tools]
     image: ${DASHBOARD_API_IMAGE:-ghcr.io/magma-devs/smart-router-dashboard/backend:local}
     user: "0:0"
-    entrypoint: [sh, -eu, -c]
-    command:
-      - |
-        file="/config/$$SR_CONFIG_FILENAME"
-        test -f "$$file" && test ! -L "$$file" || { echo 'Expected a regular configuration file (not a symlink).' >&2; exit 1; }
-        chgrp "$$SR_CONFIG_GID" /config "$$file"
-        chmod g+rx /config
-        chmod 0640 "$$file"
-        echo 'Configuration read access prepared. File owner UID and contents are unchanged.'
+    entrypoint: [node, apps/api/dist/prepare-config.js]
     environment:
       SR_CONFIG_FILENAME: ${SR_CONFIG_FILENAME:-values.yml}
       SR_CONFIG_GID: ${SR_CONFIG_GID:-2000}
