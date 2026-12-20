@@ -628,6 +628,48 @@ export function readUsageSettings(source: NodeJS.ProcessEnv = process.env): Usag
   };
 }
 
+/**
+ * The bot check on the sign-in forms: Cloudflare Turnstile. From the live env,
+ * so tests can flip it per app instance.
+ *
+ *  - `TURNSTILE_SITE_KEY` — the widget's public key. The login and
+ *    forgot-password forms read it from `GET /auth/bootstrap` and render the
+ *    widget with it.
+ *  - `TURNSTILE_SECRET_KEY` — the widget's secret, which the api sends to
+ *    Cloudflare with each token it checks. Never leaves the api.
+ *
+ * Both or neither. With both, `POST /auth/sign-in` and
+ * `POST /auth/password/forgot` refuse a request without a valid token. With
+ * neither the check is off and no form shows a widget: an install with no
+ * Cloudflare account signs in as it always has.
+ *
+ * One without the other is NOT a refused boot, and the check stays off: a
+ * secret with no site key would refuse every sign-in, since no form could mint
+ * a token. `problem` says which key is missing; the api logs it at boot.
+ */
+export interface TurnstileSettings {
+  enabled: boolean;
+  siteKey: string | null;
+  secretKey: string | null;
+  /** Why the check is off although one key is set; null otherwise. */
+  problem: string | null;
+}
+
+export function readTurnstileSettings(source: NodeJS.ProcessEnv = process.env): TurnstileSettings {
+  const siteKey = source.TURNSTILE_SITE_KEY?.trim() || null;
+  const secretKey = source.TURNSTILE_SECRET_KEY?.trim() || null;
+  let problem: string | null = null;
+  if (siteKey && !secretKey) problem = "TURNSTILE_SITE_KEY is set without TURNSTILE_SECRET_KEY";
+  if (secretKey && !siteKey) problem = "TURNSTILE_SECRET_KEY is set without TURNSTILE_SITE_KEY";
+  const enabled = !!siteKey && !!secretKey;
+  return {
+    enabled,
+    siteKey: enabled ? siteKey : null,
+    secretKey: enabled ? secretKey : null,
+    problem,
+  };
+}
+
 /** Server-only settings. Do not spread this object into runtime browser config. */
 export interface AskSettings {
   enabled: boolean;

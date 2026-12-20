@@ -61,7 +61,13 @@ import {
   setupTokenMatches,
 } from "../services/setup.js";
 import { requireAuth } from "../plugins/auth.js";
-import { config, deploymentMode, publicWebOrigin } from "../config.js";
+import { config, deploymentMode, publicWebOrigin, readTurnstileSettings } from "../config.js";
+import {
+  hostnameOf,
+  TURNSTILE_TOKEN_MAX_LENGTH,
+  verifyTurnstileToken,
+  type TurnstileAction,
+} from "../services/turnstile.js";
 
 /** Per-IP limit for a route that tests a credential, keyed on the connection.
  *  Exported for the routes the browser calls directly — changing your password
@@ -94,6 +100,24 @@ function strictAuthRateLimit(internalSecret: string | undefined) {
  *  here rather than a failed INSERT — sign-in's lockout records any address. */
 export const EMAIL_FIELD = { type: "string" as const, format: "email", maxLength: 254 };
 
+/** The bot check's token, on the two routes that take one. Optional in the
+ *  schema because a deployment without the check never sends it; with the
+ *  check on, the handler refuses a request that leaves it out. */
+const TURNSTILE_TOKEN_FIELD = {
+  type: "string" as const,
+  maxLength: TURNSTILE_TOKEN_MAX_LENGTH,
+  description: "The Turnstile token the form's widget minted, when the deployment has the bot check on.",
+};
+
+/** What a request that failed the bot check is told. `code` is what the forms
+ *  key on: a 403 here is not a wrong password and not a lockout. */
+const BOT_CHECK_FAILED = {
+  statusCode: 403,
+  error: "Forbidden",
+  code: "bot_check_failed",
+  message: "The check that you are not a robot did not pass. Reload the page and try again.",
+} as const;
+
 /** One message for every dead reset link. MAG-2870: "The same message for both
  *  cases. Telling someone a link was already used also tells an attacker it was
  *  already used." */
@@ -111,6 +135,8 @@ interface SignInBody {
    *  code screen — and Auth.js signs in afterwards through this same route.
    *  Without it that pair of calls opens two sessions for one sign-in. */
   probe?: boolean;
+  /** The bot check's token; see {@link TURNSTILE_TOKEN_FIELD}. */
+  turnstileToken?: string;
 }
 
 interface TwoFactorVerifyBody {
@@ -255,6 +281,52 @@ export async function authRoutes(app: FastifyInstance) {
   // can set it. Same reason the auth plugin re-reads AUTH_SECRET.
   const internalSecret = process.env.INTERNAL_AUTH_SECRET ?? config.auth.internalSecret;
   const strictLimit = strictAuthRateLimit(internalSecret);
+  // The bot check (Cloudflare Turnstile), from the live env for the same reason.
+  const turnstile = readTurnstileSettings();
+  if (turnstile.problem) app.log.error(`the bot check is off: ${turnstile.problem}`);
+
+  /**
+   * The bot check, for the two routes a stranger can aim a program at: the
+   * password check and the reset request. True when the request may go on.
+   *
+   * It runs before anything the request would spend: an attempt on the
+   * address's lockout counter, a bcrypt, a reset email. A call the web tier
+   * vouches for is checked like any other, because the web's credentials
+   * callback is as public as this route: the web forwards the token its own
+   * caller sent.
+   *
+   * The routes behind an unguessable link (an invitation, a reset) and the
+   * code step (which needs the challenge a passed password check returned)
+   * take no token: each already needs something a program cannot guess.
+   */
+  async function passesBotCheck(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    action: TurnstileAction,
+    token: unknown,
+    remoteIp: string | null,
+  ): Promise<boolean> {
+    if (!turnstile.enabled || !turnstile.secretKey) return true;
+    const verdict = await verifyTurnstileToken({
+      secretKey: turnstile.secretKey,
+      token,
+      action,
+      remoteIp,
+      expectedHostname: hostnameOf(publicWebOrigin()),
+    });
+    if (verdict.outcome === "passed") return true;
+    if (verdict.outcome === "unavailable") {
+      // Ours or Cloudflare's fault, never the caller's: let through, loudly.
+      request.log.error(
+        { event: "bot_check_unavailable", action, reason: verdict.reason },
+        "the bot check could not be made, allowing the request",
+      );
+      return true;
+    }
+    request.log.info({ event: "bot_check_refused", action, reason: verdict.reason }, "bot check refused");
+    void reply.code(403).send(BOT_CHECK_FAILED);
+    return false;
+  }
 
   /**
    * Everything that happens once a sign-in is genuinely complete.
@@ -376,7 +448,13 @@ export async function authRoutes(app: FastifyInstance) {
       // Deliberately says nothing about the setup token. Anyone can ask whether
       // an install is unclaimed — that is visible from the login page anyway —
       // but only someone with log or filesystem access can claim it.
-      return { needsSetup: await needsSetup(db), mode: deploymentMode() };
+      // The site key is public by design: it is what the forms render the bot
+      // check's widget with. Null when the check is off.
+      return {
+        needsSetup: await needsSetup(db),
+        mode: deploymentMode(),
+        turnstileSiteKey: turnstile.siteKey,
+      };
     },
   );
 
@@ -707,7 +785,7 @@ export async function authRoutes(app: FastifyInstance) {
         body: {
           type: "object" as const,
           required: ["email"],
-          properties: { email: EMAIL_FIELD },
+          properties: { email: EMAIL_FIELD, turnstileToken: TURNSTILE_TOKEN_FIELD },
         },
       },
     },
@@ -740,8 +818,11 @@ export async function authRoutes(app: FastifyInstance) {
             "Reset links can't be made on this deployment because its web address isn't set. Ask whoever runs it.",
         });
       }
-      const { email } = request.body as { email: string };
+      const { email, turnstileToken } = request.body as { email: string; turnstileToken?: string };
       const client = resolveClientContext(request, internalSecret);
+      if (!(await passesBotCheck(request, reply, "password_forgot", turnstileToken, client.ip))) {
+        return reply;
+      }
 
       // Always 202, whether or not the address exists, and whether or not the
       // account has a password at all — anything else turns this into a way to
@@ -979,6 +1060,7 @@ export async function authRoutes(app: FastifyInstance) {
               description:
                 "Verify the password and report whether a code is needed, without opening a session.",
             },
+            turnstileToken: TURNSTILE_TOKEN_FIELD,
           },
         },
       },
@@ -988,6 +1070,9 @@ export async function authRoutes(app: FastifyInstance) {
       if (!db) return reply;
       const body = request.body as SignInBody;
       const client = resolveClientContext(request, internalSecret);
+      if (!(await passesBotCheck(request, reply, "sign_in", body.turnstileToken, client.ip))) {
+        return reply;
+      }
 
       // Spend the attempt BEFORE the password is looked at. Counting first is
       // what keeps a parallel burst inside the per-account budget; a correct

@@ -24,6 +24,10 @@ const forwarded = forwardedForThisRequest;
 export interface BootstrapState {
   needsSetup: boolean;
   mode: "managed" | "onprem";
+  /** The bot check's site key (Cloudflare Turnstile), which the sign-in and
+   *  forgot-password forms render the widget with. Null where the deployment
+   *  has no bot check. */
+  turnstileSiteKey: string | null;
 }
 
 /**
@@ -43,7 +47,14 @@ export async function fetchBootstrap(): Promise<BootstrapState | null> {
     if (!res.ok) return null;
     const body = (await res.json()) as Partial<BootstrapState>;
     if (typeof body.needsSetup !== "boolean") return null;
-    return { needsSetup: body.needsSetup, mode: body.mode === "managed" ? "managed" : "onprem" };
+    return {
+      needsSetup: body.needsSetup,
+      mode: body.mode === "managed" ? "managed" : "onprem",
+      turnstileSiteKey:
+        typeof body.turnstileSiteKey === "string" && body.turnstileSiteKey
+          ? body.turnstileSiteKey
+          : null,
+    };
   } catch {
     return null;
   }

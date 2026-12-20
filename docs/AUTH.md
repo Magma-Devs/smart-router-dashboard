@@ -668,6 +668,77 @@ counter clears when a *sign-in completes*, not when a password is accepted:
 with two factors those are different moments, and clearing on a correct password
 lets whoever holds one reset the wall on every attempt.
 
+## Bot check (Cloudflare Turnstile)
+
+Off by default. With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` on the
+api — the two keys of one [Turnstile](https://developers.cloudflare.com/turnstile/)
+widget — the forms that test a password or ask for a reset email show the
+widget, and the api refuses those requests without a token Cloudflare vouches
+for. An install with no Cloudflare account sets neither and signs in exactly
+as it does without this section.
+
+**Both keys or neither.** One without the other leaves the check off, and the
+api logs which key is missing at boot: a secret with no site key would refuse
+every sign-in, since no form could mint a token.
+
+| Route | Token | Why |
+|---|---|---|
+| `POST /auth/sign-in` | required, action `sign_in` | it tests a password; the probe and the sign-in itself each take one |
+| `POST /auth/password/forgot` | required, action `password_forgot` | it sends mail |
+| `POST /auth/2fa/verify` | none | it needs the challenge a passed password check returned |
+| `POST /auth/invite/*`, `POST /auth/password/reset*`, `POST /auth/setup` | none | each needs a link or a token a program cannot guess |
+| `POST /auth/oauth/:provider` | none | it needs a token the provider issued |
+
+The token travels as `turnstileToken` in the request body. A request that
+fails the check is answered `403` with `code: "bot_check_failed"`, and it has
+cost nothing: the check runs before the address's attempt is counted, before
+bcrypt, and before any reset is issued. So with the check on, only a request
+that passed it can spend an address's [lockout](#sign-in-lockout) budget.
+
+**How the forms get the key.** `GET /auth/bootstrap` answers
+`turnstileSiteKey` (null when the check is off), and the pages pass it to the
+forms. The web holds no key of its own, so a form shows the widget exactly
+when the api asks for a token. A page rendered before the check was switched
+on has no widget; its submit is told to reload.
+
+**A token is good once, for one form, on one host.**
+
+- *Once.* A sign-in for an account with no authenticator calls
+  `/auth/sign-in` twice — the form's probe, then Auth.js from the web tier —
+  so the form takes a second token for the second call. A call the web tier
+  vouches for (`X-Internal-Auth`) is checked like any other: the web's
+  credentials callback is as public as the api's route. The setup and
+  invitation forms carry the widget for the same reason: each signs the new
+  account in through the same call.
+- *One form.* The widget is rendered with the form's action and `siteverify`
+  hands it back; a token minted for the sign-in form is refused on the reset
+  request, and the other way round.
+- *One host.* A widget can serve many deployments (the fleet's serves every
+  dashboard), so a token is accepted only when `siteverify` says it was minted
+  on the host of `PUBLIC_WEB_ORIGIN`. Without `PUBLIC_WEB_ORIGIN` the host is
+  not compared.
+
+**When Cloudflare cannot be asked, the request goes through.** That is the
+case when `siteverify` does not answer within 5 seconds, answers 5xx, reports
+`internal-error`, or rejects the secret (`invalid-input-secret`,
+`missing-input-secret`). None of these can be caused by what a caller sends,
+and each is logged at `error` as `bot_check_unavailable`. The per-address
+limit, the lockout and the authenticator code still stand behind it; refusing
+instead would lock every person out for as long as the fault lasts — and one
+rejected secret would do that on every dashboard sharing the widget. Every
+other answer that is not a pass is a refusal, an error code or status this
+does not recognise included. A request with no token is refused without
+asking Cloudflare, whatever its state.
+
+The widget's script is loaded from `challenges.cloudflare.com`, and only on a
+page that renders the widget. A browser that blocks it is told so on the form.
+
+Cloudflare's [testing keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
+work for a local run: site key `1x00000000000000000000AA` with secret
+`1x0000000000000000000000000000000AA` always passes. Their answer names no
+real host and no action, and says it came from a testing key, so neither is
+compared for them. They protect nothing; never set them on a deployment.
+
 ## Two-factor (TOTP)
 
 Everyone who uses the dashboard sets one up. The full reference —  the two-step
@@ -832,6 +903,7 @@ exercising the real flow.
 | `SEED_ADMIN_INVITES` | api | Addresses, comma- or space-separated, emailed an admin invitation at boot while the deployment has no active account; the accounts are Magma accounts. Managed with a mail transport only ([Admin invitations at boot](#admin-invitations-at-boot-seed_admin_invites-managed-only)) |
 | `SETUP_TOKEN_FILE` | api | Where to write a generated token (mode 0600) so an init container can surface it |
 | `PASSWORD_BREACH_CHECK` | api | `hibp` (default) / `off` — turn the breach check off deliberately on an air-gapped site |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | api | The two keys of a Cloudflare Turnstile widget. Both set, sign-in and the reset request need a token from the widget ([Bot check](#bot-check-cloudflare-turnstile)); neither set (the default), there is no bot check. One without the other leaves it off and is logged at boot |
 | `PUBLIC_WEB_ORIGIN` | api | Browser-facing origin of the web app; invitation and reset links are built from it. **No default in the api** — guessing a host would produce links that look right and go nowhere, so `POST /api/team/invites` answers 500 without it. The compose files default it to the web's `AUTH_URL`, which is the same origin by definition |
 | `AUTH_URL` | web | Auth.js base URL (default `http://localhost:3000`) |
 | `INTERNAL_API_BASE_URL` | web | server-side api URL for Auth.js callbacks (`http://api:8000` in compose) |

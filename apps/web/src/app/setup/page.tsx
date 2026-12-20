@@ -22,5 +22,5 @@ export default async function SetupPage() {
   // showing the setup form on a live deployment is not.
   if (!state || !state.needsSetup) redirect("/login");
 
-  return <SetupForm mode={state.mode} />;
+  return <SetupForm mode={state.mode} turnstileSiteKey={state.turnstileSiteKey} />;
 }

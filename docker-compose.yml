@@ -307,6 +307,10 @@ services:
       # honest setting for an air-gapped install — it says so in the logs
       # rather than relying on a silent timeout on every password set.
       - PASSWORD_BREACH_CHECK=${PASSWORD_BREACH_CHECK:-hibp}
+      # The bot check on sign-in and the reset request: the two keys of a
+      # Cloudflare Turnstile widget, both or neither. Unset, there is no check.
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
       # Where invitation links point. No default in the api on purpose — a
       # guessed host produces a link that looks right and goes nowhere — so
       # POST /api/team/invites answers 500 without it and nobody can be

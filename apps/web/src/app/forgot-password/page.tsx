@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { HOME_PATH } from "@/lib/home-path";
 import { ForgotForm } from "@/components/auth/forgot-form";
+import { fetchBootstrap } from "@/lib/bootstrap";
 
 export const metadata = { title: "Reset password · Smart Router Dashboard" };
 export const dynamic = "force-dynamic";
@@ -14,7 +15,9 @@ export const dynamic = "force-dynamic";
  * would leave somebody who followed a bookmark staring at a redirect with no
  * explanation, which is the failure this ticket has hit repeatedly.
  */
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage() {
   if (process.env.AUTH_MODE !== "enabled") redirect(HOME_PATH);
-  return <ForgotForm />;
+  // The bot check's site key, where the deployment has one.
+  const state = await fetchBootstrap();
+  return <ForgotForm turnstileSiteKey={state?.turnstileSiteKey ?? null} />;
 }

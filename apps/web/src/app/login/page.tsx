@@ -43,6 +43,8 @@ export default async function LoginPage({
       pendingCode={parked ? { email: parked.email, provider: parked.provider } : undefined}
       // Only listed reasons become text; see `lib/sign-in-notice.ts`.
       notice={signInNotice(reason)}
+      // The bot check's site key, where the deployment has one.
+      turnstileSiteKey={state?.turnstileSiteKey ?? null}
     />
   );
 }
