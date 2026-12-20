@@ -5,6 +5,24 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.6]
+
+### Changed
+
+- **The chain catalogs match lava-specs `181f421`** (MAG-6500). The Try it
+  drawer's method lists move on three chains and their testnets:
+  - *Added:* Ink 20 (raw-transaction and account reads, `eth_callMany`, eight
+    debug and three trace methods), Polkadot Asset Hub 7 (the
+    `bitswap_unstable_*` names, and the relay chain's block traces on its REST
+    API) and Neo X 5.
+  - *Removed:* Neo X's `eth_maxEnvelopeGasLimit`. Its nodes answer
+    `eth_maxEnvelopeGas`, which is listed with an example.
+
+  Neo X's `eth_isAddressAllowed` says that it takes an address. Polkadot Asset
+  Hub's two relay-chain trace routes that take no block read as not verified:
+  they run on an RPC that public relay nodes refuse. 295 chains, 253 with an
+  explorer, 206 primaries linking a height.
+
 ## [0.107.5]
 
 ### Changed
