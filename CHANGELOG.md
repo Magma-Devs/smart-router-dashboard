@@ -5,6 +5,14 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.9]
+
+### Changed
+
+- **pnpm 12.29.0 → 12.30.1** (#537): the Dockerfiles' pnpm image and
+  `packageManager`. The lockfile's first document records 12.30.1's binaries;
+  no other package in the lockfile changes.
+
 ## [0.107.8]
 
 ### Changed
