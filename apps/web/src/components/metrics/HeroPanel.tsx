@@ -1,12 +1,10 @@
 "use client";
 
 /* HeroPanel - the Metrics·Overview cards: what the router did for
- * reliability over the window. Six cards, each a number a client can check:
+ * reliability over the window. Five cards, each a number a client can check:
  *
- *   Requests answered   answered ÷ (answered + failed), written so it never
- *                       reads 100% while a request failed
- *   Downtime avoided    how long a provider was failing while its chain kept
- *                       answering (/api/metrics/downtime-avoided)
+ *   Requests answered   answered ÷ (answered + failed), two decimals rounded
+ *                       down, so it never reads 100% while a request failed
  *   Saved by retry      failed at one provider, answered on a retry
  *   Failed requests     the client got the router's error
  *   Out-of-date answers blocked   a provider behind the chain, asked again
@@ -22,7 +20,7 @@
  * the lines themselves: no metric counts it, so without them it says so, and
  * "Requests answered" with it. */
 
-import type { DowntimeAvoidedReport, FailedRequests, HeroSummary, MetricWindow } from "@sr/shared";
+import type { FailedRequests, HeroSummary, MetricWindow } from "@sr/shared";
 import { useApi } from "@/hooks/use-api";
 import { useFilters } from "@/components/gateway/FiltersProvider";
 import { useRouterFilter } from "@/hooks/use-router-options";
@@ -31,7 +29,7 @@ import { SkelValue, SkelLine } from "@/components/gateway/Skel";
 import { TT } from "@/lib/tooltips";
 import { fmtNum } from "@/lib/format";
 import { fmtDay } from "@/lib/datetime";
-import { answeredWords, incidentsWords, spanWords } from "@/lib/reliability";
+import { answeredWords } from "@/lib/reliability";
 
 interface Card {
   key: string;
@@ -82,10 +80,6 @@ export function HeroPanel({ tw, spec }: { tw: MetricWindow; spec?: string | null
   // same stretch only, so not when the failed count starts later.
   const answered = failedSince == null && failedN != null && reqServed != null ? answeredWords(reqServed, failedN) : null;
 
-  const downtime = useApi<DowntimeAvoidedReport>(`/api/metrics/downtime-avoided?window=${tw}${specQ}${routerIdQ}${scopeQ}`, 60_000);
-  // Only an answer in the report's shape: an api without the route answers something else.
-  const dt = downtime.data && typeof downtime.data.seconds === "number" ? downtime.data : undefined;
-  const dtSkeleton = downtime.isLoading && !dt;
 
   const cards: Card[] = [
     { key: "answered", label: "Requests answered", tipKey: "requestsAnswered",
@@ -93,17 +87,6 @@ export function HeroPanel({ tw, spec }: { tw: MetricWindow; spec?: string | null
       sub: answered ? answered.sub
         : failedWhy ?? (failedSince ? `failed requests are counted since ${failedSince} only` : reqServed === 0 ? "no requests in this window" : <>&nbsp;</>),
       loading: failedSkeleton, dim: failedRefreshing },
-    { key: "downtime", label: dt && !dt.strict ? "Provider trouble time" : "Downtime avoided", tipKey: dt && !dt.strict ? "providerTroubleTime" : "downtimeAvoided",
-      value: dt?.available ? spanWords(dt.seconds) : "—",
-      color: !dt?.available ? "var(--text-4)" : dt.strict && dt.seconds > 0 ? "var(--ok)" : "var(--text)",
-      sub: downtime.error && !dt ? "couldn't load it"
-        : !dt ? <>&nbsp;</>
-        : !dt.available ? "the metrics store didn't answer"
-        : dt.incidents ? incidentsWords(dt.incidents, dt.chains)
-        // Provider trouble the chain did not answer through is trouble: the card says how long.
-        : dt.notAvoidedSeconds > 0 ? `${spanWords(dt.notAvoidedSeconds)} not covered: clients got errors`
-        : "no provider was failing",
-      loading: dtSkeleton, dim: downtime.isLoading && !!dt },
     { key: "retries", label: "Saved by retry", tipKey: "successfulRetries",
       value: retries != null ? fmtNum(retries) : "—", color: retries != null ? "var(--ok)" : "var(--text-4)",
       sub: retries != null ? <>&nbsp;</> : "no retries recorded yet" },
@@ -121,13 +104,13 @@ export function HeroPanel({ tw, spec }: { tw: MetricWindow; spec?: string | null
   ];
 
   return (
-    // Six in a row where they fit, else three, else two: never four and a stray two.
+    // Five in a row where they fit, else three, else two.
     <div className="gw-hero" style={{ marginBottom: 14 }}>
     <div className="gw-hero__grid" style={{ opacity: refreshing ? 0.55 : 1, transition: "opacity 0.2s" }}>
       {cards.map((c) => {
         const ghost = showSkeleton || c.loading;
         return (
-          // A card with its own read (the log count, the downtime read) can land long after the summary: it dims on its own.
+          // A card with its own read (the log count) can land long after the summary: it dims on its own.
           <div key={c.key} className="gw-card" style={{ padding: "13px 16px", opacity: !refreshing && c.dim ? 0.55 : 1, transition: "opacity 0.2s" }}>
             <div style={{ display: "inline-flex", alignItems: "center", fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
               {c.label}<Tip text={TT[c.tipKey]!} />
