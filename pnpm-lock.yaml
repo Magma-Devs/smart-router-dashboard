@@ -279,7 +279,7 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -334,14 +334,14 @@ importers:
         version: 0.41.3
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: 5.20261116.1
-        version: 5.20261116.1
+        specifier: 5.20261216.1
+        version: 5.20261216.1
       typescript:
         specifier: 6.0.3
         version: 6.0.3
       wrangler:
         specifier: 4.165.0
-        version: 4.165.0(@cloudflare/workers-types@5.20261116.1)(@types/node@26.6.5)(vitest@5.1.2(@types/node@26.6.5)(vite@8.3.8(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))
+        version: 4.165.0(@cloudflare/workers-types@5.20261216.1)(@types/node@26.6.5)(vitest@5.1.2(@types/node@26.6.5)(vite@8.3.8(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))
 
   apps/web:
     dependencies:
@@ -405,7 +405,7 @@ importers:
         version: 26.6.5
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -420,7 +420,7 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
       postgres:
         specifier: 4.2.0
         version: 4.2.0
@@ -660,8 +660,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@cloudflare/workers-types@5.20261116.1':
-    resolution: {integrity: sha512-bym4dNT9Hnm+goedLTTTH85T6S4wOJJaOpKgk9MlEGU18/JKsChN+wHvSWUAIy5YVSm6LnuaUu3d3N4K0m8Dtg==}
+  '@cloudflare/workers-types@5.20261216.1':
+    resolution: {integrity: sha512-/mL94z0tfDmCqzcRegW8hJ/O8R8qMXXcTISmmmbWWVg7+t3m9O7s4h9o+NeIES5ZQH1i7C/rx6jg4Z4W5AgATw==}
 
   '@cloudflare/workers-utils@0.55.0':
     resolution: {integrity: sha512-D51hkju35j8pKamLQkD4+L0H830SmX2pwtdnIVX6KX4s+Yz3NlfAh1iWXYmMF770FhLDfYiC6j6ln7zLE8VVcQ==}
@@ -4133,7 +4133,7 @@ snapshots:
   '@cloudflare/workerd-windows-64@1.20261118.1':
     optional: true
 
-  '@cloudflare/workers-types@5.20261116.1': {}
+  '@cloudflare/workers-types@5.20261216.1': {}
 
   '@cloudflare/workers-utils@0.55.0(vitest@5.1.2(@types/node@26.6.5)(vite@8.3.8(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))':
     dependencies:
@@ -5398,9 +5398,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.16
 
-  drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261116.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0):
+  drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0):
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20261116.1
+      '@cloudflare/workers-types': 5.20261216.1
       '@electric-sql/pglite': 0.5.16
       postgres: 4.2.0
 
@@ -7086,7 +7086,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261118.1
       '@cloudflare/workerd-windows-64': 1.20261118.1
 
-  wrangler@4.165.0(@cloudflare/workers-types@5.20261116.1)(@types/node@26.6.5)(vitest@5.1.2(@types/node@26.6.5)(vite@8.3.8(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))):
+  wrangler@4.165.0(@cloudflare/workers-types@5.20261216.1)(@types/node@26.6.5)(vitest@5.1.2(@types/node@26.6.5)(vite@8.3.8(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261118.1)
@@ -7102,7 +7102,7 @@ snapshots:
       unenv: 2.0.0-rc.24
       workerd: 1.20261118.1
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20261116.1
+      '@cloudflare/workers-types': 5.20261216.1
       fsevents: 2.3.3
     transitivePeerDependencies:
       - '@types/node'
