@@ -226,6 +226,16 @@ const JSONRPC_HINTS = [
   { m: "gas_price", p: "[null]", d: "Returns the gas price for a specific block.", only: ["NEAR"] },
   { m: "network_info", p: "[]", d: "Returns network info such as active peers.", only: ["NEAR"] },
   { m: "validators", p: "[null]", d: "Returns the current validator set.", only: ["NEAR"] },
+  // Mainnet and testnet nodes answer the first with `[null]`, and refuse the
+  // rest with no arguments (-32700 "Failed parsing args").
+  { m: "EXPERIMENTAL_validators_ordered", p: "[null]", d: "Returns the current epoch's validators in the order they produce blocks — pass a block hash or height for another epoch.", only: ["NEAR"] },
+  { m: "maintenance_windows", d: "Returns the block ranges of the current epoch in which a validator produces no block or chunk — pass the validator's account id.", only: ["NEAR"] },
+  { m: "EXPERIMENTAL_maintenance_windows", d: "Returns the block ranges of the current epoch in which a validator produces no block or chunk — pass the validator's account id.", only: ["NEAR"] },
+  { m: "tx_status", d: "Returns a transaction's status with the outcome of every receipt — pass the transaction hash and the sender's account id.", only: ["NEAR"] },
+  { m: "light_client_proof", d: "Returns the proof that a transaction or a receipt ran — pass its hash or id, its sender or receiver, and the light client's head block hash.", only: ["NEAR"] },
+  { m: "EXPERIMENTAL_light_client_proof", d: "Returns the proof that a transaction or a receipt ran — pass its hash or id, its sender or receiver, and the light client's head block hash.", only: ["NEAR"] },
+  { m: "EXPERIMENTAL_light_client_block_proof", d: "Returns the proof that a block is in the chain a light client follows — pass the block's hash and the light client's head block hash.", only: ["NEAR"] },
+  { m: "EXPERIMENTAL_receipt_to_tx", d: "Returns the transaction a receipt came from — pass the receipt id.", only: ["NEAR"] },
   // Starknet. A block id goes positionally as the bare tag (`["latest"]`) or
   // by name (`{"block_id":"latest"}`); Juno and Pathfinder both answer
   // `[{"block_id":"latest"}]` with "Invalid block id".
@@ -520,6 +530,9 @@ const REST_HINTS = [
   { m: "/network/direct-staked-info", unserved: true, d: "Requires Basic Authentication on the public gateway (401).", only: ["MULTIVERSX"] },
   { m: "/about/nodes-versions", unserved: true, d: "Blocked on the public gateway (403).", only: ["MULTIVERSX"] },
   { m: "/transaction/pool", unserved: true, d: "Operator-gated — the public gateway answers 500 \"operation not allowed\".", only: ["MULTIVERSX"] },
+  // The API's marketplace counts read a separate NFT service. Verified against
+  // api.multiversx.com, whose `/auctions` list answers 200.
+  { m: "/auctions/count", unserved: true, d: "Reads the API's NFT marketplace service — the public API answers 400 \"Count not fetch data from nft service\".", only: ["MULTIVERSXAPI"] },
   // Kaspa — query-string routes; without the query the REST server answers
   // 422 / 400. Every other GET with no path placeholder answers 200.
   // Verified against api.kaspa.org on 2026-10-05.

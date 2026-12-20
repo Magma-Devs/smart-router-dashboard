@@ -875,6 +875,78 @@ describe("generated lava-specs catalog", () => {
     }
   });
 
+  it("sends NEAR's ordered validator list with a null block, and asks for arguments where its nodes do", () => {
+    const find = (spec: string, method: string) =>
+      getInterfaceConfig(spec, "jsonrpc", [])?.regular.find((c) => c.method === method);
+    for (const spec of ["NEAR", "NEART"]) {
+      expect(find(spec, "EXPERIMENTAL_validators_ordered"), spec).toMatchObject({ ready: true, params: "[null]" });
+      // Mainnet and testnet nodes refuse each of these with no arguments.
+      for (const method of [
+        "maintenance_windows",
+        "EXPERIMENTAL_maintenance_windows",
+        "tx_status",
+        "light_client_proof",
+        "EXPERIMENTAL_light_client_proof",
+        "EXPERIMENTAL_light_client_block_proof",
+        "EXPERIMENTAL_receipt_to_tx",
+        // These three take their mark from the spec's own arity rule.
+        "changes",
+        "EXPERIMENTAL_view_account",
+        "EXPERIMENTAL_congestion_level",
+      ]) {
+        expect(find(spec, method), `${spec} ${method}`).toMatchObject({ needsInput: true });
+        expect(find(spec, method)?.ready, `${spec} ${method}`).toBeUndefined();
+      }
+      // The drawer opens on the first ready command.
+      expect(getInterfaceConfig(spec, "jsonrpc", [])?.regular.find((c) => c.ready)?.method, spec).toBe("status");
+    }
+  });
+
+  it("lists the Polkadot relay chain's migration route as ready, and its new JSON-RPC names as the spec gives them", () => {
+    for (const spec of ["POLKADOT", "POLKADOTT"]) {
+      const rest = getInterfaceConfig(spec, "rest", [])?.regular ?? [];
+      const rpc = getInterfaceConfig(spec, "jsonrpc", [])?.regular ?? [];
+      expect(rest.find((c) => c.params === "/ahm-info"), spec).toMatchObject({ ready: true });
+      expect(rpc.find((c) => c.method === "state_callRecorded"), spec).toMatchObject({ needsInput: true });
+      for (const method of ["bitswap_unstable_get", "bitswap_unstable_stream", "bitswap_unstable_unstream", "bitswap_v1_get"]) {
+        const cmd = rpc.find((c) => c.method === method);
+        expect(cmd, `${spec} ${method}`).toBeDefined();
+        expect(cmd?.ready, `${spec} ${method}`).toBeUndefined();
+      }
+    }
+  });
+
+  it("lists MultiversX's new gateway reads and its auction list as ready, and not the count its public API refuses", () => {
+    for (const spec of ["MULTIVERSX", "MULTIVERSXT"]) {
+      const rest = getInterfaceConfig(spec, "rest", [])?.regular ?? [];
+      for (const path of ["/network/enable-rounds", "/transaction/pool/count"]) {
+        expect(rest.find((c) => c.params === path), `${spec} ${path}`).toMatchObject({ ready: true });
+      }
+      expect(rest.find((c) => c.params === "/auctions/count"), spec).toBeUndefined();
+      expect(rest.find((c) => c.ready)?.params, spec).toBe("/about");
+    }
+    for (const spec of ["MULTIVERSXAPI", "MULTIVERSXAPIT"]) {
+      const rest = getInterfaceConfig(spec, "rest", [])?.regular ?? [];
+      expect(rest.find((c) => c.params === "/auctions"), spec).toMatchObject({ ready: true });
+      const count = rest.find((c) => c.params === "/auctions/count");
+      expect(count?.desc, spec).toContain("400");
+      expect(count?.ready, spec).toBeUndefined();
+      expect(count?.needsInput, spec).toBeUndefined();
+      for (const path of [
+        "/auctions/{id}",
+        "/accounts/{address}/auctions",
+        "/accounts/{address}/auctions/count",
+        "/accounts/{address}/auction/stats",
+        "/collections/{collection}/auctions",
+        "/collections/{collection}/auctions/count",
+        "/collections/{collection}/auction/stats",
+      ]) {
+        expect(rest.find((c) => c.params === path), `${spec} ${path}`).toMatchObject({ needsInput: true });
+      }
+      expect(rest.find((c) => c.ready)?.params, spec).toBe("/about");
+    }
+  });
+
   it("offers no write as ready to send", () => {
     for (const [spec, methods] of [
       ["BERA", ["eth_sendPrivateTransaction", "eth_sendPrivateRawTransaction", "eth_cancelPrivateTransaction", "eth_cancelBundle"]],

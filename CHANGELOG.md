@@ -5,6 +5,31 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.107.8]
+
+### Changed
+
+- **The chain catalogs match lava-specs `5d55440`** (MAG-6515). The Try it
+  drawer's method lists grow on four chains and their testnets:
+  - *Added:* NEAR 16 (the `EXPERIMENTAL_view_*` reads and
+    `EXPERIMENTAL_call_function`, the light-client proofs, the maintenance
+    windows, `tx_status`, `changes`, the congestion level, the ordered
+    validator list and the receipt lookup), Polkadot 5 (the
+    `bitswap_unstable_*` names, `state_callRecorded`, and `/ahm-info` on its
+    REST API), MultiversX 2 (`/network/enable-rounds` and
+    `/transaction/pool/count`) and MultiversX API 9 (`/auctions`, its count and
+    single-auction routes, and the auction routes of an account and of a
+    collection).
+
+  NEAR's `EXPERIMENTAL_validators_ordered` is listed with an example and is
+  ready to send. Seven of its new methods say which arguments they take, and
+  the other eight read "needs params" from the spec. Polkadot's `/ahm-info` is
+  ready to send. Its `bitswap_v1_get` no longer reads "needs params": the spec
+  parses no block from it. MultiversX's two gateway routes and the API's
+  `/auctions` are ready to send. The API's `/auctions/count` reads "not
+  verified" and says why: the public API answers it 400. 295 chains, 253 with
+  an explorer, 206 primaries linking a height.
+
 ## [0.107.7]
 
 ### Changed
