@@ -390,6 +390,11 @@ const REST_HINTS = [
   { m: "/accounts/{address}", d: "Returns account authentication key and sequence number.", only: ["APT", "MOVEMENT"] },
   { m: "/blocks/by_height/{block_height}", d: "Returns the block at the given height.", only: ["APT", "MOVEMENT"] },
   { m: "/estimate_gas_price", d: "Returns the estimated gas price.", only: ["APT", "MOVEMENT"] },
+  { m: "/info", d: "Returns the node's settings: syncing modes, indexer flags and peer id.", only: ["APT", "MOVEMENT"] },
+  // On 2026-12-21 Aptos Labs' mainnet node answered a bare GET 400 naming
+  // `start_version`; Movement's mainnet and testnet nodes answered 404 with it.
+  { m: "/transactions/auxiliary_info", needs: true, d: "Returns each transaction's index in its block — append ?start_version=<version>&limit=10, a version newer than the node's oldest_ledger_version (see /). A bare GET answers 400.", only: ["APT"] },
+  { m: "/transactions/auxiliary_info", unserved: true, d: "Not served — Movement's public nodes answer 404 on this route.", only: ["MOVEMENT"] },
   // EOS (nodeos chain API — every path is POST; only get_info needs no body).
   // `needs` marks the ones whose path is concrete but whose BODY isn't: the
   // path alone can't carry a block number or an account name.
