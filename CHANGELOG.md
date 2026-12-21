@@ -5,6 +5,27 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.2]
+
+### Changed
+
+- **The chain catalogs match lava-specs `05132af`.** The Try it drawer's method
+  lists grow on Aptos, Movement and Kusama Asset Hub:
+  - *Added:* Aptos 5 (`/info`, `/transactions/auxiliary_info`,
+    `/transactions/wait_by_hash/{txn_hash}`, an account's balance of one asset
+    type and its transaction summaries), Movement and its testnet 4 (the same
+    but `wait_by_hash`, which they list already) and Kusama Asset Hub 4 (the
+    `bitswap_unstable_*` names and `state_callRecorded`).
+
+  `/info` is ready to send on Aptos and Movement. On Aptos,
+  `/transactions/auxiliary_info` reads "needs params" and names the query it
+  takes: Aptos Labs' mainnet node answers a bare GET 400 naming
+  `start_version`. On Movement it reads "not verified" and says why: Movement's
+  public nodes answer 404 on the route. The other new Aptos and Movement
+  routes and `state_callRecorded` read "needs params" from the spec, and the
+  `bitswap_unstable_*` names read "not verified", as Polkadot's do. 295 chains,
+  253 with an explorer, 206 primaries linking a height.
+
 ## [0.109.1]
 
 ### Fixed

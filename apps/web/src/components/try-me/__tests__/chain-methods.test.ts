@@ -947,6 +947,44 @@ describe("generated lava-specs catalog", () => {
     }
   });
 
+  it("lists the Aptos node's settings as ready, and not the auxiliary-info route a bare GET cannot read", () => {
+    const aux = (spec: string) =>
+      getInterfaceConfig(spec, "rest", [])?.regular.find((c) => c.params === "/transactions/auxiliary_info");
+    for (const spec of ["APT1", "MOVEMENT", "MOVEMENTT"]) {
+      const rest = getInterfaceConfig(spec, "rest", [])?.regular ?? [];
+      expect(rest.find((c) => c.params === "/info"), spec).toMatchObject({ ready: true });
+      expect(rest.find((c) => c.params === "/info")?.desc, spec).toContain("syncing modes");
+      for (const path of ["/accounts/{address}/balance/{asset_type}", "/accounts/{address}/transaction_summaries"]) {
+        expect(rest.find((c) => c.params === path), `${spec} ${path}`).toMatchObject({ needsInput: true });
+      }
+      expect(aux(spec)?.ready, spec).toBeUndefined();
+      expect(rest.find((c) => c.ready)?.params, spec).toBe("/");
+    }
+    // Aptos Labs' node answers a bare GET 400 naming start_version.
+    expect(aux("APT1")).toMatchObject({ needsInput: true });
+    expect(aux("APT1")?.desc).toContain("?start_version=");
+    // Movement's nodes answer 404 on the route.
+    for (const spec of ["MOVEMENT", "MOVEMENTT"]) {
+      expect(aux(spec)?.desc, spec).toContain("404");
+      expect(aux(spec)?.needsInput, spec).toBeUndefined();
+    }
+    // Arweave serves its own /info; the Aptos description stays off it.
+    const arweaveInfo = getInterfaceConfig("ARWEAVE", "rest", [])?.regular.find((c) => c.params === "/info");
+    expect(arweaveInfo).toMatchObject({ ready: true });
+    expect(arweaveInfo?.desc).toBeUndefined();
+  });
+
+  it("lists Kusama Asset Hub's new JSON-RPC names as the spec gives them", () => {
+    const rpc = getInterfaceConfig("KUSAMAASSETHUB", "jsonrpc", [])?.regular ?? [];
+    expect(rpc.find((c) => c.method === "state_callRecorded")).toMatchObject({ needsInput: true });
+    for (const method of ["bitswap_unstable_get", "bitswap_unstable_stream", "bitswap_unstable_unstream"]) {
+      const cmd = rpc.find((c) => c.method === method);
+      expect(cmd, method).toBeDefined();
+      expect(cmd?.ready, method).toBeUndefined();
+    }
+    expect(rpc.find((c) => c.ready)?.method).toBe("chain_getBlock");
+  });
+
   it("offers no write as ready to send", () => {
     for (const [spec, methods] of [
       ["BERA", ["eth_sendPrivateTransaction", "eth_sendPrivateRawTransaction", "eth_cancelPrivateTransaction", "eth_cancelBundle"]],
