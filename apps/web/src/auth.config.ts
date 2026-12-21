@@ -135,6 +135,12 @@ class RateLimited extends CredentialsSignin {
   code = "rate_limited";
 }
 
+/** The api refused the bot check's token: not a wrong password, so the form
+ *  says so and asks for another try rather than calling the password wrong. */
+class BotCheckRefused extends CredentialsSignin {
+  code = "bot_check";
+}
+
 /** Burn the handoff cookie the moment it has been spent, successfully or not —
  *  a token that survived a failed attempt would be replayed by the next one. */
 async function clearInviteHandoff(): Promise<void> {
@@ -255,6 +261,9 @@ providers.push(
       /** "1" when the challenge is the one a Google or GitHub sign-in parked in
        *  the handoff cookie, rather than one the form holds. */
       handoff: { label: "Handoff", type: "text" },
+      /** The bot check's token for the password path, where the deployment
+       *  has the check on. The api verifies it; this only carries it. */
+      turnstileToken: { label: "Bot check", type: "text" },
     },
     // The second argument is the browser's own request to
     // /api/auth/callback/credentials — the only place in this flow that can see
@@ -295,7 +304,14 @@ providers.push(
 
       const forwarded = forwardedClientHeaders(request?.headers ?? null);
       const url = secondStep ? `${apiBase}/auth/2fa/verify` : `${apiBase}/auth/sign-in`;
-      const payload = secondStep ? { challenge, code } : { email, password };
+      const turnstileToken = credentials?.turnstileToken;
+      const payload = secondStep
+        ? { challenge, code }
+        : {
+            email,
+            password,
+            ...(typeof turnstileToken === "string" && turnstileToken ? { turnstileToken } : {}),
+          };
 
       try {
         const res = await fetch(url, {
@@ -305,6 +321,8 @@ providers.push(
         });
         if (res.status === 423) throw new AccountLocked();
         if (res.status === 429) throw new RateLimited();
+        // Only the password path takes a token, and a 403 there is the check.
+        if (res.status === 403 && !secondStep) throw new BotCheckRefused();
         if (!res.ok) return null;
         const body = (await res.json()) as SignInResponse;
         // No session id ⇒ the api answered `twoFactorRequired`. Nothing to mint.
@@ -318,7 +336,13 @@ providers.push(
           sessionId: body.sessionId,
         };
       } catch (err) {
-        if (err instanceof AccountLocked || err instanceof RateLimited) throw err;
+        if (
+          err instanceof AccountLocked ||
+          err instanceof RateLimited ||
+          err instanceof BotCheckRefused
+        ) {
+          throw err;
+        }
         return null;
       }
     },

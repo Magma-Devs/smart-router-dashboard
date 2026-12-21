@@ -4,8 +4,17 @@ import { useRef, useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { TOTP_DIGITS } from "@sr/shared";
 import { apiUrl } from "@/lib/api-client";
+import {
+  BOT_CHECK_MISSING,
+  BOT_CHECK_PENDING,
+  BOT_CHECK_REFUSED,
+  BOT_CHECK_WAITING,
+  BotCheckTokens,
+  takeBotCheckToken,
+} from "@/lib/bot-check-tokens";
 import { HOME_PATH } from "@/lib/home-path";
 import { AuthHeader, AuthScreen } from "./auth-screen";
+import { BotCheck } from "./bot-check";
 import { emailProblem, hasErrors } from "./field-checks";
 import { Field, FormError } from "./form-fields";
 import { enabledProviders, type ProviderFlags } from "./oauth-providers";
@@ -37,6 +46,12 @@ export const LOCKED = "Too many failed attempts. Try again in 15 minutes, or res
  *
  * Nothing sensitive is held here. The challenge is single-use, dies in five
  * minutes, and is worthless without a code from the phone.
+ *
+ * **The bot check**, where the deployment has it on (`turnstileSiteKey`): the
+ * password step sends a token from the widget, and the api refuses the step
+ * without one. A token is good for one call, so the Auth.js call that follows
+ * for an account with no authenticator takes a second one. The code step sends
+ * none: its challenge is what a passed password step returned.
  */
 
 type Stage =
@@ -61,8 +76,12 @@ export function LoginForm({
   providers,
   pendingCode,
   notice,
+  turnstileSiteKey,
 }: {
   providers: ProviderFlags;
+  /** The bot check's site key, from the api's bootstrap answer; null or absent
+   *  where the deployment has no bot check. */
+  turnstileSiteKey?: string | null;
   /** Back from a Google or GitHub sign-in whose account has an authenticator. */
   pendingCode?: { email: string; provider: "google" | "github" };
   /** Why the browser was sent here (`lib/sign-in-notice.ts`), shown above the
@@ -81,6 +100,7 @@ export function LoginForm({
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
+  const [botTokens] = useState(() => new BotCheckTokens());
   const providerBadges = enabledProviders(providers);
 
   /** One message for every way either step can fail. The ticket: "a wrong code
@@ -113,14 +133,37 @@ export function LoginForm({
     setBusy(true);
     setError(null);
     try {
+      // With the bot check on, each call that tests the password carries a
+      // token of its own. Null: the person has not finished the check.
+      const waiting = () => setError(BOT_CHECK_WAITING);
+      const botToken = await takeBotCheckToken(botTokens, turnstileSiteKey, waiting);
+      if (botToken === null) {
+        setError(BOT_CHECK_PENDING);
+        setBusy(false);
+        return;
+      }
+      setError(null);
       const base = await apiUrl();
       const res = await fetch(`${base}/auth/sign-in`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, probe: true }),
+        body: JSON.stringify({
+          email,
+          password,
+          probe: true,
+          ...(botToken ? { turnstileToken: botToken } : {}),
+        }),
       });
       if (res.status === 423) {
         setError(LOCKED);
+        setBusy(false);
+        return;
+      }
+      if (res.status === 403) {
+        // The bot check, never the password: the api answers a wrong password
+        // with 401. No widget on this page means the page is older than the
+        // switch.
+        setError(turnstileSiteKey ? BOT_CHECK_REFUSED : BOT_CHECK_MISSING);
         setBusy(false);
         return;
       }
@@ -140,10 +183,23 @@ export function LoginForm({
       }
 
       // No authenticator on this account — the api opened a session, so hand
-      // the same credentials to Auth.js, which mints the token from it.
-      const res2 = await signIn("credentials", { email, password, redirect: false });
+      // the same credentials to Auth.js, which mints the token from it. That
+      // is a second password check, so it takes a second bot-check token.
+      const botToken2 = await takeBotCheckToken(botTokens, turnstileSiteKey, waiting);
+      if (botToken2 === null) {
+        setError(BOT_CHECK_PENDING);
+        setBusy(false);
+        return;
+      }
+      setError(null);
+      const res2 = await signIn("credentials", {
+        email,
+        password,
+        ...(botToken2 ? { turnstileToken: botToken2 } : {}),
+        redirect: false,
+      });
       if (res2?.error) {
-        setError(GENERIC);
+        setError(res2.code === "bot_check" ? BOT_CHECK_REFUSED : GENERIC);
         setBusy(false);
         return;
       }
@@ -219,6 +275,10 @@ export function LoginForm({
               onChange={(e) => setPassword(e.target.value)}
               error={fieldErrors.password}
             />
+
+            {turnstileSiteKey && (
+              <BotCheck siteKey={turnstileSiteKey} action="sign_in" tokens={botTokens} />
+            )}
 
             <FormError message={error} />
 

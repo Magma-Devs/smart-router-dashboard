@@ -74,7 +74,8 @@ describe("GET /auth/bootstrap", () => {
     app = await buildSetupApp("onprem");
     const res = await bootstrap();
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ needsSetup: true, mode: "onprem" });
+    // No bot check is configured here, so there is no site key to hand out.
+    expect(res.json()).toEqual({ needsSetup: true, mode: "onprem", turnstileSiteKey: null });
   });
 
   it("stops asking once an admin exists", async () => {

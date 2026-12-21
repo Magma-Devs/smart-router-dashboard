@@ -192,3 +192,55 @@ describe("the join page", () => {
     expect(html(createElement(InviteDead))).not.toMatch(/[–—]/);
   });
 });
+
+describe("the bot check", () => {
+  const withKey = { turnstileSiteKey: "0xSITE" };
+  /** Each form that sends a password check or asks for a reset, and the form
+   *  its token is minted for. */
+  const checked: Array<[string, string, (props: { turnstileSiteKey?: string | null }) => string]> = [
+    ["sign-in", "sign_in", (p) => html(createElement(LoginForm, { providers: noProviders, ...p }))],
+    ["forgot password", "password_forgot", (p) => html(createElement(ForgotForm, p))],
+    ["setup", "sign_in", (p) => html(createElement(SetupForm, { mode: "onprem", ...p }))],
+    [
+      "join",
+      "sign_in",
+      (p) =>
+        html(
+          createElement(InviteForm, {
+            token: "tok",
+            email: "dana@example.com",
+            role: "approver",
+            providers: noProviders,
+            ...p,
+          }),
+        ),
+    ],
+  ];
+
+  it.each(checked)("%s holds a place for the widget when the deployment has a site key", (_name, action, render) => {
+    expect(render(withKey)).toContain(`data-bot-check="${action}"`);
+  });
+
+  it.each(checked)("%s shows no widget without one", (_name, _action, render) => {
+    expect(render({})).not.toContain("data-bot-check");
+    expect(render({ turnstileSiteKey: null })).not.toContain("data-bot-check");
+  });
+
+  it("is not on the code step, whose challenge a passed password step returned", () => {
+    const markup = html(
+      createElement(LoginForm, {
+        providers: noProviders,
+        pendingCode: { email: "dana@example.com", provider: "google" },
+        ...withKey,
+      }),
+    );
+    expect(markup).not.toContain("data-bot-check");
+  });
+
+  it("is not on the form behind a reset link", () => {
+    const markup = html(
+      createElement(ResetForm, { token: "tok", email: "dana@example.com", managed: true }),
+    );
+    expect(markup).not.toContain("data-bot-check");
+  });
+});

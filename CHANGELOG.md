@@ -5,6 +5,37 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.0]
+
+### Added
+
+- **A bot check on sign-in and the reset request: Cloudflare Turnstile**
+  (MAG-6499). Off by default. With `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY` on the api (the two keys of one Turnstile widget, both
+  or neither), the sign-in, forgot-password, setup and invitation forms show
+  the widget, and the api refuses a password check (`POST /auth/sign-in`) or a
+  reset request (`POST /auth/password/forgot`) without a token Cloudflare
+  vouches for: `403` with `code: "bot_check_failed"`.
+  - The check runs before the request costs anything: before the address's
+    attempt is counted, before bcrypt and before a reset is issued.
+  - A token is good once, for one form, on one host. The form takes a second
+    token for the Auth.js call of a sign-in with no authenticator; a call the
+    web tier vouches for is checked like any other. A token minted for the
+    other form, or on a host other than `PUBLIC_WEB_ORIGIN`'s, is refused.
+  - The code step and the routes behind an invitation, reset or setup token
+    take no token.
+  - The forms read the site key from `GET /auth/bootstrap`
+    (`turnstileSiteKey`), so a form shows the widget exactly when the api asks
+    for a token. Cloudflare's script loads only on a page that renders it.
+  - When Cloudflare cannot be asked (no answer in 5 seconds, a 5xx, its own
+    `internal-error`, or a rejected secret) the request goes through and the
+    api logs `bot_check_unavailable` at `error`. Every other answer that is
+    not a pass is a refusal.
+  - A deployment that sets neither key signs in as before, with no widget and
+    no call to Cloudflare.
+
+  See [`docs/AUTH.md`](docs/AUTH.md#bot-check-cloudflare-turnstile).
+
 ## [0.108.1]
 
 ### Fixed

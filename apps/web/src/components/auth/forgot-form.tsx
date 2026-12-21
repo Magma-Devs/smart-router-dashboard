@@ -3,7 +3,16 @@
 import { useState, type FormEvent } from "react";
 import { RESET_TTL_MS } from "@sr/shared";
 import { apiUrl } from "@/lib/api-client";
+import {
+  BOT_CHECK_MISSING,
+  BOT_CHECK_PENDING,
+  BOT_CHECK_REFUSED,
+  BOT_CHECK_WAITING,
+  BotCheckTokens,
+  takeBotCheckToken,
+} from "@/lib/bot-check-tokens";
 import { AuthScreen } from "./auth-screen";
+import { BotCheck } from "./bot-check";
 import { emailProblem } from "./field-checks";
 import { Field, FormError } from "./form-fields";
 
@@ -19,13 +28,17 @@ import { Field, FormError } from "./form-fields";
  * That is also why there is no "check your spam folder" flourish and no count
  * of attempts. The api answers before it looks the address up, so how long it
  * takes says nothing either.
+ *
+ * Where the deployment has the bot check on (`turnstileSiteKey`), the request
+ * carries a token from the widget and the api sends nothing without one.
  */
 /** Self-serve reset only exists on managed, so its lifetime is managed's. */
 const RESET_HOURS = Math.round(RESET_TTL_MS.managed / 3_600_000);
 const RESET_EXPIRY = RESET_HOURS === 1 ? "an hour" : `${RESET_HOURS} hours`;
 
-export function ForgotForm() {
+export function ForgotForm({ turnstileSiteKey }: { turnstileSiteKey?: string | null }) {
   const [email, setEmail] = useState("");
+  const [botTokens] = useState(() => new BotCheckTokens());
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,12 +52,27 @@ export function ForgotForm() {
     setBusy(true);
     setError(null);
     try {
+      // Null: the bot check is on the page and the person has not finished it.
+      const botToken = await takeBotCheckToken(botTokens, turnstileSiteKey, () =>
+        setError(BOT_CHECK_WAITING),
+      );
+      if (botToken === null) {
+        setError(BOT_CHECK_PENDING);
+        setBusy(false);
+        return;
+      }
+      setError(null);
       const base = await apiUrl();
       const res = await fetch(`${base}/auth/password/forgot`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, ...(botToken ? { turnstileToken: botToken } : {}) }),
       });
+      if (res.status === 403) {
+        setError(turnstileSiteKey ? BOT_CHECK_REFUSED : BOT_CHECK_MISSING);
+        setBusy(false);
+        return;
+      }
       if (res.status === 404) {
         // On-prem the route does not exist, because there is nowhere to send
         // anything. Say so rather than claiming an email is on its way.
@@ -108,6 +136,10 @@ export function ForgotForm() {
               placeholder="you@yourcompany.com"
               error={emailError}
             />
+
+            {turnstileSiteKey && (
+              <BotCheck siteKey={turnstileSiteKey} action="password_forgot" tokens={botTokens} />
+            )}
 
             <FormError message={error} />
 

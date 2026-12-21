@@ -3,11 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { signIn, signOut } from "next-auth/react";
 import { apiUrl } from "@/lib/api-client";
+import { BOT_CHECK_WAITING, BotCheckTokens, takeBotCheckToken } from "@/lib/bot-check-tokens";
 import { HOME_PATH } from "@/lib/home-path";
 import { BusyButton } from "@/components/gateway/BusyButton";
 import { ROLE_DESCRIPTIONS, type Role } from "@sr/shared";
 import { RoleBadge } from "@/components/team/bits";
 import { AuthHeader, AuthScreen } from "./auth-screen";
+import { BotCheck } from "./bot-check";
 import { hasErrors, newPasswordErrors } from "./field-checks";
 import { Field, FormError, NewPasswordFields } from "./form-fields";
 import { enabledProviders, type ProviderFlags } from "./oauth-providers";
@@ -35,14 +37,20 @@ export function InviteForm({
   role,
   providers,
   handoffError,
+  turnstileSiteKey,
 }: {
   token: string;
   email: string;
   role: Role;
   providers: ProviderFlags;
   handoffError?: string;
+  /** The bot check's site key, where the deployment has one: the sign-in that
+   *  follows a password redemption is a password check, and carries a token.
+   *  The redemption itself takes none — the link is what admits it. */
+  turnstileSiteKey?: string | null;
 }) {
   const providerBadges = enabledProviders(providers);
+  const [botTokens] = useState(() => new BotCheckTokens());
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -114,7 +122,20 @@ export function InviteForm({
       // `busy` stays set from here on, through the page load the redirect
       // starts — an idle button in that gap reads as a request that was lost.
       setBusyLabel("Signing in…");
-      const signedIn = await signIn("credentials", { email, password, redirect: false });
+      // No token in time: the login page is where the check is finished.
+      const botToken = await takeBotCheckToken(botTokens, turnstileSiteKey, () =>
+        setError(BOT_CHECK_WAITING),
+      );
+      if (botToken === null) {
+        window.location.href = "/login";
+        return;
+      }
+      const signedIn = await signIn("credentials", {
+        email,
+        password,
+        ...(botToken ? { turnstileToken: botToken } : {}),
+        redirect: false,
+      });
       window.location.href = signedIn?.error ? "/login" : HOME_PATH;
     } catch {
       setError("Could not reach the dashboard API.");
@@ -214,6 +235,10 @@ export function InviteForm({
             errors={fieldErrors}
             readOnly={busy}
           />
+
+          {turnstileSiteKey && (
+            <BotCheck siteKey={turnstileSiteKey} action="sign_in" tokens={botTokens} />
+          )}
 
           <FormError message={error} />
 

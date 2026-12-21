@@ -3,7 +3,7 @@ import { HOME_PATH } from "@/lib/home-path";
 import { auth } from "@/auth";
 import { oauthProviderFlags } from "@/auth.config";
 import { InviteDead, InviteForm, InviteSignedIn } from "@/components/auth/invite-form";
-import { previewInvitation } from "@/lib/bootstrap";
+import { fetchBootstrap, previewInvitation } from "@/lib/bootstrap";
 
 export const metadata = {
   title: "Join · Smart Router Dashboard",
@@ -52,6 +52,8 @@ export default async function InvitePage({
       role={invite.role}
       providers={oauthProviderFlags}
       handoffError={error}
+      // The bot check's site key, where the deployment has one.
+      turnstileSiteKey={(await fetchBootstrap())?.turnstileSiteKey ?? null}
     />
   );
 }

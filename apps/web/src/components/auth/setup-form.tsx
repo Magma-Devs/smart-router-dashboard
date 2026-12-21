@@ -3,9 +3,11 @@
 import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { apiUrl } from "@/lib/api-client";
+import { BOT_CHECK_WAITING, BotCheckTokens, takeBotCheckToken } from "@/lib/bot-check-tokens";
 import { HOME_PATH } from "@/lib/home-path";
 import { BusyButton } from "@/components/gateway/BusyButton";
 import { AuthHeader, AuthScreen } from "./auth-screen";
+import { BotCheck } from "./bot-check";
 import { emailProblem, hasErrors, newPasswordErrors } from "./field-checks";
 import { Field, FormError, NewPasswordFields } from "./form-fields";
 
@@ -16,7 +18,16 @@ import { Field, FormError, NewPasswordFields } from "./form-fields";
  * between `helm install` and the operator sitting down becomes the admin — and
  * that gap can be overnight.
  */
-export function SetupForm({ mode }: { mode: "managed" | "onprem" }) {
+export function SetupForm({
+  mode,
+  turnstileSiteKey,
+}: {
+  mode: "managed" | "onprem";
+  /** The bot check's site key, where the deployment has one: the sign-in that
+   *  follows the setup is a password check, and carries a token. */
+  turnstileSiteKey?: string | null;
+}) {
+  const [botTokens] = useState(() => new BotCheckTokens());
   const [token, setToken] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -72,7 +83,20 @@ export function SetupForm({ mode }: { mode: "managed" | "onprem" }) {
       // leaving this page, and an idle button in the meantime reads as a
       // request that was lost.
       setBusyLabel("Signing in…");
-      const signedIn = await signIn("credentials", { email, password, redirect: false });
+      // No token in time: the login page is where the check is finished.
+      const botToken = await takeBotCheckToken(botTokens, turnstileSiteKey, () =>
+        setError(BOT_CHECK_WAITING),
+      );
+      if (botToken === null) {
+        window.location.href = "/login";
+        return;
+      }
+      const signedIn = await signIn("credentials", {
+        email,
+        password,
+        ...(botToken ? { turnstileToken: botToken } : {}),
+        redirect: false,
+      });
       if (signedIn?.error) {
         window.location.href = "/login";
         return;
@@ -145,6 +169,10 @@ export function SetupForm({ mode }: { mode: "managed" | "onprem" }) {
             errors={fieldErrors}
             readOnly={busy}
           />
+
+          {turnstileSiteKey && (
+            <BotCheck siteKey={turnstileSiteKey} action="sign_in" tokens={botTokens} />
+          )}
 
           <FormError message={error} />
 

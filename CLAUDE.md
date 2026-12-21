@@ -23,6 +23,8 @@ Everything lives at the repo root — `apps/`, `packages/`, `docker-compose*.yml
 > that row — so revoking a session or demoting someone takes effect on the
 > request in flight, not at their next sign-in. With `AUTH_MODE=enabled` everyone also sets up an authenticator app — see
 > [`docs/TWO-FACTOR.md`](docs/TWO-FACTOR.md), which needs `TOTP_ENCRYPTION_KEY`.
+> A bot check on sign-in and the reset request (Cloudflare Turnstile) is on
+> only with `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` on the api.
 > See [`docs/AUTH.md`](docs/AUTH.md).
 
 ## Quick start
