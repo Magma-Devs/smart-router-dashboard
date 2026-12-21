@@ -54,17 +54,10 @@ FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e2
 FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime-files
 ARG TARGETARCH
 COPY --from=runtime-alpine / /runtime/
-# busybox is pinned per architecture: Alpine's v3.25 repository carries
-# 1.38.0-r13 for x86_64 and 1.38.0-r9 for aarch64. `.trivyignore.yaml` holds
-# the image scan's dated exception for the aarch64 release.
-RUN case "$TARGETARCH" in \
-      amd64) apk_arch=x86_64 busybox=1.38.0-r13 ;; \
-      arm64) apk_arch=aarch64 busybox=1.38.0-r9 ;; \
-      *) exit 1 ;; \
-    esac && \
+RUN case "$TARGETARCH" in amd64) apk_arch=x86_64 ;; arm64) apk_arch=aarch64 ;; *) exit 1 ;; esac && \
     apk --root /runtime --arch "$apk_arch" --no-scripts add --no-cache \
       libgcc=15.2.0-r9 libstdc++=15.2.0-r9 libatomic=15.2.0-r9 zlib=1.4-r0 \
-      "busybox=$busybox" "busybox-binsh=$busybox" "ssl_client=$busybox" \
+      busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ssl_client=1.38.0-r13 \
       libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 && \
     mkdir -p /runtime/home/node && chown 1000:1000 /runtime/home/node
 

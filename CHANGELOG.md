@@ -5,6 +5,17 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.1]
+
+### Fixed
+
+- **The linux/arm64 images ship busybox 1.38.0-r13 too (MAG-6496).** Alpine's
+  v3.25 repository now has 1.38.0-r13 of busybox, busybox-binsh and
+  ssl_client for aarch64 as well as x86_64, so the runtime stage of both
+  Dockerfiles pins the one release on both architectures again. The scan's
+  exception for CVE-2026-124747 at 1.38.0-r9 is gone; `.trivyignore.yaml`
+  lists no exception.
+
 ## [0.109.0]
 
 ### Added
