@@ -5,6 +5,16 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.4]
+
+### Changed
+
+- **`/chain-resync` opens no ticket** (MAG-6573). A resync works on a
+  `chore/resync-chain-catalogs-<what>` branch, and its pull request carries no
+  `#Closes` or `Jira ticket:` line; every other pull request still opens a MAG
+  ticket first. The icon contact sheet goes into the pull request body with
+  `gh --attach`, not on an assets branch.
+
 ## [0.109.3]
 
 ### Added
