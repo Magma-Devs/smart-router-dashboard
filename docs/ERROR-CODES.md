@@ -2,8 +2,10 @@
 
 `packages/shared/src/constants/error-codes.ts` holds every error code Smart Router v1.6.0
 knows: the 133 codes in its registry (smart-router `protocol/common/error_codes.go`) plus
-`UNKNOWN_ERROR`, the code it gives an error no rule matched. Each code carries what the
-Errors page needs to say about it.
+`UNKNOWN_ERROR`, the code it gives an error no rule matched. It also holds two Bitcoin codes
+that v1.7.2 added: `CHAIN_BITCOIN_DESERIALIZATION_ERROR` (3347, bitcoind's -22) and
+`CHAIN_BITCOIN_TYPE_ERROR` (3348, bitcoind's -3). Each code carries what the Errors page needs
+to say about it.
 
 | Field | What it is |
 | --- | --- |
