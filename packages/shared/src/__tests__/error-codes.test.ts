@@ -17,9 +17,10 @@ const RANGES: ReadonlyArray<readonly [prefix: string, lo: number, hi: number]> =
 ];
 
 describe("router error codes", () => {
-  it("covers every code smart-router v1.6.0 registers, plus UNKNOWN_ERROR", () => {
-    // 133 registered codes + UNKNOWN_ERROR. A new router code changes this on purpose.
-    expect(all).toHaveLength(134);
+  it("covers every code smart-router v1.6.0 registers, the two Bitcoin codes v1.7.2 added, and UNKNOWN_ERROR", () => {
+    // v1.6.0's 133 registered codes + CHAIN_BITCOIN_DESERIALIZATION_ERROR and
+    // CHAIN_BITCOIN_TYPE_ERROR + UNKNOWN_ERROR. A new router code changes this on purpose.
+    expect(all).toHaveLength(136);
     expect(ROUTER_ERROR_CODES.UNKNOWN_ERROR?.code).toBe(0);
   });
 

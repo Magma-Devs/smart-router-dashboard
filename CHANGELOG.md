@@ -5,6 +5,16 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.3]
+
+### Added
+
+- **Two more router error codes on the Errors page** (MAG-5674):
+  `CHAIN_BITCOIN_DESERIALIZATION_ERROR` (3347), raw data a request sent that the node
+  could not decode, and `CHAIN_BITCOIN_TYPE_ERROR` (3348), a parameter of a JSON type the
+  node does not take. Smart Router v1.7.2 added both; before this, an opened row showed
+  their names with no source and no meaning.
+
 ## [0.109.2]
 
 ### Changed

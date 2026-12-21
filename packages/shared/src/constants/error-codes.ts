@@ -3,6 +3,8 @@
  *
  * The router names each failure with a code from its registry (smart-router
  * `protocol/common/error_codes.go`: 133 codes, plus `UNKNOWN_ERROR` when no rule matched).
+ * Two codes v1.7.2 added are here too: `CHAIN_BITCOIN_DESERIALIZATION_ERROR` and
+ * `CHAIN_BITCOIN_TYPE_ERROR`.
  * This table gives each code what the Errors page needs to say about it:
  *
  * - `source`: where the error comes from. The request, the chain, a provider, the router,
@@ -1076,6 +1078,23 @@ const ENTRIES: Record<string, Entry> = {
     meaning:
       "The node's own wallet can't fund this wallet call. It says nothing about the client's balance.",
     action: "Build and sign the transaction in the client, then send it with sendrawtransaction.",
+  },
+  CHAIN_BITCOIN_DESERIALIZATION_ERROR: {
+    code: 3347,
+    source: "request",
+    routerRetries: false,
+    mayHaveGoneThrough: false,
+    meaning: "The node couldn't decode the raw transaction, block or PSBT the request sent.",
+    action: "Check that the raw data is complete and correctly encoded.",
+  },
+  CHAIN_BITCOIN_TYPE_ERROR: {
+    code: 3348,
+    source: "unclear",
+    routerRetries: true,
+    mayHaveGoneThrough: false,
+    meaning:
+      "A parameter has a JSON type this node doesn't take. Node versions differ on some types.",
+    action: "Check each parameter's type against the method's documentation.",
   },
   CHAIN_NEAR_UNKNOWN_BLOCK: {
     code: 3360,
