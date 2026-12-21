@@ -477,25 +477,28 @@ describe("the history read at the start", () => {
     expect(recordedReadsPolicy()).toEqual({ from: "3h", available: true, historySeconds: 5_190_000 });
   });
 
-  it("stands for a first request that comes later, however old it is: a newer one is read without holding the request", async () => {
+  it("stands for a first request that comes later, however old it is: the next probe reads a newer one, and no request waits for it", async () => {
     vi.stubEnv("METRICS_RECORDED_HISTORY_MS", "1");
+    vi.stubEnv("METRICS_RECORDED_PROBE_MS", "300");
     // config is read at import time; the env only reaches a fresh module graph.
     vi.resetModules();
     const { buildApp: build } = await import("../app.js");
     const { recordedReadsPolicy: policy } = await import("@sr/shared");
-    const sent = store(DEEP);
+    const state: StoreState = { ...DEEP };
+    const sent = store(state);
     app = await build();
     await listen();
     await vi.waitFor(() => expect(sent.filter(isHistory)).toHaveLength(4));
     await new Promise((later) => setTimeout(later, 20));
-    const release = hold(isHistory);
+    state.far = 5_250_000;
     const res = await get("/api/metrics/dashboard-summary?window=30d");
     expect(res.statusCode).toBe(200);
     expect(policy()).toEqual({ from: "3h", available: true, historySeconds: 5_190_000 });
     expect(sent.some((q) => !isProbe(q) && q.includes(RECORDED.requests))).toBe(true);
-    // The newer reading is under way, not skipped.
-    expect(sent.filter(isHistory)).toHaveLength(8);
-    release();
+    // The page's reads reach the store without the history beside them.
+    expect(sent.filter(isHistory)).toHaveLength(4);
+    await vi.waitFor(() => expect(sent.filter(isHistory).length).toBeGreaterThanOrEqual(8), { timeout: 3000, interval: 5 });
+    await vi.waitFor(() => expect(policy().historySeconds).toBe(5_250_000), { timeout: 3000, interval: 5 });
   });
 
   it("that the store does not answer, or that finds no sample, is read again by the first request, which waits for it", async () => {

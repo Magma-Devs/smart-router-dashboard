@@ -119,7 +119,10 @@ is: it starts the probe and does not wait, the default 30-minute page and the
 topbar included. The history is the slow part, seconds on a store that holds
 60 days of it, so the api also reads it once as it starts to listen; listening
 and readiness do not wait for that read. A history reading older than the hour
-stands while a newer one is read, and no request waits for the newer one.
+stands while a newer one is read, and no request waits for the newer one. The
+probe a page's first request starts leaves that newer read to the next probe,
+a minute later: the store queues the tenant's other reads behind the history,
+and the page's own reads would wait there.
 
 What the answer decides:
 

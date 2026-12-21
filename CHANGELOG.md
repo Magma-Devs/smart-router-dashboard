@@ -5,6 +5,17 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.108.1]
+
+### Fixed
+
+- **The first page opened more than an hour after the api starts no longer
+  queues behind the history read** (MAG-6532). The probe that page's first
+  request starts leaves the newer 60-day history reading to the next probe,
+  a minute later; the older reading stands for the page, as before. The store
+  queues a tenant's reads behind those four reads, so the page's own reads
+  waited behind them.
+
 ## [0.108.0]
 
 ### Changed
