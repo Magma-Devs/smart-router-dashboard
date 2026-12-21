@@ -31,12 +31,14 @@ Whatever the lines say, §1 and §8 always apply.
 
 ## 1. Set up (always)
 
-1. **Ticket, then branch.** Open a MAG ticket in the current sprint first; the
-   branch is its key, lowercase (`mag-3488`).
+1. **A branch, no ticket.** A resync opens no MAG ticket; every other pull
+   request in this repository still opens one first. The branch is
+   `chore/resync-chain-catalogs-<what>`, `<what>` naming the chains it moves
+   (`chore/resync-chain-catalogs-aptos-kusama-movement`).
 2. **Work in a worktree off `origin/main`**, never in a shared checkout:
    ```bash
    git fetch origin && git worktree add <scratch>/wt-resync origin/main --detach
-   cd <scratch>/wt-resync && git checkout -b mag-XXXX
+   cd <scratch>/wt-resync && git checkout -b chore/resync-chain-catalogs-<what>
    pnpm install --offline --frozen-lockfile && pnpm -r --filter "./packages/**" build
    ```
    Node 26 (`nvm use`, from `.nvmrc`). Tests read `packages/*/dist`, hence the build.
@@ -239,19 +241,19 @@ Read the attribution line under the per-spec counts:
    commit `chore(release): X.Y.Z`.
 3. **Gate locally before pushing**: `pnpm typecheck && pnpm test && pnpm lint`
    (lint fails on errors only; warnings are the baseline).
-4. **Push and open the PR** with `--head mag-XXXX --base main`. Body: the
-   gate run link, what arrived, an explorer table (chain / host / shape /
-   how verified), what was accepted as a gap and why, side effects of a
-   `--refresh`, the icon contact sheet (push the PNG to a `mag-XXXX-assets`
-   branch and embed its raw URL — the repo is public), and the two ticket
-   lines:
-   ```
-   #Closes MAG-XXXX
-
-   Jira ticket: MAG-XXXX
-   ```
-5. Comment on the ticket with the PR URL and branch. Expect a fast merge —
-   do everything above *before* opening, not after.
+4. **Push and open the PR** with `--head chore/resync-chain-catalogs-<what>
+   --base main`. Body: the gate run link, what arrived, an explorer table
+   (chain / host / shape / how verified), what was accepted as a gap and why,
+   side effects of a `--refresh`, and the icon contact sheet. The body
+   carries no `#Closes` or `Jira ticket:` line. The sheet goes in with gh's
+   `--attach` (gh 2.104 or later), never on a branch or in a commit: write
+   the body to `/tmp/pr-body.md` beside the sheet, reference it there as
+   `![icons](./icons-sheet.png)` (gh reads a body file's paths from its own
+   directory), and run
+   `gh pr create … --body-file /tmp/pr-body.md --attach /tmp/icons-sheet.png`.
+   gh uploads the PNG and rewrites the reference to its `user-attachments`
+   URL; `gh pr edit <n> --body-file … --attach …` does the same later.
+5. Expect a fast merge — do everything above *before* opening, not after.
 
 ## 9. Docs-site follow-up (Magma-Devs/docs)
 
