@@ -55,7 +55,7 @@ export function HeroPanel({ tw, spec }: { tw: MetricWindow; spec?: string | null
   const refreshing = isLoading && !!data;
 
   const retries = data?.retriesRecovered.value ?? null;   // count (null until family fires)
-  const cachePct = data?.cacheOffloadPct.value ?? null;   // ratio 0..1 (null until family fires)
+  const cachePct = data?.cacheOffloadPct.value ?? null;   // ratio 0..1 (null with no lookup to count)
   const reqServed = data?.requestsServed.value ?? null;
   const stale = data?.staleCaught.value ?? null;
   // Once a minute: the count moves slowly, and without recorded counts it
@@ -100,7 +100,11 @@ export function HeroPanel({ tw, spec }: { tw: MetricWindow; spec?: string | null
       sub: <>&nbsp;</> },
     { key: "cache", label: "Answered from cache", tipKey: "cacheOffload",
       value: cachePct != null ? `${Math.round(cachePct * 100)}%` : "—", color: cachePct != null ? "#38bdf8" : "var(--text-4)",
-      sub: cachePct != null ? "of reads" : "cache not enabled on this build" },
+      // The router has no cache series until its first lookup, so their absence
+      // does not tell a cache that is off from one nothing has asked yet.
+      sub: cachePct != null ? "of reads"
+        : data?.emitted.cache ? "no cache lookups in this window"
+        : "cache off, or not used yet" },
   ];
 
   return (
@@ -118,8 +122,8 @@ export function HeroPanel({ tw, spec }: { tw: MetricWindow; spec?: string | null
             <div className="gw-tnum" style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.05, color: c.color, marginTop: 7 }}>
               {ghost ? <SkelValue h={25} w={104} /> : c.value}
             </div>
-            {/* The sub-line is a CLAIM about the deployment ("cache not enabled
-                on this build"). It must not be made before the answer is in -
+            {/* The sub-line is a CLAIM about the deployment ("cache off, or
+                not used yet"). It must not be made before the answer is in -
                 until then it's a ghost, not a sentence. */}
             <div style={{ fontSize: 11, color: "var(--text-4)", marginTop: 6, minHeight: "1.5em", lineHeight: 1.45 }}>
               {ghost ? <SkelLine w={176} /> : c.sub}

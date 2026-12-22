@@ -127,6 +127,36 @@ describe("window change on the Metrics page", () => {
   });
 });
 
+describe("the Answered from cache card", () => {
+  const card = (cacheOffloadPct: HeroSummary["cacheOffloadPct"], cache: boolean) => {
+    fixture.answer = (p) => p.includes("dashboard-summary")
+      ? { data: { ...summary, cacheOffloadPct, emitted: { retries: true, cache } }, isLoading: false, isValidating: false }
+      : { data: { available: true, value: 3 }, isLoading: false, isValidating: false };
+    const html = renderToStaticMarkup(createElement(HeroPanel, { tw: "1h" }));
+    return html.slice(html.indexOf("Answered from cache"));
+  };
+  const none = { value: null, prior: null };
+
+  it("shows the share, a cold cache's 0% included", () => {
+    expect(card(kpi(0.4), true)).toContain("40%");
+    const cold = card(kpi(0), true);
+    expect(cold).toContain(">0%<");
+    expect(cold).toContain("of reads");
+  });
+
+  it("says the window had no lookups when the router has a cache", () => {
+    const html = card(none, true);
+    expect(html).toContain("no cache lookups in this window");
+    expect(html).not.toContain("cache off");
+  });
+
+  it("does not claim the cache is off when the router has no cache series", () => {
+    const html = card(none, false);
+    expect(html).toContain("cache off, or not used yet");
+    expect(html).not.toContain("in this window");
+  });
+});
+
 describe("log rows", () => {
   it("dates every row, today's included", () => {
     const now = new Date();

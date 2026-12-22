@@ -17,6 +17,7 @@ import {
   qAvailability,
   qAvailabilitySeriesExpr,
   qBackupShareExpr,
+  qCacheOffload,
   qClassifiedErrorsBy,
   qClientRequestsBy,
   qClientRequestsFromBirth,
@@ -448,6 +449,18 @@ describe("the retry counts under the policy", () => {
     expect(qRetriesTotal("recovered", "1d")).toContain(RECORDED.retriesRecovered);
     withReadings([RECORDED.retriesRecovered], 172_800);
     expect(qRetriesTotal("recovered", "1d", undefined, "86400s")).toBe(`sum(sum by (spec, method) (sum_over_time(${RECORDED.retriesRecovered}[86400s] offset 86400s)))`);
+  });
+
+  it("the cache hit rate is hits on either tier over the primary's lookups, and 0 with no hits series", () => {
+    withReadings([RECORDED.cacheSuccess, RECORDED.cacheRequests], 2_592_000);
+    expect(qCacheOffload("6h", "ETH1")).toBe(
+      `(sum(sum_over_time(${RECORDED.cacheSuccess}{spec="ETH1"}[21600s])) or vector(0)) / sum(sum_over_time(${RECORDED.cacheRequests}{spec="ETH1",cache_tier="primary"}[21600s]))`,
+    );
+    // Either series without its reading sends both sides to the counters.
+    withReadings([RECORDED.cacheRequests], 2_592_000);
+    expect(qCacheOffload("6h", "ETH1")).toBe(
+      '(sum(increase(smartrouter_cache_success_total{spec="ETH1"}[21600s])) or vector(0)) / sum(increase(smartrouter_cache_requests_total{spec="ETH1",cache_tier="primary"}[21600s]))',
+    );
   });
 
   it("the router scope reaches the recorded counts", () => {

@@ -5,6 +5,17 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.6]
+
+### Fixed
+
+- **"Answered from cache" says why it has no percentage** (MAG-6586). The card
+  said "cache not enabled on this build" for a router whose cache is on and had
+  no lookups in the window; it now says so. With no cache data at all it says
+  the cache is off or not used yet, which the router's metrics do not tell
+  apart. A cache that has answered nothing yet shows 0%, where it showed no
+  value. A percentage above zero is computed as before.
+
 ## [0.109.5]
 
 ### Fixed
