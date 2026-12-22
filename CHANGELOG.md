@@ -5,6 +5,17 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.5]
+
+### Fixed
+
+- **A used invitation link leads back to the account it made** (MAG-6584).
+  Somebody who accepted an invitation, stopped at the 2FA screen and reopened
+  the link was told to ask an administrator for a new one, though they had an
+  account. Still signed in, the link now opens the 2FA screen, or offers the
+  dashboard once 2FA is set up. Signed out, the page says to sign in the same
+  way they joined. It still does not say why a link is dead.
+
 ## [0.109.4]
 
 ### Changed

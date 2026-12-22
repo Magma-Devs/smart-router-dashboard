@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PASSWORD_RULE } from "@sr/shared";
 import { ChangePasswordCard } from "@/components/account/ChangePasswordCard";
+import { HOME_PATH } from "@/lib/home-path";
 import { emailProblem, newPasswordErrors, passwordProblem } from "../field-checks";
 import { NewPasswordFields } from "../form-fields";
 import { ForgotForm } from "../forgot-form";
@@ -190,6 +191,25 @@ describe("the join page", () => {
       expect(invite(reason)).not.toMatch(/[–—]/);
     }
     expect(html(createElement(InviteDead))).not.toMatch(/[–—]/);
+    expect(html(createElement(InviteDead, { signedInAs: "dana@example.com" }))).not.toMatch(/[–—]/);
+  });
+
+  it("points somebody who already accepted a dead link at signing in, before an administrator", () => {
+    const markup = html(createElement(InviteDead));
+    expect(markup).toContain("This invitation link no longer works");
+    expect(markup).toContain('href="/login"');
+    expect(markup.indexOf("Already accepted it?")).toBeGreaterThan(-1);
+    expect(markup.indexOf("Already accepted it?")).toBeLessThan(
+      markup.indexOf("ask an administrator"),
+    );
+  });
+
+  it("offers the dashboard to somebody signed in, and names who they are", () => {
+    const markup = html(createElement(InviteDead, { signedInAs: "dana@example.com" }));
+    expect(markup).toContain("This invitation link no longer works");
+    expect(markup).toContain("dana@example.com");
+    expect(markup).toContain(`href="${HOME_PATH}"`);
+    expect(markup).not.toContain('href="/login"');
   });
 });
 
