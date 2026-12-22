@@ -117,7 +117,8 @@ export const OPTIONAL_METRICS = metricNames({
   errorsClassifiedTotal: "smartrouter_errors_total",
   // Cache lookups the router made and the ones a cache answered, per tier —
   // labels {spec, apiInterface, method, cache_tier}. Published by the router
-  // on either cache backend; absent while its cache is off.
+  // on either cache backend; absent while its cache is off, and each until
+  // the first lookup or hit.
   cacheRequestsTotal: "smartrouter_cache_requests_total",
   cacheSuccessTotal: "smartrouter_cache_success_total",
   // Retry families - labels {spec, apiInterface, method}: NO provider and NO

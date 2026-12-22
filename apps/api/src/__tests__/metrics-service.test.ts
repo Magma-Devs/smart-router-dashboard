@@ -250,10 +250,10 @@ describe("MetricsService.dashboardSummary · one round of reads (MAG-4322)", () 
     await Promise.resolve();
     expect(issued).toContain(`count({__name__="smartrouter_cache_requests_total"})`);
     expect(issued).toContain(
-      'sum(increase(smartrouter_cache_success_total[21600s])) / sum(increase(smartrouter_cache_requests_total{cache_tier="primary"}[21600s]))',
+      '(sum(increase(smartrouter_cache_success_total[21600s])) or vector(0)) / sum(increase(smartrouter_cache_requests_total{cache_tier="primary"}[21600s]))',
     );
     expect(issued).toContain(
-      'sum(increase(smartrouter_cache_success_total[21600s] offset 21600s)) / sum(increase(smartrouter_cache_requests_total{cache_tier="primary"}[21600s] offset 21600s))',
+      '(sum(increase(smartrouter_cache_success_total[21600s] offset 21600s)) or vector(0)) / sum(increase(smartrouter_cache_requests_total{cache_tier="primary"}[21600s] offset 21600s))',
     );
     release();
     await pending;
@@ -264,7 +264,7 @@ describe("MetricsService.dashboardSummary · one round of reads (MAG-4322)", () 
     const pending = new MetricsService(prom).dashboardSummary("6h", "ETH1");
     await Promise.resolve();
     expect(issued).toContain(
-      'sum(increase(smartrouter_cache_success_total{spec="ETH1"}[21600s])) / sum(increase(smartrouter_cache_requests_total{spec="ETH1",cache_tier="primary"}[21600s]))',
+      '(sum(increase(smartrouter_cache_success_total{spec="ETH1"}[21600s])) or vector(0)) / sum(increase(smartrouter_cache_requests_total{spec="ETH1",cache_tier="primary"}[21600s]))',
     );
     release();
     await pending;

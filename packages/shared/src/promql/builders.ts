@@ -1249,15 +1249,23 @@ export function qConsistencyCaught(
 /**
  * Answers a cache served, on either tier, over the lookups on the router's
  * own cache: a secondary hit follows a primary miss of the same request, so
- * the primary's lookups are the denominator. `offset` reads the window before.
+ * the primary's lookups are the denominator. A router with no hit since it
+ * started has no hits series, so lookups without one count as zero hits: a
+ * cold cache reads 0%, and only a window with no lookup reads as nothing.
+ * `offset` reads the window before.
  */
 export function qCacheOffload(window: MetricWindow, spec?: string, offset?: string): PromQL {
   const r = rangeFor(window);
-  if (recordedReadsFor(window, offset ? 2 : 1, [RECORDED.cacheSuccess, RECORDED.cacheRequests])) {
-    return promql`sum(${sot(promql`${RECORDED.cacheSuccess}${selector({ spec })}`, r, offset)}) / sum(${sot(promql`${RECORDED.cacheRequests}${selector({ spec, cache_tier: "primary" })}`, r, offset)})`;
-  }
-  const inc = (metric: PromQL, tier?: string) => promql`sum(increase(${metric}${selector({ spec, cache_tier: tier })}[${r}]${off(offset)}))`;
-  return promql`${inc(OPTIONAL_METRICS.cacheSuccessTotal)} / ${inc(OPTIONAL_METRICS.cacheRequestsTotal, "primary")}`;
+  const recorded = recordedReadsFor(window, offset ? 2 : 1, [RECORDED.cacheSuccess, RECORDED.cacheRequests]);
+  const total = (rule: PromQL, metric: PromQL, tier?: string) => {
+    const sel = selector({ spec, cache_tier: tier });
+    return recorded
+      ? promql`sum(${sot(promql`${rule}${sel}`, r, offset)})`
+      : promql`sum(increase(${metric}${sel}[${r}]${off(offset)}))`;
+  };
+  const hits = total(RECORDED.cacheSuccess, OPTIONAL_METRICS.cacheSuccessTotal);
+  const lookups = total(RECORDED.cacheRequests, OPTIONAL_METRICS.cacheRequestsTotal, "primary");
+  return promql`(${hits} or vector(0)) / ${lookups}`;
 }
 
 /** The four csm_* gauges in one instant query. */
