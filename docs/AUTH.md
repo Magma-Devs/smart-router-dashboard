@@ -263,6 +263,17 @@ distinguishing them would tell a stranger which of those a guessed token hit; a
 404 for "never issued" beside a 410 for the rest would have said it in the
 status line while the message withheld it.
 
+The page behind a dead link is written for its usual holder, somebody who
+accepted the invitation, stopped at the 2FA screen and came back through the
+email. What it does depends on this browser's session, as the api reads it, and
+never on why the link is dead:
+
+| Session | The page |
+|---|---|
+| signed in, 2FA still to set up | goes to the 2FA screen |
+| signed in, 2FA set up or still in its grace period | names the address signed in and offers the dashboard |
+| none, or one the api does not vouch for | says that whoever already accepted can sign in the same way they joined, and offers the sign-in page |
+
 <img src="./assets/invite-redemption.png" alt="The invitation redemption page: a card headed &quot;Join this dashboard&quot;, with a panel restating the invitation — the address it was sent to, shown as fixed text rather than an editable field, the role Approver, and a line describing what that role can do. Below it, optional name, password and repeat-password fields, with the rule &quot;8 to 64 characters, spaces allowed. Passwords found in known data breaches are refused.&quot; under the password field, and an Accept invitation button." width="440">
 
 > **OAuth is link-only from here on.** `upsertOAuthUser` used to fall through to

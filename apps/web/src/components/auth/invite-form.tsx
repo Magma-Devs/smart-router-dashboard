@@ -258,11 +258,17 @@ export function InviteForm({
   );
 }
 
-/** Shown for a link that has been used, revoked, or has run out of time. All
- *  three say the same thing on purpose — the person holding it can't act on the
- *  difference, and spelling it out would tell a stranger which of them a
- *  guessed token hit. */
-export function InviteDead() {
+/**
+ * Shown for a link that has been used, revoked, or has run out of time. All
+ * three say the same thing on purpose: spelling the difference out would tell a
+ * stranger which of them a guessed token hit.
+ *
+ * The usual holder of a dead link is somebody who accepted it, stopped at the
+ * 2FA screen and came back through the email. They have an account, so the page
+ * names signing in before it names an administrator. With `signedInAs`, the
+ * address this browser's live session belongs to, it offers the dashboard.
+ */
+export function InviteDead({ signedInAs }: { signedInAs?: string }) {
   return (
     <AuthScreen>
       <div
@@ -272,13 +278,31 @@ export function InviteDead() {
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>
           This invitation link no longer works
         </div>
-        <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>
-          It may already have been used, or it may have expired. Ask an administrator to send you a
-          new one.
+        <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 10px" }}>
+          It may already have been used, or it may have expired.
         </p>
-        <a data-track="auth.invite_go_to_sign_in" className="gw-btn" href="/login" style={{ justifyContent: "center" }}>
-          Go to sign in
-        </a>
+        {signedInAs ? (
+          <>
+            <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>
+              You are signed in as <strong style={{ color: "var(--text)" }}>{signedInAs}</strong>. If
+              the invitation was for another address, ask an administrator to send you a new one.
+            </p>
+            <a data-track="auth.invite_go_to_dashboard" className="gw-btn" href={HOME_PATH} style={{ justifyContent: "center" }}>
+              Go to the dashboard
+            </a>
+          </>
+        ) : (
+          <>
+            <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>
+              <strong style={{ color: "var(--text)" }}>Already accepted it?</strong> Sign in the same
+              way you joined to finish setting up. Otherwise, ask an administrator to send you a new
+              one.
+            </p>
+            <a data-track="auth.invite_go_to_sign_in" className="gw-btn" href="/login" style={{ justifyContent: "center" }}>
+              Go to sign in
+            </a>
+          </>
+        )}
       </div>
     </AuthScreen>
   );

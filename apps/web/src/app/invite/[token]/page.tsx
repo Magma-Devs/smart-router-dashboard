@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { oauthProviderFlags } from "@/auth.config";
 import { InviteDead, InviteForm, InviteSignedIn } from "@/components/auth/invite-form";
 import { fetchBootstrap, previewInvitation } from "@/lib/bootstrap";
+import { readEnrolmentVerdict } from "@/lib/enrolment-verdict";
 
 export const metadata = {
   title: "Join · Smart Router Dashboard",
@@ -34,7 +35,7 @@ export default async function InvitePage({
   // Set when a Google redemption bounced back — see `auth.config.ts`.
   const { error } = await searchParams;
   const invite = await previewInvitation(token);
-  if (!invite) return <InviteDead />;
+  if (!invite) return deadLink();
 
   // Signed in already? Say so rather than redirecting. Resolved here rather
   // than in the edge gate because the useful sentence names the invited
@@ -56,4 +57,19 @@ export default async function InvitePage({
       turnstileSiteKey={(await fetchBootstrap())?.turnstileSiteKey ?? null}
     />
   );
+}
+
+/**
+ * A link that no longer works, for whoever is holding it.
+ *
+ * Somebody signed in with 2FA still to set up goes to the dashboard, where
+ * `TwoFactorGate` draws the enrolment screen: they accepted the invitation and
+ * stopped there. The api's answer decides, not the cookie. A session it does
+ * not vouch for (revoked, or the api is down) gets the signed-out page.
+ */
+async function deadLink() {
+  const verdict = await readEnrolmentVerdict();
+  if (verdict.state !== "known") return <InviteDead />;
+  if (verdict.twoFactor.enrolmentRequired) redirect(HOME_PATH);
+  return <InviteDead signedInAs={(await auth())?.user?.email} />;
 }
