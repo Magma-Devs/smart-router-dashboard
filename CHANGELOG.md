@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.7]
+
+### Fixed
+
+- **Signing in again works 30 days after the last sign-in** (MAG-6660). The
+  api ends a session 30 days after the sign-in, but the web renewed its cookie
+  for 30 more days on every page load. The browser then still looked signed in,
+  and a Google or GitHub sign-in on an account with 2FA was sent to the
+  dashboard instead of the code screen. The cookie now ends with the api's
+  session, cookies already in browsers included, and `/login?step=code` opens
+  whenever a code is waited for.
+
 ## [0.109.6]
 
 ### Fixed

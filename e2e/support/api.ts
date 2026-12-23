@@ -83,7 +83,13 @@ const b64url = (s: string) => Buffer.from(s).toString("base64url");
  * any token whose session id resolves to nothing, so it has to be a real one
  * from a real sign-in. There is no shortcut past that, by design.
  */
-export function bearerFor(userId: string, email: string, sessionId: string, role = "admin") {
+export function bearerFor(
+  userId: string,
+  email: string,
+  sessionId: string,
+  role = "admin",
+  { signedInDaysAgo = 0 } = {},
+) {
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const payload = b64url(
@@ -94,7 +100,7 @@ export function bearerFor(userId: string, email: string, sessionId: string, role
       sid: sessionId,
       iss: SESSION_JWT_ISSUER,
       aud: SESSION_JWT_AUDIENCE,
-      iat: now,
+      iat: now - signedInDaysAgo * 24 * 60 * 60,
       exp: now + 3600,
     }),
   );

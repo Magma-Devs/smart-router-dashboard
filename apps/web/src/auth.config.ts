@@ -197,7 +197,7 @@ async function signApiBearer(
     .setIssuer(SESSION_JWT_ISSUER)
     .setAudience(SESSION_JWT_AUDIENCE)
     .setIssuedAt(iat)
-    .setExpirationTime("30d")
+    .setExpirationTime(expiresAt({ iat }))
     .sign(secretKey());
 }
 
@@ -228,6 +228,17 @@ export const oauthProviderFlags = {
 export function issuedAt(token: { iat?: unknown } | null | undefined): number {
   const iat = token?.iat;
   return typeof iat === "number" && Number.isFinite(iat) ? iat : Math.floor(Date.now() / 1000);
+}
+
+/** How long a sign-in lasts. Must match the api's `SESSION_TTL_MS`: a cookie
+ *  that outlives the api's session looks signed in to the edge gate while every
+ *  api call answers 401. */
+const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+
+/** When this session ends, in seconds: counted from the sign-in, so no refresh
+ *  moves it. */
+export function expiresAt(token: { iat?: unknown } | null | undefined): number {
+  return issuedAt(token) + SESSION_MAX_AGE_SECONDS;
 }
 
 const providers: NextAuthConfig["providers"] = [];
@@ -351,7 +362,7 @@ providers.push(
 
 export const authConfig = {
   trustHost: true,
-  session: { strategy: "jwt" as const, maxAge: 30 * 24 * 60 * 60 },
+  session: { strategy: "jwt" as const, maxAge: SESSION_MAX_AGE_SECONDS },
   pages: { signIn: "/login" },
   providers,
   /**
@@ -382,7 +393,7 @@ export const authConfig = {
         // moment the account was signed out everywhere — the one lever that
         // kills tokens no session row is held for. Fixed at sign-in, it cannot.
         .setIssuedAt(issuedAt(token))
-        .setExpirationTime("30d")
+        .setExpirationTime(expiresAt(token))
         .sign(secretKey());
     },
     async decode({ token }) {
@@ -393,6 +404,9 @@ export const authConfig = {
           issuer: SESSION_JWT_ISSUER,
           audience: SESSION_JWT_AUDIENCE,
         });
+        // The age, not only `exp`: a cookie can carry an `exp` later than its
+        // sign-in allows. Null makes Auth.js clear it.
+        if (expiresAt(payload) <= Math.floor(Date.now() / 1000)) return null;
         return {
           id: payload.sub as string,
           sub: payload.sub as string,
@@ -555,8 +569,14 @@ export const authConfig = {
       const path = url.pathname;
       const signedIn = !!auth?.user;
 
-      // Already-signed-in users land on the dashboard if they hit /login.
+      // Already-signed-in users land on the dashboard if they hit /login, except
+      // on the code step of a Google or GitHub sign-in. The cookie there is from
+      // before that sign-in and the api may have ended its session, so bouncing
+      // it would drop the sign-in the person is halfway through.
       if (path === "/login") {
+        const codeStep =
+          url.searchParams.get("step") === "code" && request.cookies.has(TWO_FACTOR_HANDOFF_COOKIE);
+        if (codeStep) return true;
         return signedIn ? Response.redirect(new URL(HOME_PATH, url)) : true;
       }
       // First-run setup is reachable without a session — on a fresh install
