@@ -1243,9 +1243,15 @@ some people can see is not one; only an admin changes it.
 { sub: userId, email, role, sid, iat, exp }
 ```
 
-HS256, 30-day TTL, `iss: smart-router-dashboard-web`,
+HS256, `iss: smart-router-dashboard-web`,
 `aud: smart-router-dashboard-api` (enforced on both sides so no other
 HS256 token signed with the same secret can pose as a session).
+
+The token ends 30 days after the sign-in, as the `sessions` row does. `iat` is
+the time of the sign-in and `exp` is counted from it, so refreshing the cookie
+moves neither. The web refuses and clears a cookie whose `iat` is 30 days old,
+whatever its `exp` says: a cookie that outlived the row would look signed in to
+the edge gate while the api answers 401.
 
 `role` is **advisory** — it is what the role was at issue time, kept so
 the web can render affordances without a round-trip. Authorisation always

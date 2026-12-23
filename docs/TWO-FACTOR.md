@@ -45,7 +45,9 @@ the code goes through Auth.js credentials with `handoff: "1"`, and `authorize`
 reads the challenge back from the cookie and burns it. The challenge never
 reaches a page script or a URL. The session the code opens records what came
 first — `google+totp`, not `password+totp` — which the account's own sessions
-list shows.
+list shows. The edge gate opens `/login?step=code` while the `sr_2fa` cookie is
+there, even to a browser that still has a session cookie: the api may have ended
+that session, and sending the browser to the dashboard would drop the sign-in.
 
 **`probe` is why the form's question costs nothing.** The browser has to know
 which screen comes next before Auth.js can sign anybody in, and Auth.js reaches
