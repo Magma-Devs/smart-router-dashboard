@@ -691,11 +691,18 @@ describe("generated lava-specs catalog", () => {
     const cfg = getInterfaceConfig("TRX", "rest", ["solidity"])!;
     const ready = (tier: typeof cfg.regular) =>
       tier.filter((c) => c.ready).map((c) => `${c.method} ${c.params}`);
-    expect(ready(cfg.regular)).toHaveLength(17);
+    expect(ready(cfg.regular)).toHaveLength(18);
     expect(ready(cfg.regular)).toContain("GET /wallet/getchainparameters");
+    expect(ready(cfg.regular)).toContain("GET /wallet/getmemofee");
     expect(ready(cfg.regular)).toContain("GET /wallet/getpaginatednowwitnesslist?offset=0&limit=10");
-    expect(ready(cfg.solidity!)).toHaveLength(9);
+    expect(ready(cfg.solidity!)).toHaveLength(10);
     expect(ready(cfg.solidity!)).toContain("GET /walletsolidity/getburntrx");
+    expect(ready(cfg.solidity!)).toContain("GET /walletsolidity/listexchanges");
+    // Public nodes answer /wallet/totaltransaction with an empty object, so it
+    // is listed and not offered as ready.
+    const total = cfg.regular.filter((c) => c.params === "/wallet/totaltransaction");
+    expect(total).toHaveLength(1);
+    expect(total[0]?.ready).not.toBe(true);
     // The paginated reads answer an error without ?offset and ?limit.
     expect(cfg.regular.some((c) => c.ready && c.params === "/wallet/getpaginatedassetissuelist")).toBe(false);
   });

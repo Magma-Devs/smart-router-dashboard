@@ -364,11 +364,11 @@ const JSONRPC_HINTS = [
 
 /** Tron's no-argument reads, served under /wallet (both lists) and
  *  /walletsolidity (the second). */
-const TRON_SOLIDITY_GET_READS = ["getassetissuelist", "getbandwidthprices", "getburntrx", "getenergyprices", "listwitnesses"];
+const TRON_SOLIDITY_GET_READS = ["getassetissuelist", "getbandwidthprices", "getburntrx", "getenergyprices", "listexchanges", "listwitnesses"];
 const TRON_GET_READS = [
   ...TRON_SOLIDITY_GET_READS,
-  "getchainparameters", "getnextmaintenancetime", "getpendingsize", "getrcm",
-  "gettransactionlistfrompending", "listexchanges", "listnodes", "listproposals",
+  "getchainparameters", "getmemofee", "getnextmaintenancetime", "getpendingsize", "getrcm",
+  "gettransactionlistfrompending", "listnodes", "listproposals",
 ];
 
 const REST_HINTS = [

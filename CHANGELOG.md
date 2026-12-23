@@ -5,6 +5,20 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.8]
+
+### Changed
+
+- **The chain catalogs match lava-specs `84b5557`.** The Try it drawer lists 13
+  more routes on Tron and its Nile and Shasta testnets: `/wallet/getmemofee`,
+  `/wallet/totaltransaction` and `/wallet/createCommonTransaction`, and ten
+  `/walletsolidity/*` routes (the exchange list and one exchange by id, five
+  market-order reads and three shielded TRC-20 reads).
+
+  `/wallet/getmemofee` and `/walletsolidity/listexchanges` are ready to send.
+  The other eleven are listed and not marked ready. 295 chains, 253 with an
+  explorer, 206 primaries linking a height.
+
 ## [0.109.7]
 
 ### Fixed
