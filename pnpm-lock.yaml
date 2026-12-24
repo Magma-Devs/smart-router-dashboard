@@ -279,7 +279,7 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
       fastify:
         specifier: 5.12.10
         version: 5.12.10
@@ -303,8 +303,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@electric-sql/pglite':
-        specifier: 0.5.16
-        version: 0.5.16
+        specifier: 0.6.4
+        version: 0.6.4
       '@types/node':
         specifier: 26.6.5
         version: 26.6.5
@@ -405,7 +405,7 @@ importers:
         version: 26.6.5
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -420,14 +420,14 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
       postgres:
         specifier: 4.2.0
         version: 4.2.0
     devDependencies:
       '@electric-sql/pglite':
-        specifier: 0.5.16
-        version: 0.5.16
+        specifier: 0.6.4
+        version: 0.6.4
       '@types/node':
         specifier: 26.6.5
         version: 26.6.5
@@ -682,8 +682,8 @@ packages:
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
 
-  '@electric-sql/pglite@0.5.16':
-    resolution: {integrity: sha512-Nj8KcIsJL748W408U2N8q4+9IlONdpRIU8MJypIAAINMJ5nqKyqpX7Mgg/5XKkXiAib3AoZGR6hnJFlrlLBrcg==}
+  '@electric-sql/pglite@0.6.4':
+    resolution: {integrity: sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==}
 
   '@emnapi/core@2.0.0-beta.2':
     resolution: {integrity: sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A==}
@@ -4158,7 +4158,7 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
-  '@electric-sql/pglite@0.5.16': {}
+  '@electric-sql/pglite@0.6.4': {}
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:
@@ -5406,10 +5406,10 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.16
 
-  drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.5.16)(postgres@4.2.0):
+  drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261216.1
-      '@electric-sql/pglite': 0.5.16
+      '@electric-sql/pglite': 0.6.4
       postgres: 4.2.0
 
   dunder-proto@1.0.1:
