@@ -279,7 +279,7 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
       fastify:
         specifier: 5.12.10
         version: 5.12.10
@@ -334,8 +334,8 @@ importers:
         version: 0.41.3
     devDependencies:
       '@cloudflare/workers-types':
-        specifier: 5.20261216.1
-        version: 5.20261216.1
+        specifier: 5.20261217.1
+        version: 5.20261217.1
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -405,7 +405,7 @@ importers:
         version: 26.6.5
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -420,7 +420,7 @@ importers:
         version: 3.0.3
       drizzle-orm:
         specifier: 0.45.3
-        version: 0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
+        version: 0.45.3(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0)
       postgres:
         specifier: 4.2.0
         version: 4.2.0
@@ -663,9 +663,6 @@ packages:
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
-
-  '@cloudflare/workers-types@5.20261216.1':
-    resolution: {integrity: sha512-/mL94z0tfDmCqzcRegW8hJ/O8R8qMXXcTISmmmbWWVg7+t3m9O7s4h9o+NeIES5ZQH1i7C/rx6jg4Z4W5AgATw==}
 
   '@cloudflare/workers-types@5.20261217.1':
     resolution: {integrity: sha512-0Mav2trcrOoKasQhMZ23WjvmwMMRGfM2obbKsn24dWEq6i/75pZHy/4qNLkqrPQZjNG1N02o3zZokwbw74Zdqg==}
@@ -4146,8 +4143,6 @@ snapshots:
   '@cloudflare/workerd-windows-64@1.20261217.1':
     optional: true
 
-  '@cloudflare/workers-types@5.20261216.1': {}
-
   '@cloudflare/workers-types@5.20261217.1': {}
 
   '@cloudflare/workers-utils@0.67.1(vitest@5.1.2(@types/node@26.6.5)(vite@8.3.8(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)))':
@@ -5417,9 +5412,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.16
 
-  drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261216.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0):
+  drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.4)(postgres@4.2.0):
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20261216.1
+      '@cloudflare/workers-types': 5.20261217.1
       '@electric-sql/pglite': 0.6.4
       postgres: 4.2.0
 
