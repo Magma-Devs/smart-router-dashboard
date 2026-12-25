@@ -5,6 +5,27 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.9]
+
+### Changed
+
+- **The chain catalogs match lava-specs `e86df66`.** In the Try it drawer,
+  Hydration lists `ice_solver_isRunning`, `ice_solver_lastSolvedBlock`,
+  `ice_solver_lastSolveTimings`, `liquidation_lastScannedBlock` and
+  `archive_v1_storageDiff_stopStorageDiff`. Kusama lists
+  `bitswap_unstable_get`, `bitswap_unstable_stream`,
+  `bitswap_unstable_unstream` and `state_callRecorded`. All nine are listed and
+  not marked ready. Acala and Hydration no longer list
+  `archive_v1_stopStorageDiff`, a name no Polkadot SDK release serves. 295
+  chains, 253 with an explorer, 206 primaries linking a height.
+- **Both images are built on Alpine 3.25.1** (#563), from 3.25.0.
+- **The compose files' Postgres is the current `19.0-alpine` build** (#561).
+- **Dependency updates**, for development only: `@electric-sql/pglite` 0.6.4
+  (#559), `@next/eslint-plugin-next` 16.5.3 (#560), `@types/react` 19.3.4
+  (#558), `@cloudflare/workers-types` 5.20261217.1 (#557) and `wrangler`
+  4.176.2 (#562). The auth-proxy bundle `wrangler` builds is byte-identical to
+  the one 4.165.0 builds.
+
 ## [0.109.8]
 
 ### Changed
