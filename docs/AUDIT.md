@@ -116,7 +116,7 @@ say — not just the page on screen.
 A row names its event in words ("Sign-in failed", "Session ended"), its
 group, and its target by the name it had at the time. The detail sheet keeps
 the codes the API and the CSV use: the event's (`signin.failed`) and the
-target's kind and id, which is what the **Object id** filter takes. It gives
+target's kind and id, which is what the **Target ID** filter takes. It gives
 the time twice, on the reader's clock and in UTC
 (`Nov 12, 2026, 12:22:07 UTC`), the zone the notification emails state, so a
 row can be matched with the email it sent.
@@ -154,7 +154,7 @@ screen was issued for the old filter set, and the api refuses it under
 another. A link whose cursor the api refuses says so and offers the newest
 entries.
 
-**Person** and **Object id** apply once typing pauses (350 ms), and a run of
+**Person** and **Target ID** apply once typing pauses (350 ms), and a run of
 typing in one box is one history entry, so Back undoes the word rather than a
 letter. Person also waits for a value the api takes — a user id (UUID) or
 anything with an "@" — so a half-typed address sends nothing and shows no

@@ -22,6 +22,7 @@ import {
   type HealthState,
   type RouterTopology,
 } from "@sr/shared";
+import { namesTestnet } from "@/components/upstreams/catalog";
 import { useApi } from "@/hooks/use-api";
 import { ChainBadge } from "@/components/gateway/ChainBadge";
 import { ExplorerHomeLink } from "@/components/gateway/ExplorerLink";
@@ -151,7 +152,7 @@ export function RouterGroups({
                   {duplicatedSpecs.has(group.spec) && (
                     <span className="gw-mono" style={{ fontSize: 12, fontWeight: 400, color: "var(--text-3)" }}>{group.routerId}</span>
                   )}
-                  {!chain.mainnet && <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-3)" }}>testnet</span>}
+                  {!chain.mainnet && !namesTestnet(chain.name) && <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-3)" }}>testnet</span>}
                 </div>
 
                 {/* An endpoint per line; a click opens its sheet, hover shows
@@ -168,7 +169,7 @@ export function RouterGroups({
                         onClick={() => setDetailId(ep.id)}
                         onMouseEnter={() => setHoverId(ep.id)}
                         onMouseLeave={() => setHoverId((cur) => (cur === ep.id ? null : cur))}>
-                        <span style={{ width: 190, flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ width: 250, flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 8 }}>
                         <IfaceTag id={ep.iface} />
                         {/* Capabilities on this endpoint: the addons the
                             mounted config declares on its upstreams, plus the

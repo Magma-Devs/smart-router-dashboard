@@ -5,6 +5,30 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.112.0]
+
+### Changed
+
+- **An unhealthy provider is red in the top bar too**, as in the tables. Amber
+  there means only that a health isn't known.
+- Transactions: "Pick times" is beside the list's filters, as on Errors. A sent
+  row no longer repeats "Not confirmed on chain yet.", which the Sent figure
+  says for all of them.
+- Setup leaves out "testnet" beside a chain whose name already says it.
+- Audit log: the "Object id" filter is "Target ID", after the table's Target
+  column.
+- The providers list puts the unhealthy ones first, then the busiest. With ten
+  rows a page, one could sit pages away from the heading that counts it.
+
+### Fixed
+
+- **Traffic and Provider share no longer say "No requests"** when nothing was
+  measured or the metrics store didn't answer: they say "No data for this
+  window."
+- Setup: a line's add-ons no longer run into its address.
+- A transaction's explorer link is in the link colour, not the brand's, which
+  read as an error.
+
 ## [0.111.0]
 
 ### Changed

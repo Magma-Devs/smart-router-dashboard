@@ -101,7 +101,8 @@ function mayBeOnChain(r: TxLogRow) {
 
 /** What the client should do next, under a row's result. */
 function nextOf(r: TxLogRow): string | null {
-  if (r.outcome === "accepted") return r.txStatus === "success" ? null : "Not confirmed on chain yet.";
+  // Nothing under a sent one: that none is confirmed on chain is said once, under the Sent figure.
+  if (r.outcome === "accepted") return null;
   // The error's own next step, in the words the opened row shows.
   if (r.outcome === "rejected") { const entry = mayBeOnChain(r); return entry ? `May already be on chain. ${entry.action || "Check the chain before sending again."}` : null; }
   if (r.outcome === "unknown") return "May have been sent. Look up the hash before signing a new one.";
@@ -246,20 +247,19 @@ export function TransactionLog({ chainFilter, win }: { chainFilter: string | nul
   const curPage = Math.min(page, pageCount - 1);
   const pageRows = rows.slice(curPage * PER_PAGE, (curPage + 1) * PER_PAGE);
 
-  const header = (
-    <div style={{ marginBottom: 16, display: "flex", justifyContent: "flex-end" }}>
-      <TimeRangeControl
-        range={range}
-        onChange={(r) => { track("filter_use", { list: "transactions", filter: "time" }); setRange(r); setLive(rangeIsLive(r)); setPage(0); }}
-        windowLabel={WINDOWS[win].label}
-        windowMs={WINDOWS[win].rangeSeconds * 1000}
-      />
-    </div>
+  const timeRange = (
+    <TimeRangeControl
+      range={range}
+      onChange={(r) => { track("filter_use", { list: "transactions", filter: "time" }); setRange(r); setLive(rangeIsLive(r)); setPage(0); }}
+      windowLabel={WINDOWS[win].label}
+      windowMs={WINDOWS[win].rangeSeconds * 1000}
+    />
   );
 
+  // With no list to filter, the times stay reachable: a picked range may be why nothing could be read.
   const cantRead = (title: string, body: React.ReactNode) => (
     <div>
-      {header}
+      <div style={{ marginBottom: 16, display: "flex", justifyContent: "flex-end" }}>{timeRange}</div>
       <div className="gw-card" style={{ padding: "40px 24px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         <span style={{ fontSize: 13, color: "var(--text-3)" }}>{title}</span>
         <span style={{ fontSize: 12, color: "var(--text-4)", maxWidth: 520, lineHeight: 1.6 }}>{body}</span>
@@ -298,8 +298,6 @@ export function TransactionLog({ chainFilter, win }: { chainFilter: string | nul
 
   return (
     <div>
-      {header}
-
       <StatStrip stats={kpis.map((k) => ({ key: k.label, label: k.label, tip: TT[k.tipKey], value: k.value, sub: k.sub, loading: isLoading }))} />
 
       <TransactionsChart win={win} specQ={specQ} routerIdQ={routerIdQ} exactRange={range !== null} />
@@ -335,6 +333,7 @@ export function TransactionLog({ chainFilter, win }: { chainFilter: string | nul
               {upstream !== ALL && !upstreams.some((u) => u.name === upstream) && <option value={upstream}>{upstream}</option>}
               {upstreams.map((u) => <option key={u.name} value={u.name}>{u.name} ({fmtComma(u.count)})</option>)}
             </FilterSelect>
+            {timeRange}
             <span style={{ flex: 1 }} />
             <IdSearch onFind={find} />
           </div>

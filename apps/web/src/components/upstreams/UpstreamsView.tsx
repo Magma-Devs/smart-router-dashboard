@@ -34,6 +34,7 @@ import {
   groupByChain,
   type UpstreamChainRow,
   type UpstreamRow,
+  namesTestnet,
 } from "@/components/upstreams/catalog";
 import { IfaceTag, epPublicWs, ifaceServesWs } from "@/components/endpoints/bits";
 import { RouterGroups } from "@/components/upstreams/RouterGroups";
@@ -434,7 +435,7 @@ export function UpstreamsView() {
                       <span>{chain.name}</span>
                     </span>
                   </ExplorerHomeLink>
-                  {!chain.mainnet && (
+                  {!chain.mainnet && !namesTestnet(chain.name) && (
                     <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-3)" }}>testnet</span>
                   )}
                 </div>

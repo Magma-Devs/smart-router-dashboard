@@ -68,7 +68,8 @@ export function TrafficOverTime({ timeWindow, spec }: { timeWindow: MetricWindow
           hover={{ title: (i) => fmtDayTime((view.times[i] ?? 0) * 1000), fmt: fmtRate }} />
       ) : (
         <div style={{ height: HEIGHT, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "var(--text-4)" }}>
-          No requests in this window.
+          {/* No points at all is a chain never measured or a read the store refused: not a zero. */}
+          {data.points.length ? "No requests in this window." : "No data for this window."}
         </div>
       )}
     </div>

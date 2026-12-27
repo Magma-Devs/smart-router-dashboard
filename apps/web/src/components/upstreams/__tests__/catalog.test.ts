@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HealthState, RouterTopology, UpstreamMetrics } from "@sr/shared";
-import { buildUpstreamRows, directTargetFor, groupByChain } from "../catalog";
+import { buildUpstreamRows, directTargetFor, groupByChain, namesTestnet } from "../catalog";
 
 /** Two chains, three upstreams, one of them serving both chains over two
  *  transports — the shape the grouping has to survive. */
@@ -224,5 +224,13 @@ describe("buildUpstreamRows: the card's health across an upstream's chains", () 
 
   it("is unknown when nothing reported on it", () => {
     expect(card()).toBe("unknown");
+  });
+});
+
+describe("namesTestnet - whether a chain's own name says it is one", () => {
+  it("reads the word, in any case, and nothing else", () => {
+    expect(namesTestnet("Ethereum Testnet Sepolia")).toBe(true);
+    expect(namesTestnet("Solana testnet")).toBe(true);
+    expect(namesTestnet("Ethereum Holesky")).toBe(false);
   });
 });

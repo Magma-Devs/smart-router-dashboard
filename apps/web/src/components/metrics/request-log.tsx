@@ -382,7 +382,7 @@ export function TxHash({ hash, spec, full = false }: { hash: string; spec: strin
   return (
     <span data-track="request_log.tx_hash" onClick={keepClick} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, maxWidth: "100%" }}>
       {url
-        ? <a data-track="request_log.explorer_link" className="gw-mono" href={url} target="_blank" rel="noopener noreferrer" title={`${hash} - on the chain's explorer`} style={{ ...style, color: "var(--brand)", textDecoration: "none" }}>{text}{full ? "" : " ↗"}</a>
+        ? <a data-track="request_log.explorer_link" className="gw-mono" href={url} target="_blank" rel="noopener noreferrer" title={`${hash} - on the chain's explorer`} style={{ ...style, color: "var(--info)", textDecoration: "none" }}>{text}{full ? "" : " ↗"}</a>
         : <span className="gw-mono" title={hash} style={{ ...style, color: "var(--text-3)" }}>{text}</span>}
       <CopyButton text={hash} />
     </span>

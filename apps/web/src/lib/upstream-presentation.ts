@@ -94,6 +94,6 @@ export function deploymentHealthSummary(
   if (unhealthy) parts.push(`${unhealthy} provider${unhealthy === 1 ? "" : "s"} unhealthy`);
   if (unknown) parts.push(unhealthy ? `${unknown} to check` : `${unknown} provider${unknown === 1 ? "" : "s"} to check`);
   if (!parts.length) return null;
-  // Red is the router's own trouble; a provider's is a warning while the router serves.
-  return { label: parts.join(" · "), color: health === "unhealthy" ? "var(--err)" : "var(--warn)" };
+  // Red for anything unhealthy, as the tables draw it; amber where the health isn't known.
+  return { label: parts.join(" · "), color: health === "unhealthy" || unhealthy ? "var(--err)" : "var(--warn)" };
 }
