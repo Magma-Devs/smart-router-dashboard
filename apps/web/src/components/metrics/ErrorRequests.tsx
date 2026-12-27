@@ -139,11 +139,11 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Said in the Result column; the tries beside it don't say it again. */
 const NO_PROVIDER_LEFT = "No provider left";
 
-/** The router's error, by its own name: "failed relay, insufficient
- *  results ErrMsg: …" is "Insufficient results". */
+/** The router's error in plain words: "failed relay, insufficient
+ *  results ErrMsg: …" is "No usable answer". */
 function routerReason(r: Pick<ErrorRequestRow, "error" | "exhausted">): string {
   const e = r.error ?? "";
-  if (/insufficient results/i.test(e)) return "Insufficient results";
+  if (/insufficient results/i.test(e)) return "No usable answer";
   if (r.exhausted || /exhausted/i.test(e)) return NO_PROVIDER_LEFT;
   if (/deadline exceeded|timed? ?out/i.test(e)) return "Timeout";
   const head = e.replace(/\s*ErrMsg:.*$/s, "").trim();
@@ -153,7 +153,7 @@ function routerReason(r: Pick<ErrorRequestRow, "error" | "exhausted">): string {
 /**
  * The error the client got, once, under the Result tag: the provider's own
  * words for a provider error ("pending state is not supported"), the router's
- * by its own name for a router error ("Insufficient results"). Who sent it is
+ * in plain words for a router error ("No usable answer"). Who sent it is
  * the outlined chip; the opened row has the full text and what the
  * error means. Null when the client got an answer.
  */

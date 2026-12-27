@@ -18,10 +18,12 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   its left; the same for the page in the menu.
 - Errors: "context deadline" reads "timeout", coded by the router or not, so
   both are one error in the filter and in "By error". "Providers exhausted"
-  reads "No provider left".
+  reads "No provider left", and "Insufficient results" reads "No usable answer".
 
 ### Fixed
 
+- **The Availability blocks show whole provider names** on a narrow screen, up to
+  a third of the card.
 - **Pages move less while they load.** The figures, the Routers table, the Error
   timeline and the provider charts hold their place, and Setup and the Audit log
   show their shape instead of a blank page or "Loading…". A filter is as wide as

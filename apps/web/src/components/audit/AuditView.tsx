@@ -357,8 +357,12 @@ export function AuditView() {
           />
         )
       ) : !feed.page || (feed.loading && feed.items.length === 0) ? (
-        <div className="gw-card" aria-busy="true" aria-label="Loading the audit log" style={{ display: "grid", gap: 26 }}>
-          {[62, 48, 70, 55, 66, 44, 58, 51].map((w, i) => <Skel key={i} w={`${w}%`} h={10} />)}
+        <div aria-busy="true" aria-label="Loading the audit log">
+          {/* The count and page sizes' row, then the table. */}
+          <div style={{ height: 30, marginBottom: 12, display: "flex", alignItems: "center" }}><Skel w={92} h={10} /></div>
+          <div className="gw-card" style={{ display: "grid", gap: 26 }}>
+            {[62, 48, 70, 55, 66, 44, 58, 51].map((w, i) => <Skel key={i} w={`${w}%`} h={10} />)}
+          </div>
         </div>
       ) : feed.items.length === 0 && !atNewest ? (
         <EmptyState

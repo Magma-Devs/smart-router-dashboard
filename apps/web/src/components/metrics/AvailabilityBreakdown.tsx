@@ -25,6 +25,8 @@ import { useFilters } from "@/components/gateway/FiltersProvider";
 import { barSpanWords, barWords, timeTicks } from "@/lib/chart-time";
 
 const TARGET = 0.999;
+/** A name's width per letter at 12px, the bold top row's included. */
+const CHAR_W = 6.8;
 const ROW_H = 16;
 const ROW_GAP = 6;
 const AXIS_H = 18;
@@ -100,7 +102,10 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
   const [wrapRef, w] = useChartDims(600, height);
 
   const narrow = w < 640;
-  const LEFT = narrow ? 104 : 160;
+  const labelOf = (r: Row) => r.name + (r.backup ? " (backup)" : "");
+  // As wide as the longest name needs, up to a third of the card.
+  const longest = Math.max(0, ...rows.map((r) => labelOf(r).length));
+  const LEFT = Math.round(Math.min(w / 3, Math.max(narrow ? 104 : 160, longest * CHAR_W + 14)));
   const RIGHT = narrow ? 56 : 72;
   const plotW = Math.max(60, w - LEFT - RIGHT);
   // From the first block's start to now; the block still filling is cut at now.
@@ -143,8 +148,8 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
           )}
           {rows.map((r, i) => {
             const y = rowY(i);
-            const label = r.name + (r.backup ? " (backup)" : "");
-            const maxChars = Math.floor((LEFT - 12) / 6.8);
+            const label = labelOf(r);
+            const maxChars = Math.floor((LEFT - 12) / CHAR_W);
             const whole = availOf(total(r.blocks));
             return (
               <g key={r.name}>
