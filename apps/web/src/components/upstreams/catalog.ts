@@ -288,3 +288,6 @@ export function groupByChain(upstreams: UpstreamRow[]): ChainGroup[] {
     return { spec, rows, upstreams: new Set(rows.map((r) => r.upstream.id)).size };
   });
 }
+
+/** "Ethereum Testnet Sepolia" says it is a testnet by itself; "Ethereum Holesky" needs the word beside it. */
+export const namesTestnet = (chainName: string) => /\btestnet\b/i.test(chainName);

@@ -186,7 +186,7 @@ export function AuditView() {
   const { location, go } = useAuditLocation();
   const { filters } = location;
   const feed = useAuditFeed(location);
-  // Person and Object id reach the URL after a pause in typing, and Person
+  // Person and Target ID reach the URL after a pause in typing, and Person
   // only once the api would take it — see `filter-typing.ts`.
   const { typing, drafts } = useFilterTyping(go);
 
@@ -300,8 +300,8 @@ export function AuditView() {
             />
           </FilterField>
 
-          <FilterField label="Object id">
-            <input className="gw-input" placeholder="ep_8143" {...typed("targetId")} />
+          <FilterField label="Target ID">
+            <input className="gw-input" {...typed("targetId")} />
           </FilterField>
 
           <FilterField label="From">

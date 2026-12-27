@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { parseAuditLocation, withFilters, type AuditLocation } from "@/components/audit/audit-location";
 
 /**
- * The audit log's two typed filters, Person and Object id — MAG-5291.
+ * The audit log's two typed filters, Person and Target ID — MAG-5291.
  *
  * A filter lives in the page's URL (`audit-location.ts`), and every new URL is
  * a new read. Written on each keystroke, that is a read per letter, and for

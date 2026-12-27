@@ -48,12 +48,44 @@ export function realCode(a: RelayAttempt): string | null {
   return a.code && a.code !== "UNKNOWN_ERROR" ? a.code : null;
 }
 
+/** The fields a JSON error body keeps its words in, the most telling first. */
+const MESSAGE_FIELDS = ["message", "error_message", "msg", "detail", "description", "error"];
+
+/** An error that came as a JSON body, as the message inside it:
+ *  '{"error_message":"block not found"}' → 'block not found'. A body the logs
+ *  cut short is read up to the cut. Anything else is returned as it is. */
+export function messageWords(m: string): string {
+  const body = m.trim();
+  if (!body.startsWith("{")) return m;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    for (const field of MESSAGE_FIELDS) {
+      const words = new RegExp(`"${field}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)+)`).exec(body)?.[1];
+      if (!words) continue;
+      try { return JSON.parse(`"${words}"`) as string; } catch { return words; }
+    }
+    return m;
+  }
+  const inside = (v: unknown): string | null => {
+    if (typeof v === "string") return v.trim() || null;
+    if (typeof v !== "object" || v === null) return null;
+    for (const field of MESSAGE_FIELDS) {
+      const words = inside((v as Record<string, unknown>)[field]);
+      if (words) return words;
+    }
+    return null;
+  };
+  return inside(parsed) ?? m;
+}
+
 /** The message without the request it wraps - the chip already names the
  *  upstream: 'http request failed: Post "https://host": context deadline
  *  exceeded' → 'context deadline exceeded', the router's words for a timeout
  *  (`errorCodeOf`). The full text stays in the details. */
 function errorWords(a: RelayAttempt): string {
-  return (a.message ?? "error").replace(/^http request failed: [A-Za-z]+ "[^"]*": /, "");
+  return messageWords((a.message ?? "error").replace(/^http request failed: [A-Za-z]+ "[^"]*": /, ""));
 }
 
 const clip = (m: string) => (m.length > 64 ? m.slice(0, 61) + "…" : m);
@@ -229,7 +261,8 @@ export function appGot(row: { result: string; attempts: RelayAttempt[]; error: s
 /**
  * A row's Result: what the client got, said once. The tag is the kind of
  * result in its colour; under it, the error the client got, in its sender's
- * own words (the full text on hover and in the opened row). Who sent it is the
+ * own words, a JSON body as the message inside it (the full text on hover and
+ * in the opened row). Who sent it is the
  * underlined step, so the cell doesn't name them again.
  */
 export function ResultCell({ label, color, hint, error, next }: { label: string; color: string; hint?: string; error?: string | null; next?: string | null }) {
@@ -241,7 +274,7 @@ export function ResultCell({ label, color, hint, error, next }: { label: string;
       </span>
       {error && (
         <div className="gw-mono" title={error} style={{ marginTop: 2, fontSize: 11, color: "var(--text-2)", lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", wordBreak: "break-word" }}>
-          {error}
+          {messageWords(error)}
         </div>
       )}
       {next && <div style={{ marginTop: error ? 3 : 6, fontSize: 11, color: "var(--text-3)", lineHeight: 1.4 }}>{next}</div>}
@@ -382,7 +415,7 @@ export function TxHash({ hash, spec, full = false }: { hash: string; spec: strin
   return (
     <span data-track="request_log.tx_hash" onClick={keepClick} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, maxWidth: "100%" }}>
       {url
-        ? <a data-track="request_log.explorer_link" className="gw-mono" href={url} target="_blank" rel="noopener noreferrer" title={`${hash} - on the chain's explorer`} style={{ ...style, color: "var(--brand)", textDecoration: "none" }}>{text}{full ? "" : " ↗"}</a>
+        ? <a data-track="request_log.explorer_link" className="gw-mono" href={url} target="_blank" rel="noopener noreferrer" title={`${hash} - on the chain's explorer`} style={{ ...style, color: "var(--info)", textDecoration: "none" }}>{text}{full ? "" : " ↗"}</a>
         : <span className="gw-mono" title={hash} style={{ ...style, color: "var(--text-3)" }}>{text}</span>}
       <CopyButton text={hash} />
     </span>

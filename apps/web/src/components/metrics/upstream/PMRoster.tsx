@@ -100,7 +100,9 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
       chainName: meta.name,
       chainColor: meta.color,
       routerIds: v.routerIds,
-      natural: i,
+      // Busiest first, as the api lists them, with the unhealthy ones ahead: with ten rows a page, one
+      // of them could sit pages away from the heading that counts it.
+      natural: v.health === "unhealthy" ? i - rows.length : i,
       upstream: v.endpointId.toLowerCase(),
       router: (leadRouter(v.routerIds) ?? "").toLowerCase(),
       chain: meta.name.toLowerCase(),

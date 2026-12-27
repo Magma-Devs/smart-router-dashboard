@@ -92,7 +92,8 @@ export function ChainTrafficByProvider({ spec, timeWindow }: { spec: string; tim
         </>
       ) : (
         <div style={{ height: HEIGHT, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "var(--text-4)" }}>
-          No requests to {chain}&apos;s providers in this window.
+          {/* Nothing listed at all is no measurement, or a read the store refused: not a zero. */}
+          {data.upstreams.length ? `No requests to ${chain}'s providers in this window.` : "No data for this window."}
         </div>
       )}
     </div>

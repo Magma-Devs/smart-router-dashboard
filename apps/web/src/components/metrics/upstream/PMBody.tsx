@@ -75,7 +75,7 @@ const durWords = (sec: number) => {
 const fmtMs = (v: number) => `${fmtComma(Math.round(v))} ms`;
 /** "the hour", "the 16 minutes", "the 150 seconds" - how long each point averages. */
 const spanWords = (sec: number) =>
-  sec % 3600 === 0 ? (sec === 3600 ? "the hour" : `the ${sec / 3600} hours`) : sec % 60 === 0 ? `the ${sec / 60} minutes` : `the ${sec} seconds`;
+  sec % 3600 === 0 ? (sec === 3600 ? "the hour" : `the ${sec / 3600} hours`) : sec % 60 === 0 ? (sec === 60 ? "the minute" : `the ${sec / 60} minutes`) : `the ${sec} seconds`;
 const fmtRps = (v: number) => (v === 0 ? "0" : v < 0.1 ? v.toFixed(3) : v < 10 ? v.toFixed(2) : fmtComma(Math.round(v)));
 
 interface LegendRow {

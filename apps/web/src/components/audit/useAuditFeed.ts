@@ -33,7 +33,7 @@ export interface AuditFilters {
    *  rejects "dana" is a poor control, so this one is labelled and validated
    *  as an address. */
   actor: string;
-  /** Object id, e.g. `ep_8143`. */
+  /** The target's id, e.g. `ep_8143`. */
   targetId: string;
   /** `yyyy-mm-dd`, inclusive at both ends: days on the reader's clock, the
    *  one the log's times are shown in. */

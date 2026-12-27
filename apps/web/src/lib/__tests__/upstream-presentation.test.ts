@@ -38,7 +38,7 @@ describe("MAG-4226: current health takes precedence over historical metrics", ()
   it("reports partial upstream failure even while the router serves traffic", () => {
     expect(deploymentHealthSummary("operational", { unhealthy: 1, unknown: 0 })).toEqual({
       label: "1 provider unhealthy",
-      color: "var(--warn)",
+      color: "var(--err)",
     });
     expect(deploymentHealthSummary("operational", { unhealthy: 2, unknown: 3 })?.label).toBe("2 providers unhealthy · 3 to check");
   });
@@ -54,7 +54,7 @@ describe("MAG-4226: current health takes precedence over historical metrics", ()
     });
   });
 
-  it("says nothing while the router and every provider are fine, and red only for the router's own trouble", () => {
+  it("says nothing while the router and every provider are fine, and red when the router is unhealthy", () => {
     expect(deploymentHealthSummary("operational", undefined)).toBeNull();
     expect(deploymentHealthSummary("operational", { unhealthy: 0, unknown: 0 })).toBeNull();
     expect(deploymentHealthSummary("unhealthy", { unhealthy: 1, unknown: 0 })).toEqual({
