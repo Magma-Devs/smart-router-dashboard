@@ -107,7 +107,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
     <div className="gw-card" style={{ padding: 0, marginBottom: 16, overflow: "clip" }}>
       <div style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <span style={{ display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 600, color: "var(--text-2)" }}>
-          Error timeline<Tip text={TT.errorTimeline!} />
+          <Tip text={TT.errorTimeline!}>Error timeline</Tip>
         </span>
         <span style={{ fontSize: 12, color: "var(--text-4)" }}>
           {isLoading ? <SkelLine w={220} />
@@ -144,7 +144,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
       {data && lines.length > 0 && (
         <div style={{ borderTop: "1px solid var(--line)" }}>
           {/* The time axis, over the lanes; each lane says its own times to a screen reader. */}
-          <div aria-hidden style={{ display: "grid", gridTemplateColumns: `${GUTTER}px 1fr ${RIGHT}px`, fontSize: 10.5, color: "var(--text-4)", padding: "6px 16px 2px" }}>
+          <div aria-hidden style={{ display: "grid", gridTemplateColumns: `${GUTTER}px 1fr ${RIGHT}px`, fontSize: 12, color: "var(--text-4)", padding: "6px 16px 2px" }}>
             <span />
             <div style={{ position: "relative", height: 14 }}>
               {ticks.map((t, i) => (
@@ -169,13 +169,11 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
                     style={{ display: "grid", gridTemplateColumns: `${GUTTER}px 1fr ${RIGHT}px`, alignItems: "center", padding: "7px 16px", borderTop: "1px solid var(--line)" }}>
                     <div style={{ minWidth: 0, paddingRight: 12 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                        <span title={SHAPE[l.shape].hint} style={{ flexShrink: 0, fontSize: 10.5, padding: "1px 6px", borderRadius: 4, border: `1px solid ${KIND[l.kind].color}`, color: KIND[l.kind].color, whiteSpace: "nowrap" }}>
-                          {SHAPE[l.shape].label}
-                        </span>
+                        <span aria-hidden style={{ width: 7, height: 7, borderRadius: 2, background: KIND[l.kind].color, flexShrink: 0 }} />
                         <span title={lineTitle(l)} style={{ fontSize: 12.5, color: "var(--text)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{lineTitle(l)}</span>
                       </div>
-                      <div style={{ fontSize: 11, color: "var(--text-4)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {KIND[l.kind].label}
+                      <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 2, paddingLeft: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <span title={SHAPE[l.shape].hint}>{SHAPE[l.shape].label}</span> · {KIND[l.kind].label}
                         {l.kind === "disagreed" ? (l.providers.length > 1 ? <> · {l.providers.join(", ")}</> : null)
                           : l.shape === "chain-wide" ? <> · {l.providers.map(providerName).join(", ")}</> : null}
                         {l.waves.length > 1 ? <> · {l.waves.length} waves</> : null}
@@ -183,7 +181,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
                       </div>
                     </div>
                     {/* Its waves on the window's clock; one that started before the window runs off the left edge. */}
-                    <div style={{ position: "relative", height: 18, background: "var(--line)", borderRadius: 3 }}>
+                    <div style={{ position: "relative", height: 18, background: "var(--hover-2)", borderRadius: 2 }}>
                       {l.waves.map((w, i) => {
                         const left = x(w.start - step), right = x(w.end);
                         return (
@@ -205,7 +203,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
             })}
           </div>
           {lines.length > FIRST_LANES && (
-            <button data-track={all ? "errors.show_fewer_bursts" : "errors.show_all_bursts"} className="gw-btn" onClick={() => setAll(!all)} style={{ margin: "8px 16px 10px", padding: "3px 10px", fontSize: 11.5 }}>
+            <button data-track={all ? "errors.show_fewer_bursts" : "errors.show_all_bursts"} className="gw-btn" onClick={() => setAll(!all)} style={{ margin: "8px 16px 10px", padding: "3px 10px", fontSize: 12 }}>
               {all ? "Show fewer" : `Show all ${fmtComma(lines.length)}`}
             </button>
           )}
@@ -217,7 +215,7 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
           a lane: the counter does not say which. */}
       {data && data.outvoted.length > 0 && (kind === "all" || kind === "disagreed") && (
         <div style={{ padding: "8px 16px", fontSize: 12, color: "var(--text-3)", borderTop: "1px solid var(--line)", display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", color: "var(--text-2)", fontWeight: 600 }}>Outvoted<Tip text={TT.outvoted!} /></span>
+          <span style={{ display: "inline-flex", alignItems: "center", color: "var(--text-2)", fontWeight: 600 }}><Tip text={TT.outvoted!}>Outvoted</Tip></span>
           <span>
             {data.outvoted.slice(0, 6).map((o, i) => (
               <span key={`${o.spec}|${o.provider}`}>

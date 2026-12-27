@@ -82,7 +82,7 @@ export function DeploymentHealthBadge({
       </button>
       {open && (
         <div role="menu" aria-label="Providers to check"
-          style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", width: 400, maxHeight: "60vh", overflowY: "auto", background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 10, zIndex: 20, padding: 4 }}>
+          style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", width: 400, maxHeight: "60vh", overflowY: "auto", background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 6, zIndex: 20, padding: 4 }}>
           {attention.map((p) => {
             // An unhealthy provider says since when and why, on two lines; one
             // with no data says which kind in a few words, on one: nine rows
@@ -98,13 +98,13 @@ export function DeploymentHealthBadge({
                   <span className="gw-mono" style={{ color: "var(--text)", fontWeight: 600 }}>{p.endpointId}</span>
                   <span style={{ color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{buildChainMetaByIndex(p.spec).name}</span>
                   <span style={{ flex: 1 }} />
-                  <span style={{ color: healthColor(p.health), fontSize: 11.5, whiteSpace: "nowrap" }}>{word}</span>
+                  <span style={{ color: healthColor(p.health), fontSize: 12, whiteSpace: "nowrap" }}>{word}</span>
                 </div>
-                {unhealthy && <div style={{ fontSize: 11.5, color: "var(--text-3)", marginTop: 3, paddingLeft: 14, lineHeight: 1.45 }}>{p.reason}</div>}
+                {unhealthy && <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 3, paddingLeft: 14, lineHeight: 1.45 }}>{p.reason}</div>}
               </Link>
             );
           })}
-          {more > 0 && <div style={{ padding: "6px 10px 8px 24px", fontSize: 11.5, color: "var(--text-4)" }}>{more} more on the Providers tab</div>}
+          {more > 0 && <div style={{ padding: "6px 10px 8px 24px", fontSize: 12, color: "var(--text-4)" }}>{more} more on the Providers tab</div>}
         </div>
       )}
     </div>

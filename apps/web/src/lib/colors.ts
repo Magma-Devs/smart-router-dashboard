@@ -14,9 +14,9 @@ export const ERR_LBL: Record<string, string> = {
 export const ERR_HANDLED_CLR: string[] = ["var(--ok)", "var(--info)", "var(--warn)", "var(--text-3)"];
 
 /* ── Uptime / availability thresholds (single source of truth) ──────────────
-   Percentage boundaries for the green / amber / red status colour used on every
+   Percentage boundaries for the status colour used on every
    uptime + availability figure (upstream cards, roster, deep-dive, routers).
-     green  (ok)   ≥ 99.9%
+     quiet         ≥ 99.9% - the text colour: a figure is coloured to be looked at
      amber  (warn) ≥ 99%   (and < 99.9%)
      red    (err)  < 99%                                                       */
 export const UPTIME_OK_PCT = 99.9;
@@ -25,7 +25,7 @@ export const UPTIME_WARN_PCT = 99;
 /** CSS colour var for an availability/uptime PERCENTAGE (0..100). */
 export function uptimeColor(pct: number | null): string {
   if (pct === null) return "var(--text-4)";
-  if (pct >= UPTIME_OK_PCT) return "var(--ok)";
+  if (pct >= UPTIME_OK_PCT) return "var(--text)";
   if (pct >= UPTIME_WARN_PCT) return "var(--warn)";
   return "var(--err)";
 }
@@ -36,13 +36,15 @@ export function uptimeColorFrac(frac: number | null): string {
 }
 
 /* ── Error-rate thresholds ───────────────────────────────────────────────────
-   The Routers table's bands, shared with the chains drawer so a chain's error
-   rate reads the same colour in both.
+   A chain's bands, in the chains drawer.
      quiet          < 0.5%
      amber (warn)   < 1.5%
      red   (err)    ≥ 1.5%                                                      */
 export const ERR_WARN_PCT = 0.5;
 export const ERR_BAD_PCT = 1.5;
+/** One provider turns red later than a chain: the router retries its failed
+ *  tries elsewhere, so the clients seldom see them. */
+export const PROVIDER_ERR_BAD_PCT = 5;
 
 /** CSS colour var for an error-rate PERCENTAGE; `quiet` is the colour below the bands. */
 export function errRateColor(pct: number | null, quiet = "var(--text-2)"): string {
@@ -50,6 +52,13 @@ export function errRateColor(pct: number | null, quiet = "var(--text-2)"): strin
   if (pct < ERR_WARN_PCT) return quiet;
   if (pct < ERR_BAD_PCT) return "var(--warn)";
   return "var(--err)";
+}
+
+/** Same for ONE provider: amber where a chain's is, red from 5%. */
+export function providerErrColor(pct: number | null, quiet = "var(--text-2)"): string {
+  if (pct === null) return "var(--text-4)";
+  if (pct < ERR_WARN_PCT) return quiet;
+  return pct < PROVIDER_ERR_BAD_PCT ? "var(--warn)" : "var(--err)";
 }
 
 /* ── Tip freshness thresholds ───────────────────────────────────────────────

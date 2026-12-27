@@ -96,12 +96,12 @@ export function TransactionsChart({ win, specQ, routerIdQ, exactRange }: {
             )} />
         </div>
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 18, rowGap: 6, marginTop: 6, paddingLeft: PAD_X }}>
-          <span className="gw-mono" style={{ fontSize: 10, color: "var(--text-4)", textTransform: "uppercase", letterSpacing: "0.06em" }}>This window</span>
+          <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-4)",  }}>This window</span>
           {shown.map((r, k) => (
             <span key={r} style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
               <Swatch r={r} />
               <span style={{ fontSize: 11, color: "var(--text-2)" }}>{TX_RESULT[r].label}</span>
-              <span className="gw-mono gw-tnum" style={{ fontSize: 12, fontWeight: 700, color: "var(--text)" }}>{fmtComma(totals[k]!)}</span>
+              <span className="gw-mono gw-tnum" style={{ fontSize: 12, fontWeight: 600, color: "var(--text)" }}>{fmtComma(totals[k]!)}</span>
             </span>
           ))}
         </div>
@@ -118,7 +118,7 @@ export function TransactionsChart({ win, specQ, routerIdQ, exactRange }: {
     <div className="gw-card" style={{ padding: "13px 16px", marginBottom: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
         <span style={{ display: "inline-flex", alignItems: "center", fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
-          Transactions over time<Tip text={TT.txOverTime!} />
+          <Tip text={TT.txOverTime!}>Transactions over time</Tip>
         </span>
         <span style={{ fontSize: 11, color: "var(--text-4)" }}>
           {step ? `a bar per ${barSpanWords(step)}` : ""}{exactRange ? `${step ? " · " : ""}the last ${WINDOWS[win].label}, not the times you picked` : ""}

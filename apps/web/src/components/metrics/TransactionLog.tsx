@@ -20,8 +20,9 @@ import { WINDOWS, explainRouterError, type MetricWindow, type TransactionLookup,
 import { useApi } from "@/hooks/use-api";
 import { useLogReads } from "@/hooks/use-log-reads";
 import { useRouterFilter } from "@/hooks/use-router-options";
-import { Refreshing, SkelLine, SkelRows, SkelValue } from "@/components/gateway/Skel";
+import { Refreshing, SkelLine, SkelRows } from "@/components/gateway/Skel";
 import { ChainBadge } from "@/components/gateway/ChainBadge";
+import { StatStrip } from "@/components/gateway/StatStrip";
 import { Tip } from "@/components/gateway/Tip";
 import { TT } from "@/lib/tooltips";
 import { fmtComma, fmtPct } from "@/lib/format";
@@ -153,7 +154,7 @@ export function TxLookupPanel({ id, rangeQ, rangeWords, onClose }: { id: string;
   const o = row ? resultOf(row) : null;
   return (
     <LookupFrame id={id} found={row?.guid} onClose={onClose}
-      tag={o && <span className="gw-tag" style={{ fontSize: 10, color: o.color, borderColor: "currentColor" }}>{o.label}</span>}>
+      tag={o && <span style={{ fontSize: 12, fontWeight: 500, color: o.color }}>{o.label}</span>}>
       {isLoading ? (
         <SkelLine w="50%" />
       ) : error && !data ? (
@@ -257,7 +258,7 @@ export function TransactionLog({ chainFilter, win }: { chainFilter: string | nul
   );
 
   const cantRead = (title: string, body: React.ReactNode) => (
-    <div style={{ paddingTop: 8 }}>
+    <div>
       {header}
       <div className="gw-card" style={{ padding: "40px 24px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         <span style={{ fontSize: 13, color: "var(--text-3)" }}>{title}</span>
@@ -283,12 +284,12 @@ export function TransactionLog({ chainFilter, win }: { chainFilter: string | nul
     { label: "Transactions", tipKey: "txTotal", value: fmtComma(sum.total),
       // Not the whole window yet: say how much of it the count covers, never a bare "0+".
       sub: log.more
-        ? <>in the newest {readSpan(data?.range?.endMs, log.readFrom)} of the window - load older ones below</>
+        ? <>in the newest {readSpan(data?.range?.endMs, log.readFrom)}</>
         : <>sent through the router {when}</> },
     { label: "Sent", tipKey: "txSent", value: fmtComma(sum.accepted),
       sub: <>{share(sum.accepted)} · not confirmed on chain{sum.failedOnChain ? <> · {fmtComma(sum.failedOnChain)} failed on chain</> : null}</> },
     { label: "Refused", tipKey: "txRefused", value: fmtComma(sum.rejected),
-      sub: <>{share(sum.rejected)} · usually the transaction itself</> },
+      sub: <>{share(sum.rejected)}</> },
     { label: "Outcome unknown", tipKey: "txUnknown", value: fmtComma(sum.unknown),
       sub: sum.unknown
         ? <>may have been sent{sum.failed ? <> · {fmtComma(sum.failed)} not sent</> : null}</>
@@ -296,31 +297,17 @@ export function TransactionLog({ chainFilter, win }: { chainFilter: string | nul
   ];
 
   return (
-    <div style={{ paddingTop: 8 }}>
+    <div>
       {header}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 12, marginBottom: 12 }}>
-        {kpis.map((k) => (
-          <div key={k.label} className="gw-card" style={{ padding: "13px 16px" }}>
-            <div style={{ display: "inline-flex", alignItems: "center", fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
-              {k.label}<Tip text={TT[k.tipKey]!} />
-            </div>
-            <div className="gw-tnum" style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.05, marginTop: 7 }}>
-              {isLoading ? <SkelValue h={25} w={96} /> : k.value}
-            </div>
-            <div style={{ fontSize: 11, color: "var(--text-4)", marginTop: 6, minHeight: "1.5em" }}>
-              {isLoading ? <SkelLine w={176} /> : k.sub}
-            </div>
-          </div>
-        ))}
-      </div>
+      <StatStrip stats={kpis.map((k) => ({ key: k.label, label: k.label, tip: TT[k.tipKey], value: k.value, sub: k.sub, loading: isLoading }))} />
 
       <TransactionsChart win={win} specQ={specQ} routerIdQ={routerIdQ} exactRange={range !== null} />
 
       <div className="gw-card gw-log-card" style={{ padding: 0, overflow: "clip", ...headVar }}>
         <div ref={headRef} style={stickyListHeader}>
           <span style={{ display: "inline-flex", alignItems: "center", fontSize: 12, fontWeight: 600, color: "var(--text-2)" }}>
-            Transactions<Tip text={TT.txLog!} />
+            <Tip text={TT.txLog!}>Transactions</Tip>
             {data && <span style={{ fontWeight: 400, color: "var(--text-4)", marginLeft: 8 }}>{fmtComma(rows.length)}{rows.length !== allRows.length ? ` of ${fmtComma(allRows.length)}` : ""}</span>}
             <span style={{ marginLeft: 8, display: "inline-flex" }}><Refreshing show={log.refreshing} label="Reading newer transactions" /></span>
           </span>
@@ -403,8 +390,8 @@ export function TransactionLog({ chainFilter, win }: { chainFilter: string | nul
                           <div style={{ minWidth: 0 }}>
                             <div style={{ fontSize: 12 }} title={chainsTitle(r)}>{chainWords(r)}</div>
                             {r.method === "unknown"
-                              ? <div style={{ fontSize: 10.5, color: "var(--text-4)", fontStyle: "italic" }}>method not in the logs</div>
-                              : <div className="gw-mono" title={r.method} style={{ fontSize: 10.5, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.method}</div>}
+                              ? <div style={{ fontSize: 12, color: "var(--text-4)", fontStyle: "italic" }}>method not in the logs</div>
+                              : <div className="gw-mono" title={r.method} style={{ fontSize: 12, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.method}</div>}
                             {r.txHash && <div style={{ marginTop: 3 }}><TxHash hash={r.txHash} spec={r.spec} /></div>}
                           </div>
                         </div>

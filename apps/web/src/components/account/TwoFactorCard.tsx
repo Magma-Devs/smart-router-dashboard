@@ -42,11 +42,7 @@ export function TwoFactorCard() {
             )}
           </div>
         </div>
-        {twoFactor.enrolled ? (
-          <span className="pill" style={{ whiteSpace: "nowrap" }}>
-            <span className="dot-ok" /> On
-          </span>
-        ) : (
+        {!twoFactor.enrolled && (
           <Link data-track="account.two_factor_set_up"
             href="/account/two-factor"
             className="gw-btn gw-btn--primary"

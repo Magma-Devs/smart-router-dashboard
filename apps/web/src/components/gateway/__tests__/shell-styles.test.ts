@@ -81,7 +81,7 @@ describe("the top bar", () => {
   });
 
   it("folds the root crumb and the button labels away", () => {
-    expect(query![2]).toMatch(/\.gw-top__root,\s*\.gw-top__label\s*\{\s*display:\s*none;/);
+    expect(query![2]).toMatch(/\.gw-top__label\s*\{\s*display:\s*none;/);
   });
 
   it("keeps its pills and buttons on one line", () => {
@@ -91,8 +91,6 @@ describe("the top bar", () => {
   });
 
   it("marks what the fold hides", () => {
-    const shell = read("../Shell.tsx");
-    expect(shell).toContain('hasNarrowBrand(branding) ? undefined : "gw-top__root"');
     expect(query![2] + css).toMatch(/\.gw-brand:not\(\.gw-brand--kept\)\s*\{\s*display:\s*none;/);
     const report = read("../../incidents/ReportIncident.tsx");
     expect(report).toMatch(/<span className="gw-top__label">Report incident<\/span>/);

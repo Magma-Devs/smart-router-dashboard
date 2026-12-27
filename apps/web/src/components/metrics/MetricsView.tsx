@@ -156,17 +156,32 @@ export function MetricsView() {
 
   return (
     <div className="gw-page gw-metrics-inter" style={{ paddingBottom: 60 }}>
-      {/* The title - the chain's own name once one is picked - and the page's
-          actions beside it: refresh, the window, the logs. */}
-      <div className="gw-row" style={{ justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+      {/* One line: the title (the chain's own name once one is picked), the tabs,
+          and the page's actions - refresh, the window, the logs. */}
+      <div className="gw-row" style={{ alignItems: "center", gap: "0 20px", marginBottom: 16, flexWrap: "wrap", borderBottom: "1px solid var(--line)" }}>
         {chainObj ? (
           <h1 style={{ margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
             <ChainBadge spec={chainObj.spec} size={24} />
             {chainObj.name}
           </h1>
         ) : (
-          <h1 style={{ margin: 0 }}>Chains</h1>
+          <h1 style={{ margin: 0 }}>All chains</h1>
         )}
+        {/* The tabs outgrow a narrow screen: they scroll sideways rather than
+            wrap each label onto two lines. */}
+        <div style={{ display: "flex", alignSelf: "stretch", flex: "1 1 300px", minWidth: 0, overflowX: "auto", overflowY: "hidden" }}>
+          {([["metrics", "Overview"], ["upstreams", "Providers"], ["errors", "Errors"], ["transactions", "Transactions"]] as [Tab, string][]).map(([k, l]) => (
+            // A request in the URL is the tab's it was opened on (`?request=`): another tab drops it.
+            <button data-track="metrics.tab" key={k} onClick={() => pickTab(k)} style={{
+              whiteSpace: "nowrap", flexShrink: 0,
+              padding: "10px 0", marginRight: 24, border: "none", background: "transparent",
+              fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+              color: tab === k ? "var(--text)" : "var(--text-3)",
+              borderBottom: tab === k ? "2px solid var(--brand)" : "2px solid transparent",
+              marginBottom: -1, transition: "color 0.15s",
+            }}>{l}</button>
+          ))}
+        </div>
         <PageActions timeWindow={timeWindow} setTimeWindow={setTimeWindow} chainFilter={activeChain ?? "all"} />
       </div>
       {/* Beside the chains drawer the drawer picks the chain and the router. */}
@@ -176,31 +191,15 @@ export function MetricsView() {
             timeWindow={timeWindow} setTimeWindow={setTimeWindow} withActions={false} />
         </div>
       )}
-      {/* The tabs outgrow a narrow screen: they scroll sideways rather than
-          wrap each label onto two lines. */}
-      <div style={{ display: "flex", borderBottom: "1px solid var(--line)", marginBottom: 24, overflowX: "auto", overflowY: "hidden" }}>
-        {([["metrics", "Overview"], ["upstreams", "Providers"], ["errors", "Errors"], ["transactions", "Transactions"]] as [Tab, string][]).map(([k, l]) => (
-          // A request in the URL is the tab's it was opened on (`?request=`): another tab drops it.
-          <button data-track="metrics.tab" key={k} onClick={() => pickTab(k)} style={{
-            whiteSpace: "nowrap", flexShrink: 0,
-            padding: "8px 20px", border: "none", background: "transparent",
-            fontSize: 13, fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
-            color: tab === k ? "var(--text)" : "var(--text-3)",
-            borderBottom: tab === k ? "2px solid var(--brand)" : "2px solid transparent",
-            marginBottom: -1, transition: "color 0.15s",
-          }}>{l}</button>
-        ))}
-      </div>
-
       {/* Only when the chain is the whole story — a router selection implies its
           chain and its own banner says so, so two banners would say it twice.
           And not beside the chains drawer, where the picked row says it. */}
       {activeChain && !activeRouter && !drawerOpen && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, padding: "9px 14px", borderRadius: 9, background: "rgba(255,57,0,0.06)", border: "1px solid rgba(255,57,0,0.22)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, padding: "9px 14px", borderRadius: 6, background: "var(--surface)", border: "1px solid var(--line-2)" }}>
           <ChainBadge spec={activeChain} size={16} />
           <span style={{ fontSize: 13, color: "var(--text-2)" }}>Viewing <strong style={{ color: "var(--text)" }}>{chainObj ? chainObj.name : activeChain}</strong> - clear to see all chains.</span>
           <span style={{ flex: 1 }} />
-          <button data-track="metrics.clear_chain_filter" onClick={() => selectChain(null)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }}>Clear filter</button>
+          <button data-track="metrics.clear_chain_filter" onClick={() => selectChain(null)} style={{ border: "none", background: "none", color: "var(--info)", cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }}>Clear filter</button>
         </div>
       )}
 
@@ -210,7 +209,7 @@ export function MetricsView() {
           labels its own series with the chain and never with itself. Saying
           which of the two is happening beats letting the reader assume. */}
       {activeRouter && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, padding: "9px 14px", borderRadius: 9, background: "var(--hover)", border: "1px solid var(--line-2)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, padding: "9px 14px", borderRadius: 6, background: "var(--hover)", border: "1px solid var(--line-2)" }}>
           <ChainBadge spec={activeRouter.spec} size={16} />
           <span style={{ fontSize: 13, color: "var(--text-2)" }}>
             Router <strong className="gw-mono" style={{ color: "var(--text)" }}>{activeRouter.id}</strong>
@@ -219,7 +218,7 @@ export function MetricsView() {
               : " - every panel is scoped to it."}
           </span>
           <span style={{ flex: 1 }} />
-          <button data-track="metrics.clear_router_filter" onClick={() => selectRouter(null)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }}>Clear filter</button>
+          <button data-track="metrics.clear_router_filter" onClick={() => selectRouter(null)} style={{ border: "none", background: "none", color: "var(--info)", cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600, fontFamily: "inherit" }}>Clear filter</button>
         </div>
       )}
 
@@ -232,16 +231,18 @@ export function MetricsView() {
         <>
           <HeroPanel tw={timeWindow} spec={activeChain} />
           <CurrentlyUnavailable />
-          <TrafficOverTime timeWindow={timeWindow} spec={activeChain} />
-          {activeChain && <ChainTrafficByProvider spec={activeChain} timeWindow={timeWindow} />}
+          {/* Where a problem is, before how much traffic there was: a chain's
+              availability by provider, or every router side by side. */}
           {activeChain && <ChainAvailability spec={activeChain} timeWindow={timeWindow} />}
-          {/* The Routers table compares routers: with one chain picked, its cards above say it, and the
+          {/* The Routers table compares routers: with one chain picked, its availability above says it, and the
               chains list on the left picks between a chain's routers. */}
           {!activeChain && (
             <RouterOverview chainFilter={activeChain} timeWindow={timeWindow} onChainClick={(ch) => { setChainFilter(ch); track("chain_pick", { chain: ch, from: "router-row" }); pickTab("upstreams"); }}
               drill={{ row: focus.expand, tile: focus.tile }} linked={linked}
               onDrill={(d) => byHand((f) => ({ ...f, expand: d.row, tile: d.tile }))} />
           )}
+          <TrafficOverTime timeWindow={timeWindow} spec={activeChain} />
+          {activeChain && <ChainTrafficByProvider spec={activeChain} timeWindow={timeWindow} />}
         </>
       )}
       {tab === "upstreams" && (

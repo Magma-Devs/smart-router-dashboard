@@ -1,5 +1,5 @@
 import type { HealthState } from "@sr/shared";
-import { healthColor, healthHint, healthLabel, healthTagClass } from "@/lib/health";
+import { healthColor, healthHint, healthLabel } from "@/lib/health";
 
 /** Status dot alone, for a table cell that has its own label column. */
 export function HealthDot({ health, size = 7 }: { health: HealthState; size?: number }) {
@@ -15,16 +15,16 @@ export function HealthDot({ health, size = 7 }: { health: HealthState; size?: nu
 }
 
 /**
- * Dot + word chip. The one place a health state turns into UI, so the
+ * Dot + word, no box. A healthy one is quiet text beside a small dot; the word
+ * takes the state's colour only when it needs a look. The one place a health state turns into UI, so the
  * Upstreams roster, the Try-it drawer header and the deep-dive can't drift
  * apart again (see `lib/health.ts` for what they used to say).
  */
-export function HealthTag({ health, fontSize = 10, reason }: { health: HealthState; fontSize?: number; reason?: string }) {
+export function HealthTag({ health, fontSize = 12, reason }: { health: HealthState; fontSize?: number; reason?: string }) {
   return (
     <span
-      className={healthTagClass(health)}
       title={reason ?? healthHint(health)}
-      style={{ fontSize, padding: "1px 6px", display: "inline-flex", gap: 5, alignItems: "center" }}
+      style={{ fontSize, display: "inline-flex", gap: 6, alignItems: "center", whiteSpace: "nowrap", color: health === "unhealthy" || health === "unknown" ? healthColor(health) : "var(--text-2)" }}
     >
       <HealthDot health={health} size={6} />
       {healthLabel(health)}

@@ -166,7 +166,7 @@ function ReportIncidentModal({ open, onClose }: { open: boolean; onClose: () => 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }} role="radiogroup" aria-label="Severity">
               {INCIDENT_SEVERITIES.map((s) => {
                 const on = draft.severity === s;
-                const accent = s === "critical" ? "var(--err)" : "var(--brand)";
+                const accent = s === "critical" ? "var(--err)" : "var(--text)";
                 return (
                   <button
                     key={s}
@@ -175,7 +175,7 @@ function ReportIncidentModal({ open, onClose }: { open: boolean; onClose: () => 
                     aria-checked={on}
                     onClick={() => set({ severity: s })}
                     style={{
-                      display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", borderRadius: 8,
+                      display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", borderRadius: 6,
                       border: "1px solid " + (on ? accent : "var(--line)"),
                       background: on ? "color-mix(in srgb, " + accent + " 6%, var(--surface))" : "var(--surface)",
                       cursor: "pointer", textAlign: "left", fontFamily: "inherit", color: "var(--text)",
@@ -188,7 +188,7 @@ function ReportIncidentModal({ open, onClose }: { open: boolean; onClose: () => 
                     }} />
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{INCIDENT_SEVERITY_LABELS[s]}</div>
-                      <div style={{ fontSize: 11.5, color: "var(--text-3)", marginTop: 2 }}>
+                      <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 2 }}>
                         {INCIDENT_SEVERITY_DESCRIPTIONS[s]}
                       </div>
                     </div>

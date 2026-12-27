@@ -203,7 +203,7 @@ export function ChainLogo({ spec, size = 16 }: { spec: string; size?: number }) 
   if (key) return CHAIN_LOGOS[key](size);
   const ch = buildChainMetaByIndex(spec);
   return (
-    <span style={{ width: size, height: size, borderRadius: 5, background: ch.color, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: Math.round(size * 0.55), fontWeight: 700, flexShrink: 0 }}>
+    <span style={{ width: size, height: size, borderRadius: 5, background: ch.color, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: Math.round(size * 0.55), fontWeight: 600, flexShrink: 0 }}>
       {ch.name.slice(0, 1).toUpperCase()}
     </span>
   );

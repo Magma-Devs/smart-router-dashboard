@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { buildChainMetaByIndex, WINDOWS, type ChainMetrics, type HeroSummary } from "@sr/shared";
+import { buildChainMetaByIndex, type ChainMetrics, type HeroSummary } from "@sr/shared";
 import { useApi } from "@/hooks/use-api";
 import { useChainFilter, useChainOptions } from "@/hooks/use-chain-options";
 import { useRouterFilter, useRouterOptions, type RouterOptionRow } from "@/hooks/use-router-options";
@@ -138,8 +138,6 @@ export function ChainDrawer() {
   return (
     <aside className="gw-chains">
       <div className="gw-chains__head">
-        <span className="title">Chains</span>
-      </div>
       {/* By name or spec index; Escape or the x clears it. */}
       <label className="gw-chains__search">
         <IconSearch size={13} />
@@ -149,24 +147,23 @@ export function ChainDrawer() {
           <button type="button" data-track="chains.clear_search_button" onClick={() => setQuery("")} aria-label="Clear search" title="Clear search">×</button>
         )}
       </label>
+      </div>
       <div className="gw-chains__cols" aria-hidden>
-        <span>Chain</span>
-        <span>Error rate</span>
+        <span className="name">Chain</span>
+        <span className="n">Requests</span>
+        <span className="err">Errors</span>
       </div>
       <nav className="gw-chains__list" aria-label="Chains">
         <a href={chainHref(null)} data-track="chains.all_chains_row" onClick={pick(null)} className={`gw-chain-row${chain === null ? " active" : ""}`} aria-current={chain === null ? "page" : undefined}>
           <span className="gw-chain-row__all" aria-hidden>
-            {rows.slice(0, 3).map((r) => <span key={r.spec} style={{ background: buildChainMetaByIndex(r.spec).color }} />)}
+            <span /><span /><span />
           </span>
           <span className="meta">
             <span className="name">All chains</span>
-            <span className="sub">
-              {rows.length} chains
-              {unhealthy > 0 && <span style={{ color: "var(--err)" }}> · {unhealthy} unhealthy</span>}
-            </span>
+            {unhealthy > 0 && <span className="sub" style={{ color: "var(--err)" }}>{unhealthy} unhealthy</span>}
           </span>
+          <span className="n gw-tnum">{loading ? "" : fmtNum(rows.reduce((n, r) => n + r.requests, 0))}</span>
           <ErrRate pct={successRate === null ? null : (1 - successRate) * 100} />
-          <span className="dot" style={{ visibility: "hidden" }} />
         </a>
         {groups.map(([label, list]) => (
           <div key={label ?? "all"} className="gw-chains__group">
@@ -197,14 +194,13 @@ export function ChainDrawer() {
         ))}
         {q && shown.length === 0 && <div className="gw-chains__empty">No chain matches &ldquo;{query}&rdquo;.</div>}
       </nav>
-      <div className="gw-chains__foot">Last {WINDOWS[timeWindow].label}</div>
     </aside>
   );
 }
 
 function ErrRate({ pct }: { pct: number | null }) {
   return (
-    <span className="err gw-mono" style={{ color: errRateColor(pct, "var(--text-3)") }}>
+    <span className="err gw-tnum" style={{ color: errRateColor(pct, "var(--text-3)") }}>
       {pct === null ? "" : `${pct.toFixed(2)}%`}
     </span>
   );
@@ -227,12 +223,11 @@ function ChainRow({ row, routers, active, open, loading, onPick }: {
       <ChainBadge spec={row.spec} size={18} />
       <span className="meta">
         <span className="name">{row.name}</span>
-        <span className="sub">{row.noTraffic ? "no traffic yet" : loading ? "…" : `${fmtNum(row.requests)} requests`}</span>
-        {/* Its own line: beside the requests it would be cut off. */}
         {routers > 1 && <span className="sub">{routers} routers</span>}
       </span>
+      {row.health !== "operational" && <span className="dot" role="img" aria-label={health} title={health} style={{ background: HEALTH_COLOR[row.health] }} />}
+      <span className="n gw-tnum">{row.noTraffic ? "no traffic" : loading ? "" : fmtNum(row.requests)}</span>
       <ErrRate pct={row.noTraffic || loading ? null : row.errPct} />
-      <span className="dot" role="img" aria-label={health} title={health} style={{ background: HEALTH_COLOR[row.health] }} />
     </a>
   );
 }

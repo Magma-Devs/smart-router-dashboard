@@ -5,6 +5,41 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.110.0]
+
+### Changed
+
+- **Every screen shows a fact once and keeps colour for problems.** The rules
+  are in CLAUDE.md, "The look".
+  - Chains: the title, the tabs and the time picker share one line; the figures
+    sit in one strip, then the Routers table (or one chain's availability), then
+    traffic. A chain and a router take one line each.
+  - A count is never coloured, however large. A chain's error rate is amber from
+    0.5% and red from 1.5%, as before; one provider's is red from 5%, since the
+    router retries its failed tries elsewhere. A provider's success rate takes
+    the same colour as its error rate.
+  - The chart colours of providers hold no green, amber or red, and stay apart
+    for colour-blind readers.
+  - Errors: the filters and the search share a row, and an opened request lists
+    its tries as plain lines.
+  - Setup is one directory.
+  - Audit log: an event's changes are in its own row. The group and the actor's
+    address are in the detail sheet; the Group filter is unchanged.
+
+### Removed
+
+- **The Routers table's Error rate column**, and that chart in an opened row: it
+  was 100% minus the availability beside it. A link to that chart opens the
+  row's first chart, with a notice.
+- **The endpoint window's Edit, Reissue, Revoke and "Last used"**, none of which
+  could work on any deployment.
+- The breadcrumbs beside the client's name, and the provider roster's Router
+  column where every row names the same router.
+
+### Fixed
+
+- The labels of "Sign in" and "Update password" are centred.
+
 ## [0.109.9]
 
 ### Changed

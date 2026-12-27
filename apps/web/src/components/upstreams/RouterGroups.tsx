@@ -1,7 +1,7 @@
 "use client";
 
-/* Router grouping for the Upstreams page — one card per router in the mounted
- * values file, rows for the (router × interface) endpoints it publishes.
+/* Router grouping for the Upstreams page — one directory, a group per router in
+ * the mounted values file, a line per (router × interface) endpoint it publishes.
  *
  * This is the former standalone Endpoints page (page-endpoints.jsx
  * EndpointsPage), folded in as the roster's third grouping: the page already
@@ -13,7 +13,7 @@
  *
  * SELF-HOSTED REALITY: an "endpoint" is one (router × interface) surface; its
  * address is the published gateway URL, else the local listen port. JWT suffix
- * / last-used are Magma-Cloud data — they render "—" (never fabricated). */
+ * / last-used are Magma-Cloud data, so they have no column here. */
 
 import { useMemo, useState } from "react";
 import {
@@ -42,7 +42,6 @@ import {
 } from "@/components/endpoints/bits";
 import { EndpointDetailSheet } from "@/components/endpoints/EndpointDetailSheet";
 import { TryNowButton } from "@/components/try-me/try-now-button";
-import type { UpstreamRow } from "@/components/upstreams/catalog";
 
 interface RouterGroup {
   routerId: string;
@@ -53,15 +52,12 @@ interface RouterGroup {
 
 export function RouterGroups({
   routers,
-  upstreams,
   search,
   netFilter,
   chainFilter,
   routerFilter,
 }: {
   routers: RouterTopology[];
-  /** Upstream roster — the detail sheet lists the nodes behind an endpoint. */
-  upstreams: UpstreamRow[];
   /** Page-level filters, applied to the rows this grouping renders. */
   search: string;
   netFilter: "all" | "mainnet" | "testnet";
@@ -137,37 +133,30 @@ export function RouterGroups({
       {groups.length === 0 ? (
         <p className="lede" style={{ padding: "12px 2px" }}>No endpoints match this filter.</p>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="gw-card gw-dir">
           {groups.map((group) => {
             const chain = buildChainMetaByIndex(group.spec);
             return (
-              <div key={group.routerId} className="gw-card" style={{ padding: "14px 16px" }}>
-
-                {/* Chain header. No raw-index chip — the name + brand icon
-                    identify the chain; only flag genuine testnets. The router
-                    id is appended only when several routers serve the SAME
-                    chain (e.g. a staging + production pair on one network),
-                    which is the only case where the chain name alone is
-                    ambiguous. */}
-                <div className="gw-row" style={{ gap: 10, alignItems: "center", marginBottom: 10 }}>
+              <div key={group.routerId} className="gw-dir__group">
+                {/* The chain, once per router. Its router id only when several
+                    routers serve the SAME chain (a staging + production pair),
+                    the one case where the chain's name is ambiguous. */}
+                <div className="gw-dir__head">
                   <ExplorerHomeLink spec={group.spec}>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                      <ChainBadge spec={group.spec} size={26} />
-                      <span style={{ fontSize: 13, fontWeight: 600 }}>{chain.name}</span>
+                      <ChainBadge spec={group.spec} size={20} />
+                      <span>{chain.name}</span>
                     </span>
                   </ExplorerHomeLink>
                   {duplicatedSpecs.has(group.spec) && (
-                    <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-3)" }}>{group.routerId}</span>
+                    <span className="gw-mono" style={{ fontSize: 12, fontWeight: 400, color: "var(--text-3)" }}>{group.routerId}</span>
                   )}
-                  {!chain.mainnet && (
-                    <span className="gw-tag" style={{ fontSize: 10, padding: "1px 6px" }}>testnet</span>
-                  )}
+                  {!chain.mainnet && <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-3)" }}>testnet</span>}
                 </div>
 
-                {/* Endpoint rows — compact, click to open sheet. Hover reveals
-                    a "Try now" button that fires a live request against the
-                    endpoint's address (the request console, inline). */}
-                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                {/* An endpoint per line; a click opens its sheet, hover shows
+                    "Try now", which fires a live request at its address. */}
+                <div className="gw-dir__rows">
                   {group.rows.map((ep) => {
                     const host = epDisplayHost(ep);
                     const url = epHttpUrl(ep);
@@ -175,15 +164,11 @@ export function RouterGroups({
                     const hovered = hoverId === ep.id;
                     return (
                       <div data-track="upstreams.endpoint_row" key={ep.id}
-                        className="gw-row"
+                        className="gw-dir__row gw-dir__row--link"
                         onClick={() => setDetailId(ep.id)}
                         onMouseEnter={() => setHoverId(ep.id)}
-                        onMouseLeave={() => setHoverId((cur) => (cur === ep.id ? null : cur))}
-                        style={{
-                          gap: 8, padding: "8px 10px", borderRadius: 6, cursor: "pointer",
-                          background: hovered ? "var(--hover-2)" : "var(--hover)",
-                          border: "1px solid var(--line)", alignItems: "center",
-                        }}>
+                        onMouseLeave={() => setHoverId((cur) => (cur === ep.id ? null : cur))}>
+                        <span style={{ width: 190, flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 8 }}>
                         <IfaceTag id={ep.iface} />
                         {/* Capabilities on this endpoint: the addons the
                             mounted config declares on its upstreams, plus the
@@ -191,10 +176,10 @@ export function RouterGroups({
                             (its listener serves the upgrade). Nothing shown
                             when there is none. */}
                         <CapabilityTags
-                          size="xs"
                           capabilities={capabilitiesOf({ addons: epAddons(ep), hasWs: epHasWs(ep) })}
                         />
-                        <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-2)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+                        </span>
+                        <span className="gw-mono" style={{ fontSize: 12, color: "var(--text-2)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
                           {host}
                         </span>
                         {/* Try now — inline request console; only when the row
@@ -226,16 +211,9 @@ export function RouterGroups({
                             <CopyButton text={url} />
                           </span>
                         )}
-                        {/* Last used — not tracked on self-hosted */}
-                        <span style={{ fontSize: 11, color: "var(--text-4)", flexShrink: 0, whiteSpace: "nowrap" }}>
-                          —
+                        <span style={{ width: 84, textAlign: "right", fontSize: 12, flexShrink: 0, color: cnt === 0 ? "var(--err)" : "var(--text-2)" }}>
+                          {cnt === 0 ? "No providers" : `${cnt} provider${cnt !== 1 ? "s" : ""}`}
                         </span>
-                        {/* Upstream count chip */}
-                        {cnt === 0
-                          ? <span style={{ fontSize: 10, fontWeight: 600, padding: "2px 7px", borderRadius: 4, background: "rgba(239,68,68,0.1)", color: "var(--err)", border: "1px solid rgba(239,68,68,0.22)", flexShrink: 0 }}>No providers</span>
-                          : <span style={{ fontSize: 10, fontWeight: 600, padding: "2px 7px", borderRadius: 4, background: "var(--hover-2)", color: "var(--text-3)", border: "1px solid var(--line)", flexShrink: 0 }}>{cnt} provider{cnt !== 1 ? "s" : ""}</span>}
-                        {/* JWT suffix — Magma Cloud feature, masked honest */}
-                        <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-3)", flexShrink: 0 }}>—</span>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><polyline points="9 18 15 12 9 6"/></svg>
                       </div>
                     );
@@ -252,7 +230,6 @@ export function RouterGroups({
         open={!!liveDetail}
         ep={liveDetail}
         onClose={() => setDetailId(null)}
-        upstreams={upstreams}
       />
     </>
   );

@@ -33,12 +33,12 @@ const SERVED = "Requests served";
 
 /** A block's colour by its availability: at the target, under it, under 99%. */
 const LEVELS = [
-  { min: TARGET, color: "var(--ok)", label: "99.9% or more" },
-  { min: 0.99, color: "var(--warn)", label: "99% to 99.9%" },
-  { min: -Infinity, color: "var(--err)", label: "Under 99%" },
+  { min: TARGET, color: "var(--cell-ok)", label: "99.9% or more" },
+  { min: 0.99, color: "var(--cell-warn)", label: "99% to 99.9%" },
+  { min: -Infinity, color: "var(--cell-err)", label: "Under 99%" },
 ] as const;
 const levelOf = (a: number) => LEVELS.find((l) => a >= l.min)!;
-const NO_TRAFFIC = "var(--line-2)";
+const NO_TRAFFIC = "var(--cell-none)";
 
 /** Two decimals, without the zeros that say nothing; under 100 never reads as 100. */
 const pct = (a: number) => {
@@ -127,7 +127,7 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 8, fontSize: 11, color: "var(--text-4)" }}>
         {stepSec > 0 && (
           <span>
-            a block per {barSpanWords(stepSec)} · {served ? "the top row: requests the router served; each provider: its tries that succeeded" : "coloured by the share of tries that succeeded"}
+            Each block is {barSpanWords(stepSec)}
           </span>
         )}
         {tl && !tl.available && <span style={{ color: "var(--warn)" }}>incomplete: the metrics store did not answer every read</span>}
@@ -144,11 +144,11 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
           {rows.map((r, i) => {
             const y = rowY(i);
             const label = r.name + (r.backup ? " (backup)" : "");
-            const maxChars = Math.floor((LEFT - 12) / 6.4);
+            const maxChars = Math.floor((LEFT - 12) / 6.8);
             const whole = availOf(total(r.blocks));
             return (
               <g key={r.name}>
-                <text x={0} y={y + 12} fontSize="11.5" fontWeight={i === 0 ? 600 : 400}
+                <text x={0} y={y + 12} fontSize="12" fontWeight={i === 0 ? 600 : 400}
                   fill={i === 0 ? "var(--text)" : r.inConfig ? "var(--text-2)" : "var(--text-4)"}>
                   <title>{r.inConfig ? label : `${label} - not in the config`}</title>
                   {label.length > maxChars ? label.slice(0, maxChars - 1) + "…" : label}
@@ -157,10 +157,10 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
                   const b = r.blocks[k];
                   const a = availOf(b ?? null);
                   const { x: bx, w: bw } = colOf(t);
-                  return <rect key={t} x={bx} y={y} width={bw} height={ROW_H} rx="2" fill={a === null ? NO_TRAFFIC : levelOf(a).color} opacity={a === null ? 0.5 : 0.85} />;
+                  return <rect key={t} x={bx} y={y} width={bw} height={ROW_H} rx="1" fill={a === null ? NO_TRAFFIC : levelOf(a).color} />;
                 })}
-                <text x={LEFT + plotW + 10} y={y + 12} fontSize="11.5" fontWeight={i === 0 ? 600 : 500}
-                  fill={whole === null ? "var(--text-4)" : whole < TARGET ? "var(--err)" : "var(--text)"} className="gw-tnum" fontFamily="var(--font-mono)">
+                <text x={LEFT + plotW + 10} y={y + 12} fontSize="12" fontWeight={i === 0 ? 600 : 500}
+                  fill={whole === null ? "var(--text-4)" : whole < 0.99 ? "var(--err)" : whole < TARGET ? "var(--warn)" : "var(--text)"} className="gw-tnum" fontFamily="var(--font-mono)">
                   {whole === null ? "—" : pct(whole)}
                 </text>
               </g>
@@ -171,8 +171,8 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
           ))}
         </svg>
         {hovI !== null && hovCol && tl && (
-          <div style={{ position: "absolute", top: 0, ...(tipRight ? { right: w - hovCol.x + 8 } : { left: hovCol.x + hovCol.w + 8 }), pointerEvents: "none", background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 8, padding: "8px 10px", whiteSpace: "nowrap", boxShadow: "0 6px 18px rgba(0,0,0,0.35)", fontSize: 11.5, display: "grid", gap: 3, minWidth: 190, zIndex: 5 }}>
-            <div className="gw-mono" style={{ color: "var(--text-3)", fontSize: 10.5, marginBottom: 3 }}>{barWords(times[hovI]!, stepSec, tl.asOf)}</div>
+          <div style={{ position: "absolute", top: 0, ...(tipRight ? { right: w - hovCol.x + 8 } : { left: hovCol.x + hovCol.w + 8 }), pointerEvents: "none", background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 6, padding: "8px 10px", whiteSpace: "nowrap", boxShadow: "0 6px 18px rgba(0,0,0,0.35)", fontSize: 12, display: "grid", gap: 3, minWidth: 190, zIndex: 5 }}>
+            <div className="gw-mono" style={{ color: "var(--text-3)", fontSize: 12, marginBottom: 3 }}>{barWords(times[hovI]!, stepSec, tl.asOf)}</div>
             {rows.map((r, i) => {
               const a = availOf(r.blocks[hovI] ?? null);
               return (
@@ -186,7 +186,7 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
           </div>
         )}
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 6, paddingLeft: LEFT, fontSize: 10.5, color: "var(--text-3)" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 6, paddingLeft: LEFT, fontSize: 12, color: "var(--text-3)" }}>
         {LEVELS.map((l) => <Key key={l.label} color={l.color} label={l.label} />)}
         <Key color={NO_TRAFFIC} label="No traffic" />
       </div>
@@ -197,7 +197,7 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
 function Key({ color, label }: { color: string; label: string }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-      <span style={{ width: 9, height: 9, borderRadius: 2, background: color, opacity: 0.85 }} />{label}
+      <span style={{ width: 9, height: 9, borderRadius: 2, background: color }} />{label}
     </span>
   );
 }

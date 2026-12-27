@@ -44,8 +44,8 @@ const PAD_R = 16;
  *  reply that came from its cache, not an upstream. */
 const CACHED_ROW = "Cached";
 
-/** The peers' colours; the selected upstream is always the brand colour. */
-const PEER_COLORS = ["#38bdf8", "#a78bfa", "#22c55e", "#eab308", "#ec4899", "#14b8a6", "#f97316", "#94a3b8"];
+/** The peers' colours; the selected provider is always the text colour, bold. */
+const PEER_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--series-${n})`);
 
 /** Series laid on a grid by time - NaN where one has no point there, which
  *  the chart draws as a gap. A point lands on its nearest slot. */
@@ -106,7 +106,7 @@ function LegendLine({ heading, rows, foot, onFocus, onToggle }: {
 }) {
   return (
     <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 18, rowGap: 6, marginTop: 6, paddingLeft: PAD_X, paddingRight: PAD_R }}>
-      {heading && <span className="gw-mono" style={{ fontSize: 10, color: "var(--text-4)", textTransform: "uppercase", letterSpacing: "0.06em" }}>{heading}</span>}
+      {heading && <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-4)",  }}>{heading}</span>}
       {rows.map((r) => (
         <span key={r.key} data-track={onToggle ? "upstreams.legend_toggle" : undefined} onMouseEnter={onFocus ? () => onFocus(r.key) : undefined} onMouseLeave={onFocus ? () => onFocus(null) : undefined}
           {...(onToggle ? {
@@ -117,10 +117,10 @@ function LegendLine({ heading, rows, foot, onFocus, onToggle }: {
           style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0, cursor: onToggle ? "pointer" : undefined, opacity: r.hidden ? 0.45 : 1, textDecoration: r.hidden ? "line-through" : undefined }}>
           <span style={{ width: r.mark === "box" ? 9 : 12, height: r.mark === "box" ? 9 : r.selected ? 3 : 2, borderRadius: r.mark === "box" ? 2 : 1, background: r.color, flexShrink: 0 }} />
           <span className={r.mark === "box" ? undefined : "gw-mono"} style={{ fontSize: 11, color: r.selected ? "var(--text)" : "var(--text-2)", fontWeight: r.selected ? 600 : 400, whiteSpace: "nowrap" }}>{r.name}</span>
-          {r.value != null && <span className="gw-mono gw-tnum" style={{ fontSize: 12, fontWeight: 700, color: "var(--text)" }}>{r.value}</span>}
+          {r.value != null && <span className="gw-mono gw-tnum" style={{ fontSize: 12, fontWeight: 600, color: "var(--text)" }}>{r.value}</span>}
         </span>
       ))}
-      {foot && <span style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--text-4)" }}>{foot}</span>}
+      {foot && <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--text-4)" }}>{foot}</span>}
     </div>
   );
 }
@@ -189,7 +189,7 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
   const peersEmpty = (series: UpstreamPeers["failed"][number], none: string) =>
     empty(peers.isLoading ? "Loading…" : peers.data?.failed.includes(series) ? "Couldn't read this series in time - try a shorter window." : none);
   const times = useMemo(() => gridTimes(grid), [grid]);
-  const colorOf = (u: string, i: number) => (u === name ? "var(--brand)" : PEER_COLORS[i % PEER_COLORS.length]!);
+  const colorOf = (u: string, i: number) => (u === name ? "var(--text)" : PEER_COLORS[i % PEER_COLORS.length]!);
   /* A line pointed at in a legend comes forward; the others fade. */
   const lineOf = (u: string, i: number, all: number[], curve: Series["curve"] = "smooth", idleAll?: boolean[]): Series => {
     const faded = focusUp != null && focusUp !== u;
@@ -197,7 +197,7 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
     const values = hidden.has(u) ? all.map(() => NaN) : all;
     const idle = hidden.has(u) ? undefined : idleAll;
     return u === name
-      ? { values, color: colorOf(u, i), width: 2.6, opacity: faded ? 0.25 : 1, fill: false, curve, idle }
+      ? { values, color: colorOf(u, i), width: 2.25, opacity: faded ? 0.25 : 1, fill: false, curve, idle }
       : { values, color: colorOf(u, i), width: focusUp === u ? 2.2 : 1.4, opacity: faded ? 0.2 : focusUp === u ? 1 : 0.8, fill: false, curve, idle };
   };
   /* The pointer snaps to the grid the lines are sampled on, so moving within
@@ -292,7 +292,7 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
   const zeroGaps = (vals: number[] | undefined) => (vals ?? []).map((v) => (Number.isFinite(v) ? v : 0));
   const errStacks: Layer[] = [
     { name: "Failed attempts", values: zeroGaps(errVals[0]), color: "var(--err)" },
-    ...(eot?.node ? [{ name: "Provider errors", values: zeroGaps(errVals[1]), color: "#f97316" }] : []),
+    ...(eot?.node ? [{ name: "Provider errors", values: zeroGaps(errVals[1]), color: "var(--warn)" }] : []),
   ];
   const sumOf = (vals: number[]) => vals.reduce((a, b) => a + b, 0);
   const errTotals = errStacks.map((l) => ({ name: l.name, color: l.color, total: sumOf(l.values) }));
@@ -321,7 +321,7 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
   const shared = { xDomain: dom, xTicks: ticks, hoverAt: hovT, onHoverAt: setHover, padX: PAD_X, padR: PAD_R } as const;
 
   return (
-    <div style={{ display: "grid", gap: 12, marginBottom: 12 }}>
+    <div className="gw-panels">
       <PMPanel full title="Errors over time"
         tip={`**Failed attempts**: attempts at ${name} with no usable response - a timeout, a connection error, a rate limit, an HTTP 5xx.\n\n**Provider errors**: error answers from the provider itself. Shown once the router reports them.\n\nOne bar per ${barSpanWords(barSec || 600)}, aligned to the clock; the last bar is still in progress.`}>
         {errTotal > 0 ? (
@@ -340,7 +340,7 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
                   ))}
                 </>
               )} />}
-            legend={<LegendLine heading="This window" rows={errRows} foot={errFoot} />} />
+            legend={<LegendLine rows={errRows} foot={errFoot} />} />
         ) : empty(eot ? `No errors at ${name} in this window.` : "Loading…")}
       </PMPanel>
 

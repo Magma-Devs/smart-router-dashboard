@@ -10,10 +10,11 @@ import { useEffect, useState } from "react";
 import { buildChainMetaByIndex, type MetricWindow, type UpstreamMetrics, type UpstreamRef } from "@sr/shared";
 import { useApi } from "@/hooks/use-api";
 import { CAUSE_SHORT, HEALTH_RANK, sinceWords } from "@/lib/health";
+import { providerErrColor } from "@/lib/colors";
 import { blockBehind, upstreamMetricColor } from "@/lib/upstream-presentation";
 import { ChainBadge } from "@/components/gateway/ChainBadge";
 import { ExplorerBlockLink, ExplorerHomeLink } from "@/components/gateway/ExplorerLink";
-import { HealthDot, HealthTag } from "@/components/gateway/HealthTag";
+import { HealthTag } from "@/components/gateway/HealthTag";
 import { Tip } from "@/components/gateway/Tip";
 import { ThCol, useSort } from "@/components/gateway/SortTable";
 import { Refreshing, Skel, SkelRows } from "@/components/gateway/Skel";
@@ -88,7 +89,7 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
     (filteredRouter && ids.includes(filteredRouter) ? filteredRouter : ids[0]) ?? null;
   const fmtReq = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : Math.round(n).toString());
   const fmtBlock = (n: number) => n.toLocaleString("en-US");
-  const PAGE = 8;
+  const PAGE = 10;
   const [page, setPage] = useState(0);
 
   const built: RosterRow[] = rows.map((v, i) => {
@@ -111,6 +112,9 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
     };
   });
 
+  // One router for every row says nothing a column should repeat.
+  const showRouter = loading || new Set(built.map((r) => r.routerIds.join())).size > 1;
+
   const { sorted, sort, onSort } = useSort<RosterRow>(built, { key: "natural", dir: "asc" });
   const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE));
   const curPage = Math.min(page, pageCount - 1);
@@ -120,11 +124,10 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
   return (
     <div className="gw-card" style={{ padding: 0, overflow: "hidden", marginBottom: 18 }}>
       <div style={{ padding: "11px 14px", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2)" }}>All providers</span>
-        <Tip text="Every provider × chain you've configured. Status reports current provider health. Request metrics reflect the selected time window. Click a row to drill into its full metrics below." />
+        <span className="gw-title"><Tip text="Every provider × chain you've configured. Status reports current provider health. Request metrics reflect the selected time window. Click a row to drill into its full metrics below.">All providers</Tip></span>
         <div style={{ flex: 1 }} />
         <span style={{ fontSize: 11, color: "var(--text-3)", display: "inline-flex", alignItems: "center", gap: 7 }}>
-          {loading ? <Skel w={168} h={9} /> : <>{rows.length} provider{rows.length === 1 ? "" : "s"} · request metrics over {timeWindow}</>}
+          {loading ? <Skel w={168} h={9} /> : null}
           <Refreshing show={!loading && refreshing} label="Refreshing providers" />
         </span>
       </div>
@@ -135,11 +138,11 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
         <thead>
           <tr>
             <ThCol sortKey="upstream" sort={sort} onSort={onSort}>Provider</ThCol>
-            <ThCol sortKey="router" sort={sort} onSort={onSort}>Router</ThCol>
+            {showRouter && <ThCol sortKey="router" sort={sort} onSort={onSort}>Router</ThCol>}
             {showChain && <ThCol sortKey="chain" sort={sort} onSort={onSort}>Chain</ThCol>}
             <ThCol align="right" tip={BLOCK_TIP} sortKey="block" sort={sort} onSort={onSort}>Last reported block</ThCol>
             <ThCol align="right" sortKey="requests" sort={sort} onSort={onSort}>Total requests</ThCol>
-            <ThCol align="right" sortKey="status" sort={sort} onSort={onSort}>Status</ThCol>
+            <ThCol sortKey="status" sort={sort} onSort={onSort}>Status</ThCol>
             <ThCol align="right" tip={`p95 latency over ${timeWindow}. Historical request data, independent of current health.`} sortKey="latency" sort={sort} onSort={onSort}>Latency</ThCol>
             <ThCol align="right" tip={ERROR_TIP} sortKey="err" sort={sort} onSort={onSort}>Error rate</ThCol>
           </tr>
@@ -147,15 +150,15 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
         <tbody>
           {pageRows.map((r) => {
             const v = r.pm;
+            const behind = blockBehind(v, fmtBlock);
             const key = upstreamKey(v);
             const on = key === activeKey;
             return (
-              <tr data-track="upstreams.provider_row" key={key} onClick={() => onSelect(key)} style={{ cursor: "pointer", background: on ? "rgba(255,57,0,0.06)" : undefined, boxShadow: on ? "inset 2px 0 0 var(--brand)" : undefined }}>
+              <tr data-track="upstreams.provider_row" key={key} onClick={() => onSelect(key)} className={on ? "is-selected" : undefined} aria-selected={on} style={{ cursor: "pointer" }}>
                 <td>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <HealthDot health={v.health} />
-                    <span style={{ fontSize: 13, fontWeight: on ? 700 : 500 }}>{r.name}</span>
-                    {v.role && <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", padding: "1px 6px", borderRadius: 4, color: v.role === "primary" ? "#60a5fa" : "#fb923c", background: v.role === "primary" ? "rgba(96,165,250,0.1)" : "rgba(251,146,60,0.1)" }}>{v.role === "primary" ? "Primary" : "Backup"}</span>}
+                    <span style={{ fontSize: 13, fontWeight: 500, whiteSpace: "nowrap" }}>{r.name}</span>
+                    {v.role === "backup" && <span style={{ fontSize: 12, color: "var(--text-3)" }}>backup</span>}
                   </div>
                 </td>
                 {/* Which config router declares this upstream. The series
@@ -164,7 +167,7 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
                     and then there is still only one series — the cell leads
                     with the filtered-on router and names the rest on hover
                     rather than badging every row that shares. */}
-                <td>
+                {showRouter && <td>
                   {r.routerIds.length === 0 ? (
                     <span style={{ fontSize: 12, color: "var(--text-4)" }} title="Traffic under a name the mounted config doesn't declare">—</span>
                   ) : (
@@ -176,7 +179,7 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
                       {leadRouter(r.routerIds)}
                     </span>
                   )}
-                </td>
+                </td>}
                 {showChain && (
                   <td>
                     <ExplorerHomeLink spec={r.pm.spec}>
@@ -193,17 +196,13 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
                       <ExplorerBlockLink spec={v.spec} block={v.latestBlock}>
                         <span className="gw-mono gw-tnum" style={{ fontSize: 12, color: "var(--text)" }}>{fmtBlock(v.latestBlock)}</span>
                       </ExplorerBlockLink>
+                      {/* Against the chain's latest block, the highest any of its
+                          providers reports; said beside the number, so a row stays one line. */}
+                      {behind && (
+                        <span title="Against the highest block any provider of this chain reports" style={{ order: -1, fontSize: 12, whiteSpace: "nowrap", color: behind.tone === "warn" ? "var(--warn)" : "var(--text-3)" }}>{behind.text}</span>
+                      )}
                     </span>
                   ) : <span style={{ fontSize: 12, color: "var(--text-4)" }}>—</span>}
-                  {/* Against the chain's latest block: the highest any of its providers reports.
-                      Green only on an operational provider: a block it reported before it went
-                      down must not read as "fine". */}
-                  {(() => {
-                    const behind = blockBehind(v, fmtBlock);
-                    return behind ? (
-                      <div title="Against the highest block any provider of this chain reports" style={{ fontSize: 10.5, marginTop: 3, lineHeight: 1.35, whiteSpace: "nowrap", color: behind.tone === "ok" ? upstreamMetricColor(v.health, "var(--ok)") : behind.tone === "warn" ? "var(--warn)" : "var(--text-3)" }}>{behind.text}</div>
-                    ) : null;
-                  })()}
                 </td>
                 {/* No special case for a row with no traffic: `0` requests and
                     three em dashes say it in the table's own language, and keep
@@ -211,13 +210,13 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
                     sentence that used to span these four cells repeated the
                     BACKUP badge two columns to the left. */}
                 <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 12, color: v.requests > 0 ? "var(--text)" : "var(--text-4)" }}>{fmtReq(v.requests)}</span></td>
-                <td style={{ textAlign: "right" }}>
+                <td>
                   <HealthTag health={v.health} reason={v.healthReason} />
                   {/* Why, on the row, and since when on a line of its own; the full sentence is the hover text. */}
                   {(() => {
                     const line = statusLines(v);
                     return line ? (
-                      <div title={line.title} style={{ fontSize: 10.5, marginTop: 3, lineHeight: 1.35, color: "var(--text-3)", whiteSpace: "nowrap" }}>
+                      <div title={line.title} style={{ fontSize: 12, marginTop: 3, lineHeight: 1.35, color: "var(--text-3)", whiteSpace: "nowrap" }}>
                         {line.why && <div>{line.why}</div>}
                         {line.since && <div>{line.since}</div>}
                       </div>
@@ -225,7 +224,7 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
                   })()}
                 </td>
                 <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 12 }}>{v.p95Ms != null ? Math.round(v.p95Ms) + " ms" : "—"}</span></td>
-                <td style={{ textAlign: "right" }}>{(() => { const e = v.errorRate != null ? v.errorRate * 100 : null; return e != null ? <span className="gw-mono gw-tnum" style={{ fontSize: 12, color: upstreamMetricColor(v.health, e < 0.5 ? "var(--text-3)" : e < 1.5 ? "var(--warn)" : "var(--err)") }}>{e.toFixed(2)}%</span> : <span style={{ fontSize: 12, color: "var(--text-4)" }}>—</span>; })()}</td>
+                <td style={{ textAlign: "right" }}>{(() => { const e = v.errorRate != null ? v.errorRate * 100 : null; return e != null ? <span className="gw-mono gw-tnum" style={{ fontSize: 12, color: upstreamMetricColor(v.health, providerErrColor(e, "var(--text-3)")) }}>{e.toFixed(2)}%</span> : <span style={{ fontSize: 12, color: "var(--text-4)" }}>—</span>; })()}</td>
               </tr>
             );
           })}

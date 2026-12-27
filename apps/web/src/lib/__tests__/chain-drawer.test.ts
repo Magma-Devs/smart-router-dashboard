@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { attention, byAttention, chainHref, resolveScope, scopeFromSearch, tabFromSearch, type DrawerChain } from "../chain-drawer";
-import { errRateColor } from "../colors";
+import { errRateColor, providerErrColor } from "../colors";
 
 const row = (over: Partial<DrawerChain>): DrawerChain => ({
   spec: "ETH1", name: "Ethereum", mainnet: true, health: "operational",
@@ -104,12 +104,22 @@ describe("chainHref", () => {
 });
 
 describe("errRateColor", () => {
-  it("uses the Routers table's bands", () => {
+  it("uses a chain's bands", () => {
     expect(errRateColor(null)).toBe("var(--text-4)");
     expect(errRateColor(0.49)).toBe("var(--text-2)");
     expect(errRateColor(0.49, "var(--text-3)")).toBe("var(--text-3)");
     expect(errRateColor(0.5)).toBe("var(--warn)");
     expect(errRateColor(1.49)).toBe("var(--warn)");
     expect(errRateColor(1.5)).toBe("var(--err)");
+  });
+});
+
+describe("providerErrColor", () => {
+  it("turns amber where a chain does and red from 5%", () => {
+    expect(providerErrColor(null)).toBe("var(--text-4)");
+    expect(providerErrColor(0.49)).toBe("var(--text-2)");
+    expect(providerErrColor(0.5)).toBe("var(--warn)");
+    expect(providerErrColor(4.99)).toBe("var(--warn)");
+    expect(providerErrColor(5)).toBe("var(--err)");
   });
 });

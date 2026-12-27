@@ -326,7 +326,7 @@ export default function TeamPage() {
                             )}
                             {m.isMagmaAccount && <MagmaAccountTag />}
                           </div>
-                          <div
+                          {m.name && <div
                             style={{
                               fontSize: 11,
                               color: "var(--text-3)",
@@ -335,7 +335,7 @@ export default function TeamPage() {
                             }}
                           >
                             {m.email}
-                          </div>
+                          </div>}
                         </div>
                       </div>
                     </td>

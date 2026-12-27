@@ -56,7 +56,7 @@ export function AuthHeader({ title, subtitle }: { title: string; subtitle?: Reac
         style={{ objectFit: "contain" }}
       />
       <div>
-        <div style={{ fontWeight: 700, fontSize: 16 }}>{title}</div>
+        <div style={{ fontWeight: 600, fontSize: 16 }}>{title}</div>
         {subtitle && <div style={{ fontSize: 12, color: "var(--text-3)" }}>{subtitle}</div>}
       </div>
     </div>

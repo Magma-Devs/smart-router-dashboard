@@ -53,7 +53,7 @@ export function UsageIdLookup({ isAdmin }: { isAdmin: boolean }) {
         justifyContent: "space-between",
         background: "color-mix(in srgb, var(--info) 6%, transparent)",
         border: "1px solid color-mix(in srgb, var(--info) 30%, transparent)",
-        borderRadius: 8,
+        borderRadius: 6,
         padding: "10px 12px",
         marginBottom: 16,
         fontSize: 12.5,

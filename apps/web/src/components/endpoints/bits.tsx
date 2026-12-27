@@ -15,17 +15,16 @@ import { CopyButton } from "@/components/gateway/CopyButton";
 export interface IfaceDef {
   id: string;
   label: string;
-  color: string;
   desc: string;
   comingSoon?: boolean;
 }
 
 export const IFACES_DEF: IfaceDef[] = [
-  { id: "jsonrpc",       label: "JSON-RPC",      color: "#60a5fa", desc: "HTTP POST — standard JSON-RPC" },
-  { id: "wss",           label: "WebSocket",     color: "#34d399", desc: "WSS — persistent connection for subscriptions" },
-  { id: "grpc",          label: "gRPC",          color: "#a78bfa", desc: "HTTP/2 — protobuf" },
-  { id: "rest",          label: "REST",          color: "#fb923c", desc: "Cosmos LCD · Solana REST · chain-specific" },
-  { id: "tendermintrpc", label: "Tendermint RPC", color: "#22d3ee", desc: "Tendermint / CometBFT RPC" },
+  { id: "jsonrpc",       label: "JSON-RPC",      desc: "HTTP POST — standard JSON-RPC" },
+  { id: "wss",           label: "WebSocket",     desc: "WSS — persistent connection for subscriptions" },
+  { id: "grpc",          label: "gRPC",          desc: "HTTP/2 — protobuf" },
+  { id: "rest",          label: "REST",          desc: "Cosmos LCD · Solana REST · chain-specific" },
+  { id: "tendermintrpc", label: "Tendermint RPC", desc: "Tendermint / CometBFT RPC" },
 ];
 
 /** Config api-interface → design tag id ("websocket" wears the wss tag). */
@@ -64,14 +63,9 @@ export function epPublicWs(baseUrl: string, iface?: string): string {
 
 export function IfaceTag({ id }: { id: string }) {
   const tagId = tagIdForIface(id);
-  const iface = IFACES_DEF.find((i) => i.id === tagId) || { label: id, color: "#888" };
+  const iface = IFACES_DEF.find((i) => i.id === tagId) || { label: id };
   return (
-    <span style={{
-      display: "inline-flex", alignItems: "center", flexShrink: 0,
-      padding: "2px 7px", borderRadius: 4, fontSize: 10, fontWeight: 600,
-      background: iface.color + "18", color: iface.color,
-      textTransform: "uppercase", letterSpacing: "0.05em",
-    }}>{iface.label}</span>
+    <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 500, color: "var(--text)", whiteSpace: "nowrap" }}>{iface.label}</span>
   );
 }
 
@@ -94,7 +88,7 @@ export function UrlBlock({ label, url }: { label: string; url: string }) {
   return (
     <div style={{ padding: "9px 11px", borderRadius: 7, background: "var(--bg)", border: "1px solid var(--line)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 3 }}>
-        <span style={{ fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.07em", color: "var(--text-3)" }}>{label}</span>
+        <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-3)" }}>{label}</span>
         <CopyButton text={url} />
       </div>
       <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-2)", wordBreak: "break-all", display: "block" }}>{url}</span>

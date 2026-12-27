@@ -99,10 +99,19 @@ describe("the audit table", () => {
     expect(table(render([sessionEnded]))).toContain("sam@example.com");
   });
 
-  it("names the group on each row", () => {
-    expect(table(render([{ ...failedSignIn, action: "2fa.reset", group: "2fa" }]))).toContain(
-      ">2FA</span>",
+  it("leaves the group to the filter and the detail sheet", () => {
+    const row = table(render([{ ...failedSignIn, action: "2fa.reset", group: "2fa" }]));
+    expect(row).toContain("2FA reset");
+    expect(row).not.toContain("gw-tag");
+  });
+
+  it("puts a change in its own event's row", () => {
+    const html = table(
+      render([{ ...failedSignIn, changes: [{ field: "role", from: "read_only", to: "admin" }] }]),
     );
+    const row = html.slice(html.indexOf("<tbody"));
+    expect(row.match(/<tr/g)).toHaveLength(1);
+    expect(row).toContain("read_only");
   });
 });
 

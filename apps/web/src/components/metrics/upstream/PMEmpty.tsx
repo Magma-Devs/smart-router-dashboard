@@ -64,7 +64,7 @@ export function PMEmpty({
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10 }}>
         <Fact label="Status" title={healthHint(pm.health)}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <span style={{ width: 6, height: 6, borderRadius: 999, background: healthColor(pm.health), boxShadow: `0 0 6px ${healthColor(pm.health)}` }} />
+            <span style={{ width: 6, height: 6, borderRadius: 999, background: healthColor(pm.health),  }} />
             <span style={{ color: healthColor(pm.health), fontWeight: 600 }}>{healthLabel(pm.health)}</span>
           </span>
         </Fact>
@@ -96,9 +96,9 @@ function Fact({ label, title, children }: { label: string; title?: string; child
   return (
     <div
       title={title}
-      style={{ padding: "8px 13px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--hover)", display: "flex", flexDirection: "column", gap: 3, minWidth: 120 }}
+      style={{ padding: "8px 13px", borderRadius: 6, border: "1px solid var(--line)", background: "var(--hover)", display: "flex", flexDirection: "column", gap: 3, minWidth: 120 }}
     >
-      <span style={{ fontSize: 9, color: "var(--text-4)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</span>
+      <span style={{ fontSize: 11, color: "var(--text-4)",  }}>{label}</span>
       <span style={{ fontSize: 13, color: "var(--text-2)" }}>{children}</span>
     </div>
   );

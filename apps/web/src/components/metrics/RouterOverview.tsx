@@ -24,7 +24,7 @@ import { ThCol, useSort } from "@/components/gateway/SortTable";
 import { Refreshing, Skel, SkelRows } from "@/components/gateway/Skel";
 import { TT } from "@/lib/tooltips";
 import { fmtComma, fmtNum } from "@/lib/format";
-import { errRateColor, uptimeColor } from "@/lib/colors";
+import { uptimeColor } from "@/lib/colors";
 import { healthColor, healthLabel } from "@/lib/health";
 import { ChainDetail, type ChainDetailRow } from "./ChainDetail";
 import { LinkNotice } from "./LinkNotice";
@@ -34,7 +34,7 @@ import { track } from "@/lib/usage";
 
 const BLOCK_TIP = "**The head this router serves** - `smartrouter_latest_block`, the tip it has accepted, leading with the furthest-ahead api interface.\n\nIt is a CHAIN-level series, so two routers on one chain read the same one. Per-provider lag lives on the Providers tab.\n\n**Click a height** to open it on the chain\u2019s block explorer. Chains with no verified block page show the number plain \u2014 the chain icon still opens their explorer.";
 
-const ROUTER_SR_TIP = "**Chain-level availability** - successful requests ÷ total, **rolled up across every provider** on the chain (what clients received).\n\nSame definition as per-provider Availability in the Providers tab.";
+const ROUTER_SR_TIP = "**Chain-level availability** - successful requests ÷ total (the rest is the error rate), **rolled up across every provider** on the chain (what clients received).\n\nSame definition as per-provider Availability in the Providers tab.";
 
 type RoStatus = "up" | "down" | "unknown";
 
@@ -179,7 +179,7 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
     <div className="gw-card" style={{ padding: 0, overflow: "hidden", marginBottom: 14 }}>
       <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2)", flex: 1, display: "inline-flex", alignItems: "center" }}>
-          Routers · how each router performs<Tip text="**One row per router in the mounted values file** - not per chain. A chain can be served by several routers, and the config is the only place they are distinguishable: no metric series carries a router.\n\nA **shared** row means the collector reports no per-router target label, so the chain-level figures cover every router on that chain. Two such rows carry the same numbers; adding them up would count that traffic twice. Provider counts are always the router's own.\n\n**Click a row** to expand its chain-health graphs over the selected window." />
+          <Tip text="**One row per router in the mounted values file** - not per chain. A chain can be served by several routers, and the config is the only place they are distinguishable: no metric series carries a router.\n\nA **shared** row means the collector reports no per-router target label, so the chain-level figures cover every router on that chain. Two such rows carry the same numbers; adding them up would count that traffic twice. Provider counts are always the router's own.\n\n**Click a row** to expand its chain-health graphs over the selected window.">Routers</Tip>
         </div>
         {/* `keepPreviousData` means a window change re-fetches with the OLD
             rows still on screen: `isLoading` is true for the new window while
@@ -207,7 +207,6 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
             <ThCol align="right" sortKey="requests" sort={sort} onSort={onSort}>Requests · {timeWindow}</ThCol>
             <ThCol align="right" tip={ROUTER_SR_TIP} sortKey="avail" sort={sort} onSort={onSort}>Availability</ThCol>
             <ThCol align="right" tip={TT.p95} sortKey="p95" sort={sort} onSort={onSort}>P95</ThCol>
-            <ThCol align="right" sortKey="err" sort={sort} onSort={onSort}>Error rate</ThCol>
             <ThCol sortKey="status" sort={sort} onSort={onSort}>Status</ThCol>
           </tr>
         </thead>
@@ -218,7 +217,7 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
               show — never beside rows from the previous window. */}
           {showSkeleton && <SkelRows rows={4} cols={[
             { w: 150 }, { w: 56, align: "right" }, { w: 84, align: "right" }, { w: 64, align: "right" },
-            { w: 62, align: "right" }, { w: 56, align: "right" }, { w: 58, align: "right" }, { w: 88 },
+            { w: 62, align: "right" }, { w: 56, align: "right" }, { w: 88 },
           ]} />}
           {sortedRouters.map((r) => {
             const sm = statusMeta[r.statusKind];
@@ -226,38 +225,32 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
             const isOpen = open === rowKey;
             return (
               <Fragment key={rowKey}>
-              <tr data-track="metrics.router_row" style={{ cursor: "pointer", background: isOpen ? "var(--hover)" : undefined }} onClick={() => { if (!isOpen) track("panel_open", { panel: "router-row" }); setOpen(isOpen ? null : rowKey); }}
+              <tr data-track="metrics.router_row" style={{ cursor: "pointer", background: isOpen ? "var(--hover-2)" : undefined }} onClick={() => { if (!isOpen) track("panel_open", { panel: "router-row" }); setOpen(isOpen ? null : rowKey); }}
                 title={`${r.routerId} on ${r.name} - click for chain health`}>
                 <td>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <ExplorerHomeLink spec={r.spec}><ChainBadge spec={r.spec} size={22} /></ExplorerHomeLink>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ fontSize: 13, fontWeight: 600 }}>{r.routerId}</span>
+                    <ExplorerHomeLink spec={r.spec}><ChainBadge spec={r.spec} size={18} /></ExplorerHomeLink>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap" }}>
+                        <span style={{ fontSize: 13, fontWeight: 500, whiteSpace: "nowrap" }}>{r.routerId}</span>
                         {r.attribution === "shared" && (
                           <span
                             className="gw-tag"
                             title={`${r.sharedWith.join(", ")} also serve${r.sharedWith.length === 1 ? "s" : ""} ${r.name}, and the collector reports no per-router target label - these numbers are all of them together. Adding the rows up would count that traffic twice.`}
-                            style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", padding: "1px 6px" }}
+                            
                           >
                             shared
                           </span>
                         )}
-                        {r.network && (
-                          <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", padding: "1px 6px", borderRadius: 4, color: r.network === "mainnet" ? "var(--text-3)" : "#a78bfa", background: r.network === "mainnet" ? "var(--hover)" : "rgba(167,139,250,0.12)" }}>{r.network}</span>
-                        )}
-                      </div>
-                      <span style={{ fontSize: 11, color: "var(--text-3)" }}>
-                        {r.name}{r.primaryName ? ` · via ${r.primaryName}${r.otherCount > 0 ? " + " + r.otherCount : ""}` : ""}
-                      </span>
+                        <span style={{ fontSize: 12, color: "var(--text-3)" }}>{r.name}</span>
                     </div>
                   </div>
                 </td>
                 <td style={{ textAlign: "right" }}>
-                  <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end" }}>
-                    <span className="gw-mono gw-tnum" style={{ fontSize: 13, fontWeight: 600 }}>{r.provCount}</span>
-                    {r.nPrimary != null && <span style={{ fontSize: 10, color: "var(--text-4)" }}>{r.nPrimary}P{r.nBackup ? " · " + r.nBackup + "B" : ""}</span>}
-                  </div>
+                  <span className="gw-tnum" style={{ whiteSpace: "nowrap" }}>
+                    {r.nBackup && r.nPrimary != null
+                      ? <>{r.nPrimary} <span style={{ color: "var(--text-3)" }}>+ {r.nBackup} backup</span></>
+                      : r.provCount}
+                  </span>
                 </td>
                 <td style={{ textAlign: "right" }}>
                   {r.tipBlock != null
@@ -267,13 +260,12 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
                     : <span style={{ fontSize: 12, color: "var(--text-4)" }}>—</span>}
                 </td>
                 <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 12 }}>{fmtNum(r.reqCount)}</span></td>
-                <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 13, fontWeight: 700, color: srColor(r.availPct) }}>{r.availPct != null ? r.availPct.toFixed(2) + "%" : "—"}</span></td>
+                <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 13, fontWeight: 500, color: srColor(r.availPct) }}>{r.availPct != null ? r.availPct.toFixed(2) + "%" : "—"}</span></td>
                 <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 12 }}>{r.p95Ms != null ? Math.round(r.p95Ms) + " ms" : "—"}</span></td>
-                <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 12, color: errRateColor(r.errPct) }}>{r.errPct != null ? r.errPct.toFixed(2) + "%" : "—"}</span></td>
                 <td>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 999, background: sm[0], boxShadow: "0 0 6px " + sm[0], flexShrink: 0 }} />
-                    <span style={{ fontSize: 12, color: "var(--text-2)" }}>{sm[1]}</span>
+                    <span style={{ width: 7, height: 7, borderRadius: 999, background: sm[0], flexShrink: 0 }} />
+                    <span style={{ fontSize: 12, whiteSpace: "nowrap", color: r.statusKind === "up" ? "var(--text-2)" : sm[0] }}>{sm[1]}</span>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 2, transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}><polyline points="6 9 12 15 18 9"/></svg>
                   </span>
                 </td>
@@ -284,7 +276,7 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
             );
           })}
           {data && sortedRouters.length === 0 && (
-            <tr><td colSpan={8} style={{ padding: "24px 16px", textAlign: "center", color: "var(--text-4)", fontSize: 13 }}>No routers match this filter.</td></tr>
+            <tr><td colSpan={7} style={{ padding: "24px 16px", textAlign: "center", color: "var(--text-4)", fontSize: 13 }}>No routers match this filter.</td></tr>
           )}
         </tbody>
       </table>

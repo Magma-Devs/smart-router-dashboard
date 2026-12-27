@@ -88,14 +88,6 @@ export function healthColor(health: HealthState): string {
   return HEALTH_COLOR[health];
 }
 
-/** `gw-tag` variant for a chip that carries a health state. */
-export function healthTagClass(health: HealthState): string {
-  if (health === "operational") return "gw-tag gw-tag--ok";
-  if (health === "unhealthy") return "gw-tag gw-tag--err";
-  if (health === "untracked") return "gw-tag";
-  return "gw-tag gw-tag--warn";
-}
-
 /** Worst-first ordering (an unhealthy row is the one you came to find). */
 export const HEALTH_RANK: Record<HealthState, number> = {
   unhealthy: 0,

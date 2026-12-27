@@ -80,7 +80,7 @@ export function ChangePasswordCard() {
           onChange={(e) => setRepeat(e.target.value)}
           error={fieldErrors.repeat}
         />
-        <div style={{ fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: "var(--text-3)", lineHeight: 1.5 }}>
           Your other devices will be signed out; this one stays.
         </div>
         <FormError message={error} />

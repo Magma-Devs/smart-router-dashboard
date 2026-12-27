@@ -75,7 +75,7 @@ export function ChangeRoleModal({
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <RolePicker value={role} onChange={setRole} />
-        <div style={{ fontSize: 11.5, color: "var(--text-3)", marginTop: 4, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4, lineHeight: 1.5 }}>
           This takes effect immediately, on whatever they have open right now, not at their next
           sign-in.
         </div>

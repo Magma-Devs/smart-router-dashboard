@@ -105,7 +105,7 @@ export function QrSlot({ qrSvg }: { qrSvg: string | undefined }) {
     height: 180,
     background: "#fff",
     padding: 8,
-    borderRadius: 8,
+    borderRadius: 6,
     flexShrink: 0,
   };
   if (qrSvg === undefined) {

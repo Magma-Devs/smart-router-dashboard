@@ -126,8 +126,8 @@ export function InteractiveChart({
       </svg>
       {hov != null && (
         <div style={{ position: "absolute", top: 6, left: cx(hov), transform: `translateX(${tipRight ? "-108%" : "8px"})`, pointerEvents: "none", background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 6, padding: "5px 9px", whiteSpace: "nowrap", boxShadow: "0 6px 18px rgba(0,0,0,0.35)" }}>
-          <div style={{ color: "var(--text-4)", fontSize: 10, fontFamily: "var(--font-mono)" }}>{fmtDayTime(times[hov]!)}</div>
-          <div className="gw-mono gw-tnum" style={{ color: "var(--text)", fontWeight: 700, fontSize: 13 }}>{fmt(values[hov]!)}</div>
+          <div style={{ color: "var(--text-4)", fontSize: 11, fontFamily: "var(--font-mono)" }}>{fmtDayTime(times[hov]!)}</div>
+          <div className="gw-mono gw-tnum" style={{ color: "var(--text)", fontWeight: 600, fontSize: 13 }}>{fmt(values[hov]!)}</div>
         </div>
       )}
     </div>

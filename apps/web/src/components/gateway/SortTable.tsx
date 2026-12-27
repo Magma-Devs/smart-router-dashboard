@@ -3,8 +3,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { Tip } from "./Tip";
 
-/* SortArrow + ThCol ported verbatim from the design prototype
-   (page-metrics.jsx). useSort reproduces the prototype's sort-state
+/* The tables' headers. The arrow shows on the sorted column, and on the one
+   under the pointer; on a right-aligned column it sits before the label, so
+   the label stays over its numbers. useSort reproduces the prototype's sort-state
    semantics: clicking the active column toggles asc/desc, clicking a
    new column sorts it desc. */
 
@@ -16,12 +17,7 @@ export interface SortState<K extends string = string> {
 }
 
 export function SortArrow({ active, dir }: { active: boolean; dir: SortDir | null }) {
-  return (
-    <span style={{ display: "inline-flex", flexDirection: "column", lineHeight: 0.7, marginLeft: 3, fontSize: 7, color: active ? "var(--brand)" : "var(--text-4)", opacity: active ? 1 : 0.55 }}>
-      <span style={{ opacity: active && dir === "asc" ? 1 : (active ? 0.3 : 1) }}>▲</span>
-      <span style={{ opacity: active && dir === "desc" ? 1 : (active ? 0.3 : 1) }}>▼</span>
-    </span>
-  );
+  return <span aria-hidden className={`gw-sort${active ? " gw-sort--on" : ""}`}>{active && dir === "asc" ? "▲" : "▼"}</span>;
 }
 
 export interface ThColProps<K extends string = string> {
@@ -39,11 +35,12 @@ export function ThCol<K extends string = string>({ children, align, tip, sortKey
   const sortable = !!sortKey && !!onSort;
   const active = sortable && !!sort && sort.key === sortKey;
   return (
-    <th style={{ textAlign: align || "left" }}>
+    <th style={{ textAlign: align || "left" }} aria-sort={active && sort ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
       <span data-track={track ?? "table.sort_header"} onClick={sortKey && onSort ? () => onSort(sortKey) : undefined}
-        style={{ display: "inline-flex", alignItems: "center", cursor: sortable ? "pointer" : "default", userSelect: "none" }}>
-        {children}{tip && <Tip text={tip} />}
-        {sortable && <SortArrow active={active} dir={active && sort ? sort.dir : null} />}
+        style={{ display: "inline-flex", verticalAlign: "top", alignItems: "center", gap: align === "right" ? 4 : 0, cursor: sortable ? "pointer" : "default", userSelect: "none" }}>
+        {align === "right" && sortable && <SortArrow active={active} dir={active && sort ? sort.dir : null} />}
+        {tip ? <Tip text={tip}>{children}</Tip> : children}
+        {align !== "right" && sortable && <SortArrow active={active} dir={active && sort ? sort.dir : null} />}
       </span>
     </th>
   );

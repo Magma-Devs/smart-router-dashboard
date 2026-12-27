@@ -4,11 +4,11 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type Rea
 import { createPortal } from "react-dom";
 import { pageOf, tabOf, track } from "@/lib/usage";
 
-/* The (i) beside a label, and the card it opens. The card points at its (i)
- * with an arrow, opens below it - above when there's no room - and never
- * past a screen edge; it is portalled to <body>, so no transformed ancestor
- * can move it. A tip with no text draws no (i): an icon that opens nothing is
- * worse than none. */
+/* A label that explains itself, and the card it opens. A dotted line under the
+ * label says there is a note; hover or keyboard focus opens it. The card
+ * points at the label with an arrow, opens below it - above when there's no
+ * room - and never past a screen edge; it is portalled to <body>, so no
+ * transformed ancestor can move it. With no text the label is plain. */
 
 /** `**bold**` and `*italic*` inside one line. */
 function inline(s: string): ReactNode[] {
@@ -58,19 +58,19 @@ export function renderTipText(text: string): ReactNode {
   });
 }
 
-/** The arrow's size and the space between it and the (i). */
+/** The arrow's size and the space between it and the label. */
 const ARROW = 6;
 const GAP = 4;
 
-export function Tip({ text }: { text: string | null | undefined }) {
+export function Tip({ text, children }: { text: string | null | undefined; children: ReactNode }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const icon = useRef<HTMLSpanElement>(null);
+  const label = useRef<HTMLSpanElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const arrow = useRef<HTMLSpanElement>(null);
   const id = useId();
 
   const open = () => {
-    const r = icon.current?.getBoundingClientRect();
+    const r = label.current?.getBoundingClientRect();
     if (r) setAnchor(r);
   };
   const close = () => setAnchor(null);
@@ -108,7 +108,7 @@ export function Tip({ text }: { text: string | null | undefined }) {
     return () => clearTimeout(t);
   }, [anchor]);
 
-  // A scroll moves the (i) out from under a card that stays put: close it.
+  // A scroll moves the label out from under a card that stays put: close it.
   useEffect(() => {
     if (!anchor) return;
     const onScroll = () => setAnchor(null);
@@ -116,26 +116,19 @@ export function Tip({ text }: { text: string | null | undefined }) {
     return () => window.removeEventListener("scroll", onScroll, true);
   }, [anchor]);
 
-  if (!text || !text.trim()) return null;
+  if (!text || !text.trim()) return <>{children}</>;
 
   return (
-    <span style={{ position: "relative", display: "inline-flex", verticalAlign: "middle" }}
-      onMouseEnter={open} onMouseLeave={close}>
-      <span ref={icon} tabIndex={0} role="button" aria-label="More about this" aria-describedby={anchor ? id : undefined}
-        onFocus={open} onBlur={close}
-        style={{
-          width: 14, height: 14, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center",
-          fontSize: 9, lineHeight: 1, fontFamily: "var(--font-ui)", flexShrink: 0, marginLeft: 4, cursor: "help", outline: "none",
-          background: anchor ? "var(--surface-2)" : "var(--bg-2)",
-          border: `1px solid ${anchor ? "var(--text-4)" : "var(--line-2)"}`,
-          color: anchor ? "var(--text)" : "var(--text-3)",
-          transition: "color 0.12s, border-color 0.12s, background 0.12s",
-        }}>i</span>
+    <>
+      <span ref={label} className="gw-tip" tabIndex={0} aria-describedby={anchor ? id : undefined}
+        onMouseEnter={open} onMouseLeave={close} onFocus={open} onBlur={close}>
+        {children}
+      </span>
       {anchor && typeof document !== "undefined" && createPortal(
         <div ref={card} id={id} role="tooltip"
           style={{
             position: "fixed", left: 0, top: 0, visibility: "hidden", zIndex: 9999, pointerEvents: "none",
-            width: "max-content", maxWidth: 320, padding: "11px 14px 12px", borderRadius: 10,
+            width: "max-content", maxWidth: 320, padding: "11px 14px 12px", borderRadius: 6,
             background: "var(--surface-2)", border: "1px solid var(--line-2)",
             boxShadow: "0 12px 32px rgba(0,0,0,0.45)",
             fontSize: 12, fontWeight: 400, lineHeight: 1.55, letterSpacing: "normal", textTransform: "none",
@@ -150,6 +143,6 @@ export function Tip({ text }: { text: string | null | undefined }) {
         </div>,
         document.body,
       )}
-    </span>
+    </>
   );
 }

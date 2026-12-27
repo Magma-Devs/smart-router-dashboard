@@ -44,19 +44,19 @@ export function ChainSelect({ value, onChange, chains: unsorted }: ChainSelectPr
   const cur = value === "all" ? null : chains.find((c) => c.spec === value);
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button data-track="filters.chain_select" onClick={() => setOpen((o) => !o)} style={{ height: 32, padding: "0 9px", borderRadius: 8, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 7 }}>
+      <button data-track="filters.chain_select" onClick={() => setOpen((o) => !o)} style={{ height: 32, padding: "0 9px", borderRadius: 6, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 7 }}>
         {cur
           ? <ChainBadge spec={cur.spec} size={16} />
           : <span style={{ display: "inline-flex", gap: 1.5 }}>
-              {chains.slice(0, 3).map((c) => <span key={c.spec} style={{ width: 4, height: 9, borderRadius: 1, background: c.color }} />)}
+              {chains.slice(0, 3).map((c) => <span key={c.spec} style={{ width: 4, height: 9, borderRadius: 1, background: "var(--text-3)" }} />)}
             </span>}
         <span>{cur ? cur.name : "All chains"}</span>
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 2, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 120, minWidth: 180, padding: 4, borderRadius: 9, background: "var(--surface-2)", border: "1px solid var(--line-2)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", maxHeight: 300, overflowY: "auto" }}>
+        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 120, minWidth: 180, padding: 4, borderRadius: 6, background: "var(--surface-2)", border: "1px solid var(--line-2)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", maxHeight: 300, overflowY: "auto" }}>
           <button data-track="filters.all_chains_option" onClick={() => { onChange("all"); setOpen(false); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: value === "all" ? "var(--hover)" : "transparent", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
-            <span style={{ display: "inline-flex", gap: 1.5 }}>{chains.slice(0, 3).map((c) => <span key={c.spec} style={{ width: 4, height: 10, borderRadius: 1, background: c.color }} />)}</span>
+            <span style={{ display: "inline-flex", gap: 1.5 }}>{chains.slice(0, 3).map((c) => <span key={c.spec} style={{ width: 4, height: 10, borderRadius: 1, background: "var(--text-3)" }} />)}</span>
             All chains
           </button>
           {chains.map((c) => (
@@ -66,7 +66,7 @@ export function ChainSelect({ value, onChange, chains: unsorted }: ChainSelectPr
               {/* A chain this page can't populate is still selectable — dimmed
                   and labelled beats hidden, which reads as "not configured". */}
               {c.hint && (
-                <span style={{ marginLeft: "auto", paddingLeft: 8, fontSize: 10, color: "var(--text-4)", whiteSpace: "nowrap" }}>{c.hint}</span>
+                <span style={{ marginLeft: "auto", paddingLeft: 8, fontSize: 11, color: "var(--text-4)", whiteSpace: "nowrap" }}>{c.hint}</span>
               )}
             </button>
           ))}

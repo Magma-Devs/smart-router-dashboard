@@ -82,7 +82,7 @@ export function SessionsCard() {
                 {s.client ?? "Unrecognized device"}
                 {s.current && <span style={{ color: "var(--info)", fontWeight: 600 }}> · this device</span>}
               </div>
-              <div className="gw-mono" style={{ fontSize: 11, color: "var(--text-3)", marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 2 }}>
                 {s.ip ? `${s.ip} · signed in` : "Signed in"} <LocalTime t={s.createdAt} format="relative" /> · seen{" "}
                 <LocalTime t={s.lastSeenAt} format="relative" />
               </div>

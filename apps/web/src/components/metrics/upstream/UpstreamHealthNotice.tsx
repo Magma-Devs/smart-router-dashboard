@@ -37,7 +37,7 @@ export function UpstreamHealthNotice({ health, reason, since, sinceOrEarlier, sp
   // With a time, the status and the time are one phrase; the reason follows it.
   const lead = when ? `Unhealthy ${when}.` : null;
   return (
-    <div role={byDesign ? "note" : "alert"} style={{ padding: "12px 14px", marginBottom: 12, border: `1px solid ${byDesign ? "var(--line-2)" : color}`, borderRadius: 8, background: "var(--hover)", fontSize: 13, display: "grid", gap: 6 }}>
+    <div role={byDesign ? "note" : "alert"} style={{ padding: "12px 14px", marginBottom: 12, border: `1px solid ${byDesign ? "var(--line-2)" : color}`, borderRadius: 6, background: "var(--hover)", fontSize: 13, display: "grid", gap: 6 }}>
       <div style={{ color }}>
         {lead ? <><span style={{ fontWeight: 600 }}>{lead}</span> {reason}</> : upstreamHealthNotice(health, reason)}
       </div>
@@ -70,7 +70,7 @@ function LastErrors({ spec, name, onOpenErrors }: { spec: string; name: string; 
     <div style={{ fontSize: 12, color: "var(--text-2)" }}>
       <strong style={{ color: "var(--text)" }}>{top.label.charAt(0).toUpperCase() + top.label.slice(1)}</strong> on {top.count} of {failed.length}{data.more ? "+" : ""} failed attempts in the last hour
       {onOpenErrors && (
-        <button data-track="upstreams.see_requests" onClick={() => { track("panel_open", { panel: "see-requests" }); onOpenErrors(span); }} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: "0 0 0 8px", fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+        <button data-track="upstreams.see_requests" onClick={() => { track("panel_open", { panel: "see-requests" }); onOpenErrors(span); }} style={{ border: "none", background: "none", color: "var(--info)", cursor: "pointer", padding: "0 0 0 8px", fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
           See the requests
         </button>
       )}

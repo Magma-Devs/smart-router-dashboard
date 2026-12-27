@@ -367,7 +367,7 @@ export function LoginForm({
               }}
             >
               <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
-              or continue with
+              or
               <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
             </div>
             <div style={{ display: "grid", gap: 8 }}>
