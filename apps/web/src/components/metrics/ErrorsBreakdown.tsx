@@ -140,7 +140,7 @@ export function ErrorsBreakdown({ chainFilter, win, focus = null, onFocus }: {
       // retried requests only, and a provider's error reply goes back to the
       // client without a retry - the list below shows those.
       color: emitted || failedNote ? undefined : "var(--text-4)",
-      sub: failedNote ?? (emitted ? (c?.failed ? <>the client got an error</> : <>of the retried requests. Provider errors returned as they are: in the list</>) : null) },
+      sub: failedNote ?? (emitted ? (c?.failed ? <>the client got an error</> : <>of the retried requests</>) : null) },
     { key: "recovered", label: "Recovered", tip: TT.retryRecovered, value: count(c?.recovered), color: emitted ? undefined : "var(--text-4)", loading: counts.isLoading,
       sub: emitted && c?.recoveryRate != null ? <>{fmtPct(c.recoveryRate, 1)} of retried requests</> : null },
     { key: "retried", label: "Retried requests", tip: TT.retriedRequests, value: count(c?.retried), color: emitted ? undefined : "var(--text-4)", loading: counts.isLoading,

@@ -158,15 +158,15 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
               ) : <PMNoVal />}
             </PMStat>
 
-            <PMStat label="Throughput" tip={"**Requests this provider answered**, an answer that carried a node error included: how much the router sends it, not how much of it was useful.\n\n**Answered with a result** counts clients' reads it answered without a node error - no write, no health check of the router's own. A backup that only gets the retries of calls another provider failed, and fails them too, shows its whole volume here and 0 results. It is shown once the router reports it."}>
+            <PMStat label="Throughput" tip={"**Requests this provider answered**, an answer that carried a node error included: how much the router sends it, not how much of it was useful.\n\n**No read answered with a result** is shown when every client read it answered came back with a node error. A backup that only gets the retries of calls another provider failed, and fails them too, shows its whole volume here all the same."}>
               {hasData ? (
                 <>
                   <div className="gw-mono gw-tnum" style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.2 }}>{fmtRps(pm.requests / WINDOWS[timeWindow].rangeSeconds)}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> req/s</span></div>
                   <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4 }}>{fmtNum(pm.requests)} requests</div>
-                  {pm.results != null && (
-                    <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4 }}>
-                      <span className="gw-mono gw-tnum" style={{ color: pm.results > 0 ? "var(--text-2)" : "var(--text-4)", fontWeight: 600 }}>{fmtNum(pm.results)}</span> reads answered with a result
-                    </div>
+                  {/* Beside a volume, a count of the useful answers only repeats it - except at none:
+                      a backup that fails every retry it gets would look busy and well. */}
+                  {pm.results === 0 && pm.requests > 0 && (
+                    <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4 }}>no read answered with a result</div>
                   )}
                 </>
               ) : <PMNoVal />}

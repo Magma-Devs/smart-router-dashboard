@@ -51,7 +51,7 @@ export function timeTicks(dom: [number, number] | undefined): XTick[] | undefine
 
 /** "10 minutes", "an hour", "6 hours", "a day" - one bar's span. */
 export const barSpanWords = (sec: number) =>
-  sec >= 86400 ? (sec === 86400 ? "a day" : `${sec / 86400} days`) : sec >= 3600 ? (sec === 3600 ? "an hour" : `${sec / 3600} hours`) : `${sec / 60} minutes`;
+  sec >= 86400 ? (sec === 86400 ? "a day" : `${sec / 86400} days`) : sec >= 3600 ? (sec === 3600 ? "an hour" : `${sec / 3600} hours`) : sec === 60 ? "1 minute" : `${sec / 60} minutes`;
 
 /** A bar's stretch in words - "Oct 20, 16:10 - 16:20", "… - now" for the one
  *  still filling. `endSec` is its end, `stepSec` its span, `asOf` when it was read. */

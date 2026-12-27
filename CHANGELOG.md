@@ -17,6 +17,11 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 - Setup leaves out "testnet" beside a chain whose name already says it.
 - Audit log: the "Object id" filter is "Target ID", after the table's Target
   column.
+- Errors and Transactions show the message inside an error that came as JSON,
+  not the JSON. The full text is on hover and in the opened row.
+- A provider's Throughput no longer counts the reads answered with a result
+  under nearly the same number of requests. It says so only when there are none.
+- Errors: the note under "Still failed" is "of the retried requests".
 - The providers list puts the unhealthy ones first, then the busiest. With ten
   rows a page, one could sit pages away from the heading that counts it.
 
@@ -25,6 +30,7 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 - **Traffic and Provider share no longer say "No requests"** when nothing was
   measured or the metrics store didn't answer: they say "No data for this
   window."
+- Availability says "Each block is 1 minute" on short windows, not "1 minutes".
 - Setup: a line's add-ons no longer run into its address.
 - A transaction's explorer link is in the link colour, not the brand's, which
   read as an error.
