@@ -124,7 +124,7 @@ export function AvailabilityBreakdown({ spec, routerId, win }: {
 
   return (
     <div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 8, fontSize: 11, color: "var(--text-4)" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 8, minHeight: 17, fontSize: 11, color: "var(--text-4)" }}>
         {stepSec > 0 && (
           <span>
             Each block is {barSpanWords(stepSec)}

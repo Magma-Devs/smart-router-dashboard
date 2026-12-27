@@ -15,7 +15,7 @@
  * design's initial order (down chains first, then by volume). */
 
 import { Fragment } from "react";
-import { buildChainMetaByIndex, type BlockHeights, type ChainTips, type MetricWindow, type RouterMetrics, type RouterTopology } from "@sr/shared";
+import { buildChainMetaByIndex, type BlockHeights, type ChainTips, type HealthState, type MetricWindow, type RouterMetrics, type RouterTopology } from "@sr/shared";
 import { useApi } from "@/hooks/use-api";
 import { Tip } from "@/components/gateway/Tip";
 import { ChainBadge } from "@/components/gateway/ChainBadge";
@@ -25,7 +25,8 @@ import { Refreshing, Skel, SkelRows } from "@/components/gateway/Skel";
 import { TT } from "@/lib/tooltips";
 import { fmtComma, fmtNum } from "@/lib/format";
 import { uptimeColor } from "@/lib/colors";
-import { healthColor, healthLabel } from "@/lib/health";
+import { operationalWords } from "@/lib/health";
+import { HealthException } from "@/components/gateway/HealthTag";
 import { ChainDetail, type ChainDetailRow } from "./ChainDetail";
 import { LinkNotice } from "./LinkNotice";
 import { useState } from "react";
@@ -75,6 +76,7 @@ interface RoRow {
   block: number;
 }
 
+const HEALTH_OF: Record<RoStatus, HealthState> = { up: "operational", down: "unhealthy", unknown: "unknown" };
 const STATUS_RANK: Record<RoStatus, number> = { down: 0, up: 1, unknown: 2 };
 
 /** The open row and its picked tile, held in the page's URL (`?expand=&tile=`). */
@@ -162,16 +164,11 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
   });
   const { sorted: sortedRouters, sort, onSort } = useSort<RoRow>(routers, { key: "natural", dir: "asc" });
 
+  // The heading says it for all of them; the column keeps only the arrow then.
+  const allFine = routers.every((r) => r.statusKind === "up");
   const srColor = uptimeColor;
   // A link's row, judged once the rollup for this window has answered.
   const rowGone = linked && open !== null && !!data && !isLoading && !base.some((r) => r.routerId === open);
-  /* Labels + colours from the shared vocabulary (`lib/health.ts`), which took
-     its wording from this table. */
-  const statusMeta: Record<RoStatus, [string, string]> = {
-    up: [healthColor("operational"), healthLabel("operational")],
-    down: [healthColor("unhealthy"), healthLabel("unhealthy")],
-    unknown: [healthColor("unknown"), healthLabel("unknown")],
-  };
 
   return (
     <>
@@ -186,7 +183,7 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
             `data` still holds the old one. The rows dim and the dot shows;
             skeletons appear only when there are no rows at all. */}
         <span style={{ fontSize: 11, color: "var(--text-3)", display: "inline-flex", alignItems: "center", gap: 7 }}>
-          {showSkeleton ? <Skel w={62} h={9} /> : <>{routers.length} router{routers.length === 1 ? "" : "s"}</>}
+          {showSkeleton ? <Skel w={62} h={9} /> : operationalWords(routers.map((r) => HEALTH_OF[r.statusKind]))}
           <Refreshing show={refreshing} label="Refreshing routers" />
         </span>
         <div className="gw-segctl">
@@ -207,7 +204,7 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
             <ThCol align="right" sortKey="requests" sort={sort} onSort={onSort}>Requests · {timeWindow}</ThCol>
             <ThCol align="right" tip={ROUTER_SR_TIP} sortKey="avail" sort={sort} onSort={onSort}>Availability</ThCol>
             <ThCol align="right" tip={TT.p95} sortKey="p95" sort={sort} onSort={onSort}>P95</ThCol>
-            <ThCol sortKey="status" sort={sort} onSort={onSort}>Status</ThCol>
+            {allFine ? <th aria-label="Details" /> : <ThCol sortKey="status" sort={sort} onSort={onSort}>Status</ThCol>}
           </tr>
         </thead>
         <tbody style={{ opacity: stale ? 0.55 : 1, transition: "opacity 0.2s" }}>
@@ -215,12 +212,11 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
               one that most needs to hold its shape while it lands: one
               skeleton row per column of the real table, only with no rows to
               show — never beside rows from the previous window. */}
-          {showSkeleton && <SkelRows rows={4} cols={[
+          {showSkeleton && <SkelRows cellPadY={11.5} rows={Math.min(topo.data?.routers.length || 6, 20)} cols={[
             { w: 150 }, { w: 56, align: "right" }, { w: 84, align: "right" }, { w: 64, align: "right" },
-            { w: 62, align: "right" }, { w: 56, align: "right" }, { w: 88 },
+            { w: 62, align: "right" }, { w: 56, align: "right" }, { w: 13, align: "right" },
           ]} />}
           {sortedRouters.map((r) => {
-            const sm = statusMeta[r.statusKind];
             const rowKey = r.routerId;
             const isOpen = open === rowKey;
             return (
@@ -263,10 +259,9 @@ export function RouterOverview({ onChainClick, chainFilter, timeWindow, drill, l
                 <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 13, fontWeight: 500, color: srColor(r.availPct) }}>{r.availPct != null ? r.availPct.toFixed(2) + "%" : "—"}</span></td>
                 <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 12 }}>{r.p95Ms != null ? Math.round(r.p95Ms) + " ms" : "—"}</span></td>
                 <td>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: 999, background: sm[0], flexShrink: 0 }} />
-                    <span style={{ fontSize: 12, whiteSpace: "nowrap", color: r.statusKind === "up" ? "var(--text-2)" : sm[0] }}>{sm[1]}</span>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 2, transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}><polyline points="6 9 12 15 18 9"/></svg>
+                  <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                    <HealthException health={HEALTH_OF[r.statusKind]} />
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: "auto", transform: isOpen ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}><polyline points="6 9 12 15 18 9"/></svg>
                   </span>
                 </td>
               </tr>

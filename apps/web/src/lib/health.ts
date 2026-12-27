@@ -95,3 +95,10 @@ export const HEALTH_RANK: Record<HealthState, number> = {
   unknown: 1,
   untracked: 3,
 };
+
+/** A list's heading: how many of its rows are operational. Null for an empty list. */
+export function operationalWords(states: readonly HealthState[]): string | null {
+  if (!states.length) return null;
+  const ok = states.filter((h) => h === "operational").length;
+  return ok === states.length ? "All operational" : `${ok} of ${states.length} operational`;
+}

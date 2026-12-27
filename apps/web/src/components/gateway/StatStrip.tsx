@@ -34,7 +34,7 @@ export function StatStrip({ stats, columns, dim = false }: { stats: Stat[]; colu
               </div>
               {/* The line under a figure is a claim about the deployment: a
                   ghost until the answer is in, never a sentence. */}
-              {s.loading ? <div className="gw-stats__sub"><SkelLine w={120} /></div>
+              {s.loading ? <div className="gw-stats__sub gw-stats__sub--skel"><SkelLine w={120} /></div>
                 : s.sub ? <div className="gw-stats__sub">{s.sub}</div> : null}
             </div>
           </div>

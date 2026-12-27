@@ -9,12 +9,12 @@
 import { useEffect, useState } from "react";
 import { buildChainMetaByIndex, type MetricWindow, type UpstreamMetrics, type UpstreamRef } from "@sr/shared";
 import { useApi } from "@/hooks/use-api";
-import { CAUSE_SHORT, HEALTH_RANK, sinceWords } from "@/lib/health";
+import { CAUSE_SHORT, HEALTH_RANK, operationalWords, sinceWords } from "@/lib/health";
 import { providerErrColor } from "@/lib/colors";
 import { blockBehind, upstreamMetricColor } from "@/lib/upstream-presentation";
 import { ChainBadge } from "@/components/gateway/ChainBadge";
 import { ExplorerBlockLink, ExplorerHomeLink } from "@/components/gateway/ExplorerLink";
-import { HealthTag } from "@/components/gateway/HealthTag";
+import { HealthException } from "@/components/gateway/HealthTag";
 import { Tip } from "@/components/gateway/Tip";
 import { ThCol, useSort } from "@/components/gateway/SortTable";
 import { Refreshing, Skel, SkelRows } from "@/components/gateway/Skel";
@@ -112,8 +112,10 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
     };
   });
 
+  // Every one operational: the heading says it, and the column would be empty.
+  const showStatus = rows.some((r) => r.health !== "operational");
   // One router for every row says nothing a column should repeat.
-  const showRouter = loading || new Set(built.map((r) => r.routerIds.join())).size > 1;
+  const showRouter = new Set(built.map((r) => r.routerIds.join())).size > 1;
 
   const { sorted, sort, onSort } = useSort<RosterRow>(built, { key: "natural", dir: "asc" });
   const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE));
@@ -127,7 +129,7 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
         <span className="gw-title"><Tip text="Every provider × chain you've configured. Status reports current provider health. Request metrics reflect the selected time window. Click a row to drill into its full metrics below.">All providers</Tip></span>
         <div style={{ flex: 1 }} />
         <span style={{ fontSize: 11, color: "var(--text-3)", display: "inline-flex", alignItems: "center", gap: 7 }}>
-          {loading ? <Skel w={168} h={9} /> : null}
+          {loading ? <Skel w={96} h={9} /> : operationalWords(rows.map((r) => r.health))}
           <Refreshing show={!loading && refreshing} label="Refreshing providers" />
         </span>
       </div>
@@ -142,7 +144,7 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
             {showChain && <ThCol sortKey="chain" sort={sort} onSort={onSort}>Chain</ThCol>}
             <ThCol align="right" tip={BLOCK_TIP} sortKey="block" sort={sort} onSort={onSort}>Last reported block</ThCol>
             <ThCol align="right" sortKey="requests" sort={sort} onSort={onSort}>Total requests</ThCol>
-            <ThCol sortKey="status" sort={sort} onSort={onSort}>Status</ThCol>
+            {showStatus && <ThCol sortKey="status" sort={sort} onSort={onSort}>Status</ThCol>}
             <ThCol align="right" tip={`p95 latency over ${timeWindow}. Historical request data, independent of current health.`} sortKey="latency" sort={sort} onSort={onSort}>Latency</ThCol>
             <ThCol align="right" tip={ERROR_TIP} sortKey="err" sort={sort} onSort={onSort}>Error rate</ThCol>
           </tr>
@@ -210,8 +212,8 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
                     sentence that used to span these four cells repeated the
                     BACKUP badge two columns to the left. */}
                 <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 12, color: v.requests > 0 ? "var(--text)" : "var(--text-4)" }}>{fmtReq(v.requests)}</span></td>
-                <td>
-                  <HealthTag health={v.health} reason={v.healthReason} />
+                {showStatus && <td>
+                  <HealthException health={v.health} reason={v.healthReason} />
                   {/* Why, on the row, and since when on a line of its own; the full sentence is the hover text. */}
                   {(() => {
                     const line = statusLines(v);
@@ -222,18 +224,18 @@ export function PMRoster({ rows, activeKey, onSelect, timeWindow, showChain = tr
                       </div>
                     ) : null;
                   })()}
-                </td>
+                </td>}
                 <td style={{ textAlign: "right" }}><span className="gw-mono gw-tnum" style={{ fontSize: 12 }}>{v.p95Ms != null ? Math.round(v.p95Ms) + " ms" : "—"}</span></td>
                 <td style={{ textAlign: "right" }}>{(() => { const e = v.errorRate != null ? v.errorRate * 100 : null; return e != null ? <span className="gw-mono gw-tnum" style={{ fontSize: 12, color: upstreamMetricColor(v.health, providerErrColor(e, "var(--text-3)")) }}>{e.toFixed(2)}%</span> : <span style={{ fontSize: 12, color: "var(--text-4)" }}>—</span>; })()}</td>
               </tr>
             );
           })}
-          {loading && <SkelRows rows={6} cols={[
-            { w: 156 }, { w: 96 }, ...(showChain ? [{ w: 110 }] : []), { w: 84, align: "right" as const }, { w: 62, align: "right" as const },
-            { w: 64, align: "right" as const }, { w: 56, align: "right" as const }, { w: 58, align: "right" as const },
+          {loading && <SkelRows cellPadY={11.5} rows={6} cols={[
+            { w: 156 }, ...(showChain ? [{ w: 110 }] : []), { w: 84, align: "right" as const }, { w: 62, align: "right" as const },
+            { w: 56, align: "right" as const }, { w: 58, align: "right" as const },
           ]} />}
           {!loading && rows.length === 0 && (
-            <tr><td colSpan={showChain ? 8 : 7} style={{ padding: "24px 16px", textAlign: "center", color: "var(--text-4)", fontSize: 13 }}>No providers configured yet.</td></tr>
+            <tr><td colSpan={showChain ? 6 : 5} style={{ padding: "24px 16px", textAlign: "center", color: "var(--text-4)", fontSize: 13 }}>No providers configured yet.</td></tr>
           )}
         </tbody>
       </table>

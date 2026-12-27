@@ -141,6 +141,12 @@ export function ErrorIncidents({ chainFilter, win, openKey, onOpen }: {
         </div>
       )}
 
+      {isLoading && !data && Array.from({ length: 4 }, (_, i) => (
+        <div key={i} style={{ display: "grid", gridTemplateColumns: `${GUTTER}px 1fr ${RIGHT}px`, alignItems: "center", height: 48, padding: "0 16px", borderTop: "1px solid var(--line)" }}>
+          <SkelLine w={150} /><SkelLine w="100%" h={18} /><span style={{ justifySelf: "end" }}><SkelLine w={56} /></span>
+        </div>
+      ))}
+
       {data && lines.length > 0 && (
         <div style={{ borderTop: "1px solid var(--line)" }}>
           {/* The time axis, over the lanes; each lane says its own times to a screen reader. */}

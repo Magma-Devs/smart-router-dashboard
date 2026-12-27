@@ -813,7 +813,7 @@ deployment to one label value:
 The rules the web's screens follow, so a new panel reads as the others do
 (tokens and `.gw-*` classes in `styles/globals.css`):
 
-- **Colour is a finding.** Healthy is plain text with a small dot; amber and red
+- **Colour is a finding.** Amber and red
   start at a threshold (`lib/colors.ts`). A count is never coloured, however large: a
   rate is what says whether it is a problem. A rate and its opposite (success,
   error) take one colour from one set of thresholds: red
@@ -821,6 +821,15 @@ The rules the web's screens follow, so a new panel reads as the others do
   router retries elsewhere. The brand colour is for the primary
   button, the page in the menu, the open tab and the logo - never a selected row
   or a link, where it reads as an error. Keyboard focus is `--focus`, blue.
+- **A status is said only when it is wrong.** In a list an operational row's
+  status cell is empty (`HealthException`; a screen reader still hears it), and
+  the heading says "All operational" or "7 of 9 operational"
+  (`operationalWords`), so an empty cell never reads as missing data; with every row operational
+  the column isn't drawn. One
+  provider's own page still names its status.
+- **No bar on the left of a row**: a selected or open row is its background.
+- **A page loads in its own shape.** Every panel holds its place with a ghost
+  (`Skel.tsx`), never the word "Loading…", and nothing moves when data lands.
 - **Figures sit in one strip** (`StatStrip`), not a card each. On the Overview
   the order is figures, then where a problem is (the Routers table, or one
   chain's availability), then traffic.

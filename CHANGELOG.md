@@ -5,6 +5,28 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.111.0]
+
+### Changed
+
+- **A status is shown only when something is wrong.** An operational router or
+  provider has an empty status cell, and the table's heading says "All
+  operational" or "7 of 9 operational"; with all of them
+  operational the Status column isn't drawn. Setup shows a provider's status only
+  when it isn't operational.
+- **A selected or opened row is marked by its background alone**, with no bar on
+  its left; the same for the page in the menu.
+- Errors: "context deadline" reads "timeout", coded by the router or not, so
+  both are one error in the filter and in "By error". "Providers exhausted"
+  reads "No provider left".
+
+### Fixed
+
+- **Pages move less while they load.** The figures, the Routers table, the Error
+  timeline and the provider charts hold their place, and Setup and the Audit log
+  show their shape instead of a blank page or "Loading…". A filter is as wide as
+  its picked option, so the filters and the search stay on one line.
+
 ## [0.110.0]
 
 ### Changed

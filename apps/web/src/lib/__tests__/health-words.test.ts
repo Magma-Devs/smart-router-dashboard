@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAUSE_SHORT, durationWords, sinceWords } from "../health";
+import { CAUSE_SHORT, durationWords, sinceWords, operationalWords } from "../health";
 
 describe("durationWords", () => {
   it("says a length of time in the largest units that matter", () => {
@@ -33,5 +33,13 @@ describe("the words for a cause", () => {
   it("names every cause but ok in a few words", () => {
     expect(CAUSE_SHORT.ok).toBeNull();
     for (const c of ["blocked", "checks-failing", "no-checks", "no-data"] as const) expect(CAUSE_SHORT[c]).toBeTruthy();
+  });
+});
+
+describe("operationalWords - a list's heading, since an operational row shows no status", () => {
+  it("counts the operational rows, and says so when it is every one", () => {
+    expect(operationalWords([])).toBeNull();
+    expect(operationalWords(["operational", "operational"])).toBe("All operational");
+    expect(operationalWords(["operational", "unhealthy", "unknown", "untracked"])).toBe("1 of 4 operational");
   });
 });

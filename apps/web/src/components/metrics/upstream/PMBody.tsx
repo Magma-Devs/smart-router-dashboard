@@ -23,6 +23,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { chartSampling, stuckAfterSec, stuckStretches, WINDOWS, type ChartGrid, type MetricWindow, type TimePoint, type UpstreamDetail, type UpstreamMetrics, type UpstreamPeers } from "@sr/shared";
+import { Skel } from "@/components/gateway/Skel";
 import { ColumnChart, LineChart, niceScale, type ChartHover, type ChartMarker, type Layer, type Series } from "@/components/gateway/charts";
 import { useApi } from "@/hooks/use-api";
 import { useFilters } from "@/components/gateway/FiltersProvider";
@@ -145,6 +146,9 @@ function ChartRow({ height, chart, legend }: { height: number; chart: ReactNode;
   );
 }
 
+/** A chart and its legend line, while they load. */
+const CHART_GHOST = <Skel w="100%" h={224} r={8} />;
+
 const empty = (text: string) => (
   <div style={{ height: 120, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: "var(--text-4)" }}>{text}</div>
 );
@@ -187,7 +191,7 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
   const maxGap = grid ? Math.floor(600 / grid.stepSec) : 0;
   // An empty chart after a read that failed says so, rather than "no requests".
   const peersEmpty = (series: UpstreamPeers["failed"][number], none: string) =>
-    empty(peers.isLoading ? "Loading…" : peers.data?.failed.includes(series) ? "Couldn't read this series in time - try a shorter window." : none);
+    peers.isLoading ? CHART_GHOST : empty(peers.data?.failed.includes(series) ? "Couldn't read this series in time - try a shorter window." : none);
   const times = useMemo(() => gridTimes(grid), [grid]);
   const colorOf = (u: string, i: number) => (u === name ? "var(--text)" : PEER_COLORS[i % PEER_COLORS.length]!);
   /* A line pointed at in a legend comes forward; the others fade. */
@@ -341,7 +345,7 @@ export function PMBody({ pm, detail, name, timeWindow, onOpenErrors }: {
                 </>
               )} />}
             legend={<LegendLine rows={errRows} foot={errFoot} />} />
-        ) : empty(eot ? `No errors at ${name} in this window.` : "Loading…")}
+        ) : eot ? empty(`No errors at ${name} in this window.`) : CHART_GHOST}
       </PMPanel>
 
       <PMPanel full title="Request volume"

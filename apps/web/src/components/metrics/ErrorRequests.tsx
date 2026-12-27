@@ -136,13 +136,16 @@ const failedAt = (r: ErrorRequestRow, upstream: string) =>
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Said in the Result column; the tries beside it don't say it again. */
+const NO_PROVIDER_LEFT = "No provider left";
+
 /** The router's error, by its own name: "failed relay, insufficient
  *  results ErrMsg: …" is "Insufficient results". */
 function routerReason(r: Pick<ErrorRequestRow, "error" | "exhausted">): string {
   const e = r.error ?? "";
   if (/insufficient results/i.test(e)) return "Insufficient results";
-  if (r.exhausted || /exhausted/i.test(e)) return "Providers exhausted";
-  if (/deadline exceeded|timed? ?out/i.test(e)) return "Timed out";
+  if (r.exhausted || /exhausted/i.test(e)) return NO_PROVIDER_LEFT;
+  if (/deadline exceeded|timed? ?out/i.test(e)) return "Timeout";
   const head = e.replace(/\s*ErrMsg:.*$/s, "").trim();
   return head ? sentence(head.length > 40 ? head.slice(0, 39) + "…" : head) : "Router error";
 }
@@ -599,7 +602,7 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
                       </div>
                     </td>
                     <td style={{ maxWidth: 0 }}>
-                      <Flow attempts={r.attempts} end={stopMarker(r)} replyColor={RESULT[r.result].color} quietReplied={r.result === "error-reply"} />
+                      <Flow attempts={r.attempts} end={resultError(r) === NO_PROVIDER_LEFT ? null : stopMarker(r)} replyColor={RESULT[r.result].color} quietReplied={r.result === "error-reply"} />
                     </td>
                     <td style={{ verticalAlign: "top", maxWidth: 0 }}>
                       <ResultCell {...RESULT[r.result]} label={statusOf(r).label} error={resultError(r)} />
