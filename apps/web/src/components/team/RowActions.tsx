@@ -151,7 +151,7 @@ export function RowActions({ label, actions }: { label: string; actions: RowActi
               zIndex: 60,
               minWidth: 170,
               padding: 4,
-              borderRadius: 10,
+              borderRadius: 6,
               background: "var(--surface-2)",
               border: "1px solid var(--line-2)",
               boxShadow: "0 12px 32px rgba(0,0,0,0.35)",

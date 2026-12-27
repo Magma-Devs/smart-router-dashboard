@@ -207,7 +207,7 @@ export function Details({ row }: { row: ErrorRequestRow }) {
 /** The kind of result as a tag, its meaning on hover. */
 function ResultTag({ row }: { row: ErrorRequestRow }) {
   const res = RESULT[row.result];
-  return <span className="gw-tag" title={res.hint} style={{ fontSize: 10, color: res.color, borderColor: "currentColor" }}>{res.label}</span>;
+  return <span title={res.hint} style={{ fontSize: 12, fontWeight: 500, color: res.color }}>{res.label}</span>;
 }
 
 /** One request looked up by its ID: its path, what the app got, and every try in full. */
@@ -259,7 +259,7 @@ export function Seg<T extends string>({ value, onChange, options, atLeast = fals
 }
 
 /** The filter row's dropdowns: capped, so a long error name can't push the row onto two lines. */
-const narrowSelect: React.CSSProperties = { ...filterSelectStyle, maxWidth: 200 };
+const narrowSelect: React.CSSProperties = { ...filterSelectStyle, maxWidth: 144 };
 
 /**
  * The list's times - the page window, or exact ones picked here or a bar's -
@@ -474,7 +474,6 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
           />
           <span style={{ flex: 1 }} />
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-          <span style={{ fontSize: 11, color: "var(--text-4)" }}>View</span>
           <Seg
             track="errors.view_toggle"
             value={grouped ? "grouped" : "every"}
@@ -485,12 +484,6 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
             ]}
           />
           </span>
-          <TimeRangeControl
-            range={range}
-            onChange={(r) => { track("filter_use", { list: "errors", filter: "time" }); list.pick(r); setPage(0); }}
-            windowLabel={WINDOWS[win].label}
-            windowMs={WINDOWS[win].rangeSeconds * 1000}
-          />
         </div>
         {/* Narrowing it down, and finding one request. */}
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -516,6 +509,12 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
             {upstream !== ALL && !upstreams.some((u) => u.name === upstream) && <option value={upstream}>{upstream}</option>}
             {upstreams.map((u) => <option key={u.name} value={u.name}>{u.name} ({fmtComma(u.count)})</option>)}
           </FilterSelect>
+          <TimeRangeControl
+            range={range}
+            onChange={(r) => { track("filter_use", { list: "errors", filter: "time" }); list.pick(r); setPage(0); }}
+            windowLabel={WINDOWS[win].label}
+            windowMs={WINDOWS[win].rangeSeconds * 1000}
+          />
           <span style={{ flex: 1 }} />
           <IdSearch onFind={find} />
         </div>
@@ -545,7 +544,7 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
           <span style={{ color: "var(--text-3)" }}>One group:</span>
           <span style={{ color: "var(--text)", fontWeight: 600 }}>{groupTitle(openGroup)}</span>
           <span className="gw-tnum" style={{ color: "var(--text-4)" }}>{fmtComma(openGroup.count)} request{openGroup.count === 1 ? "" : "s"}</span>
-          <button data-track="errors.back_to_groups" ref={backRef} className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5 }} onClick={() => { setGroupKey(null); setPage(0); }}>← All groups</button>
+          <button data-track="errors.back_to_groups" ref={backRef} className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 12 }} onClick={() => { setGroupKey(null); setPage(0); }}>← All groups</button>
         </div>
       )}
       {showGroups && span ? (
@@ -594,8 +593,8 @@ export function ErrorRequests({ chainFilter, win, upstream, onUpstream, initialR
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: 12 }} title={chainsTitle(r)}>{chainWords(r)}</div>
                           {r.method === "unknown"
-                            ? <div style={{ fontSize: 10.5, color: "var(--text-4)", fontStyle: "italic" }}>method not in the logs</div>
-                            : <div className="gw-mono" title={r.method} style={{ fontSize: 10.5, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.method}</div>}
+                            ? <div style={{ fontSize: 12, color: "var(--text-4)", fontStyle: "italic" }}>method not in the logs</div>
+                            : <div className="gw-mono" title={r.method} style={{ fontSize: 12, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.method}</div>}
                         </div>
                       </div>
                     </td>
@@ -796,12 +795,12 @@ function ErrorGroupsTable({ groups, rows, span, partial, windowLabel, hiddenReco
         <div style={{ padding: "9px 16px", fontSize: 12, color: "var(--text-2)", borderTop: "1px solid var(--line)", display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--ok)", flexShrink: 0 }} />
           Also {fmtComma(hiddenRecovered)} recovered request{hiddenRecovered === 1 ? "" : "s"} in {fmtComma(hiddenRecoveredGroups)} group{hiddenRecoveredGroups === 1 ? "" : "s"}: a provider failed and the router answered from another.
-          <button data-track="errors.show_recovered" className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5 }} onClick={onShowRecovered}>Show them</button>
+          <button data-track="errors.show_recovered" className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 12 }} onClick={onShowRecovered}>Show them</button>
         </div>
       )}
       {more && (
         <div style={{ display: "flex", justifyContent: "flex-end", padding: "10px 16px", borderTop: "1px solid var(--line)" }}>
-          <button data-track="errors.load_older" className="gw-btn" style={{ padding: "3px 10px", fontSize: 11.5 }} onClick={more.onLoad} disabled={more.loading}>
+          <button data-track="errors.load_older" className="gw-btn" style={{ padding: "3px 10px", fontSize: 12 }} onClick={more.onLoad} disabled={more.loading}>
             {more.loading ? "Loading…" : more.failed ? "Couldn't load - try again" : "Load older"}
           </button>
         </div>

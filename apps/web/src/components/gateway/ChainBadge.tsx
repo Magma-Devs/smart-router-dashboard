@@ -33,7 +33,7 @@ export function ChainBadge({ spec, size = 26 }: { spec: string; size?: number })
           justifyContent: "center",
           flexShrink: 0,
           fontFamily: "var(--font-mono)",
-          fontWeight: 700,
+          fontWeight: 600,
           fontSize: Math.round(size * 0.42),
           boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18)",
         }}

@@ -8,7 +8,6 @@ import {
   AuditDetail,
   auditSheetHeading,
   ChangeList,
-  GroupTag,
   NoteText,
   targetName,
 } from "@/components/audit/bits";
@@ -115,6 +114,8 @@ function Pager({
     hasOlder: page.hasOlder,
   });
   const end = !page.atNewest && !page.hasOlder;
+  // The whole log is on screen: there is nowhere to page to.
+  const single = page.atNewest && !page.hasOlder && !page.hasNewer && !page.arrived;
   return (
     <div
       className="gw-row"
@@ -143,7 +144,7 @@ function Pager({
             ))}
           </div>
         ) : null}
-        <button
+        {!single && <><button
           className="gw-btn"
           data-track="audit.newest_button"
           onClick={() => move(newestPage(location))}
@@ -171,7 +172,7 @@ function Pager({
           disabled={busy || !page.hasOlder || !page.endCursor}
         >
           Older →
-        </button>
+        </button></>}
       </div>
     </div>
   );
@@ -263,13 +264,13 @@ export function AuditView() {
 
       {/* Filters stay mounted even when the feed is empty — hiding them is how
           someone ends up staring at "no events" with a filter they can't see. */}
-      <div className="gw-card" style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 16 }}>
         <div
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
             gap: 12,
-            alignItems: "end",
+            alignItems: "start",
           }}
         >
           <FilterField label="Group">
@@ -434,7 +435,7 @@ export function AuditView() {
               <thead>
                 <tr>
                   {/* The reader's own clock, named; each time's tooltip gives it in UTC. */}
-                  <th style={{ width: 148 }}>Time <ZoneLabel /></th>
+                  <th style={{ width: 190 }}>Time <ZoneLabel /></th>
                   <th style={{ width: 190 }}>Actor</th>
                   <th>Action</th>
                   <th>Target</th>
@@ -445,8 +446,6 @@ export function AuditView() {
                 const email = actorEmail(event.actor);
                 const target = targetName(event);
                 return (
-                  // One <tbody> per event so the stacked changes belong to their
-                  // row rather than floating as a sibling.
                   <tbody key={event.id}>
                     <tr
                       data-track="audit.event_row"
@@ -462,24 +461,17 @@ export function AuditView() {
                       title="Open the full record"
                     >
                       <td>
-                        <div className="gw-mono" style={{ fontSize: 12 }}>
-                          <LocalTime t={event.time} format="date" />
-                        </div>
-                        <div className="gw-mono" style={{ fontSize: 11, color: "var(--text-3)" }}>
-                          <LocalTime t={event.time} format="timeSec" />
-                        </div>
+                        <span className="gw-tnum" style={{ whiteSpace: "nowrap" }}>
+                          <LocalTime t={event.time} format="date" />{" "}
+                          <span style={{ color: "var(--text-3)" }}><LocalTime t={event.time} format="timeSec" /></span>
+                        </span>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 550 }}>{event.actor.name}</div>
-                        {email ? (
-                          <div style={{ fontSize: 11, color: "var(--text-3)" }}>{email}</div>
-                        ) : null}
+                        <span title={email ?? undefined} style={{ fontWeight: 500 }}>{event.actor.name}</span>
                       </td>
                       <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          {eventLabel(event.action)}
-                          <GroupTag group={event.group} />
-                        </div>
+                        {eventLabel(event.action)}
+                        <ChangeList changes={event.changes} />
                         {event.note ? (
                           <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 2 }}>
                             <NoteText text={event.note} />
@@ -490,20 +482,12 @@ export function AuditView() {
                           came from, are in the detail sheet. */}
                       <td>
                         {target ? (
-                          <span style={{ fontSize: 12 }}>{target}</span>
+                          target
                         ) : (
                           <span style={{ color: "var(--text-4)" }}>—</span>
                         )}
                       </td>
                     </tr>
-                    {event.changes.length > 0 ? (
-                      <tr data-track="audit.event_changes_row" onClick={open} style={{ cursor: "pointer" }}>
-                        <td />
-                        <td colSpan={3} style={{ paddingTop: 0, paddingBottom: 12 }}>
-                          <ChangeList changes={event.changes} />
-                        </td>
-                      </tr>
-                    ) : null}
                   </tbody>
                 );
               })}
@@ -513,9 +497,11 @@ export function AuditView() {
           {/* Newer and Older rather than page numbers to pick: a page is the
               rows next to a row, not an offset, so there is no page 7 to jump
               to — and no offset for a new entry at the head to shift. */}
-          <div style={{ marginTop: 12 }}>
-            <Pager feed={feed} location={location} move={move} />
-          </div>
+          {!(feed.page.atNewest && !feed.page.hasOlder) && (
+            <div style={{ marginTop: 12 }}>
+              <Pager feed={feed} location={location} move={move} />
+            </div>
+          )}
         </>
       )}
 

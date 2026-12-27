@@ -856,7 +856,7 @@
   margin-left: 3px;
 }
 .ask-page {
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - 48px);
   min-height: 0;
   display: flex;
   flex-direction: column;

@@ -51,10 +51,9 @@ function StatStrip() { return null; }
 type GroupBy = "router" | "chain" | "upstream";
 
 /** Initial-badge fallback for unmatched (BYO) nodes — chain-colored. */
-function InitialBadge({ name, spec, size = 28 }: { name: string; spec?: string; size?: number }) {
-  const color = spec ? buildChainMetaByIndex(spec).color : "var(--surface-2)";
+function InitialBadge({ name, size = 28 }: { name: string; size?: number }) {
   return (
-    <span style={{ width: size, height: size, borderRadius: Math.round(size * 0.28), background: color, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: Math.round(size * 0.43), flexShrink: 0 }}>
+    <span style={{ width: size, height: size, borderRadius: Math.round(size * 0.28), background: "var(--hover-2)", color: "var(--text-2)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: Math.round(size * 0.43), flexShrink: 0 }}>
       {name.slice(0, 1).toUpperCase()}
     </span>
   );
@@ -107,14 +106,14 @@ function EndpointRow({
   // gate it.
   const tryWsUrl = tryUrl !== null && ifaceServesWs(row.iface) ? epPublicWs(tryUrl, row.iface) : null;
   return (
-    <div className="gw-row" style={{ gap: 8, padding: "6px 10px", background: "var(--hover)", borderRadius: 6, border: "1px solid var(--line)" }}>
+    <div className="gw-dir__row">
       {/* Upstream identity — only on a chain card, whose header names the
           chain instead. */}
       {showUpstream && (
         <div className="gw-row" style={{ gap: 7, flexShrink: 0, minWidth: 150 }}>
           {upstream.catalogId
             ? <UpstreamLogo id={upstream.catalogId} size={18} />
-            : <InitialBadge name={upstream.name} spec={row.spec} size={18} />}
+            : <InitialBadge name={upstream.name} size={18} />}
           <span style={{ fontSize: 12, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {upstream.name}
           </span>
@@ -141,22 +140,22 @@ function EndpointRow({
       {/* Role inline. Only reserve the slot when the config actually marks a
           role (helm is_backup). */}
       {(row.role === "primary" || row.role === "backup") && (
-      <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, minWidth: 78 }}>
-        {row.role === "primary" && (
-          <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 10, color: "var(--ok)", fontWeight: 500 }}>
-            <svg width="5" height="5" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="currentColor"/></svg>
-            primary
-          </span>
-        )}
-        {row.role === "backup" && (
-          <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 10, color: "#60a5fa", fontWeight: 500 }}>
-            <svg width="5" height="5" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="currentColor"/></svg>
-            backup
-          </span>
-        )}
-      </div>
+        <span style={{ flexShrink: 0, minWidth: 64, fontSize: 12, color: "var(--text-3)" }}>{row.role}</span>
       )}
-      <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-2)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{row.urlHost || "—"}</span>
+      {/* interface tag + this UPSTREAM's capabilities — its addons, plus ws
+          when its own node-url is a ws(s) one (the leg subscriptions ride).
+          Real config values, nothing invented. Same IfaceTag component the
+          Endpoints page uses so the words are the same. */}
+      <span style={{ width: 170, flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 8 }}>
+        {row.iface && <IfaceTag id={row.iface} />}
+        <CapabilityTags
+          capabilities={capabilitiesOf({
+            addons: row.addons,
+            hasWs: row.urlHost.startsWith("ws://") || row.urlHost.startsWith("wss://") || row.iface.endsWith("-ws"),
+          })}
+        />
+      </span>
+      <span className="gw-mono" style={{ fontSize: 12, color: "var(--text-2)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{row.urlHost || "—"}</span>
       {/* The config allows several routers on one chain (a staging +
           production pair on the same `network`), and a node they both declare
           gets a row from each — identical even once the chain is named. Sits
@@ -167,7 +166,7 @@ function EndpointRow({
         <span
           className="gw-mono"
           title={`Declared by router ${row.routerId} - more than one router on this chain declares this provider`}
-          style={{ fontSize: 10, padding: "1px 5px", borderRadius: 4, whiteSpace: "nowrap", color: "var(--text-3)", border: "1px solid var(--line)", flexShrink: 0 }}
+          style={{ fontSize: 12, whiteSpace: "nowrap", color: "var(--text-3)", flexShrink: 0 }}
         >
           {row.routerId}
         </span>
@@ -179,23 +178,11 @@ function EndpointRow({
         <span
           className="gw-mono"
           title={`Pinned to internal path ${row.internalPath}`}
-          style={{ fontSize: 10, padding: "1px 5px", borderRadius: 4, whiteSpace: "nowrap", color: "var(--text-2)", border: "1px solid var(--line)" }}
+          style={{ fontSize: 12, whiteSpace: "nowrap", color: "var(--text-3)", flexShrink: 0 }}
         >
           {row.internalPath}
         </span>
       )}
-      {/* interface tag + this UPSTREAM's capabilities — its addons, plus ws
-          when its own node-url is a ws(s) one (the leg subscriptions ride).
-          Real config values, nothing invented. Same IfaceTag component the
-          Endpoints page uses so the badge label + colour are consistent. */}
-      {row.iface && <IfaceTag id={row.iface} />}
-      <CapabilityTags
-        size="xs"
-        capabilities={capabilitiesOf({
-          addons: row.addons,
-          hasWs: row.urlHost.startsWith("ws://") || row.urlHost.startsWith("wss://") || row.iface.endsWith("-ws"),
-        })}
-      />
       {/* Try now — opens the Try-me drawer preselecting THIS interface. Only
           when the router exposes an address for it (nothing to dial
           otherwise). */}
@@ -331,8 +318,8 @@ export function UpstreamsView() {
         return (
           <div key={chainId} style={{
             display: "flex", alignItems: "center", gap: 12, marginBottom: 12,
-            padding: "11px 16px", borderRadius: 10,
-            background: "rgba(34,197,94,0.06)", border: "1px solid rgba(34,197,94,0.2)",
+            padding: "11px 16px", borderRadius: 6,
+            background: "color-mix(in srgb, var(--ok) 6%, transparent)", border: "1px solid color-mix(in srgb, var(--ok) 20%, transparent)",
           }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><polyline points="20 6 9 17 4 12"/></svg>
             <ChainBadge spec={chainId} size={20} />
@@ -400,10 +387,10 @@ export function UpstreamsView() {
       </div>
 
       {unhealthyOnly && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12, padding: "8px 14px", borderRadius: 8, background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.18)", fontSize: 12, color: "var(--warn)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12, padding: "8px 14px", borderRadius: 6, background: "color-mix(in srgb, var(--warn) 6%, transparent)", border: "1px solid color-mix(in srgb, var(--warn) 18%, transparent)", fontSize: 12, color: "var(--warn)" }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           Showing unhealthy providers only -{" "}
-          <button data-track="upstreams.clear_unhealthy_filter" onClick={() => setUnhealthyOnly(false)} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>clear filter</button>
+          <button data-track="upstreams.clear_unhealthy_filter" onClick={() => setUnhealthyOnly(false)} style={{ border: "none", background: "none", color: "var(--info)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>clear filter</button>
         </div>
       )}
 
@@ -427,32 +414,27 @@ export function UpstreamsView() {
           )}
         </div>
       ) : groupBy === "router" ? (
-        <RouterGroups routers={routers} upstreams={upstreams} search={search} netFilter={netFilter} chainFilter={activeChain} routerFilter={routerId} />
+        <RouterGroups routers={routers} search={search} netFilter={netFilter} chainFilter={activeChain} routerFilter={routerId} />
       ) : groupBy === "chain" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="gw-card gw-dir">
           {chainGroups.map((group) => {
             const chain = buildChainMetaByIndex(group.spec);
             return (
-              <div key={group.spec} className="gw-card" style={{ padding: "14px 16px" }}>
+              <div key={group.spec} className="gw-dir__group">
                 {/* header — the chain this card is about; the rows below name
                     the upstream instead. */}
-                <div className="gw-row" style={{ gap: 10, marginBottom: 12 }}>
+                <div className="gw-dir__head">
                   <ExplorerHomeLink spec={group.spec}>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                      <ChainBadge spec={group.spec} size={28} />
-                      <span style={{ fontSize: 13, fontWeight: 600 }}>{chain.name}</span>
+                      <ChainBadge spec={group.spec} size={20} />
+                      <span>{chain.name}</span>
                     </span>
                   </ExplorerHomeLink>
-                  <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-3)" }}>{group.spec}</span>
                   {!chain.mainnet && (
-                    <span className="gw-tag" style={{ fontSize: 10, padding: "1px 6px" }}>testnet</span>
+                    <span style={{ fontSize: 12, fontWeight: 400, color: "var(--text-3)" }}>testnet</span>
                   )}
-                  <span style={{ flex: 1 }} />
-                  <span style={{ fontSize: 10, fontWeight: 600, padding: "2px 7px", borderRadius: 4, background: "var(--hover-2)", color: "var(--text-3)", border: "1px solid var(--line)", flexShrink: 0 }}>
-                    {group.upstreams} provider{group.upstreams !== 1 ? "s" : ""}
-                  </span>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div className="gw-dir__rows">
                   {group.rows.map(({ upstream, row }, i) => (
                     <EndpointRow key={i} upstream={upstream} row={row} routers={routers} showUpstream />
                   ))}
@@ -465,7 +447,7 @@ export function UpstreamsView() {
           )}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="gw-card gw-dir">
           {displayed.map((pv) => {
             const visibleRows = pv.chainRows.filter(
               (row) => (!activeChain || row.spec === activeChain) &&
@@ -483,30 +465,24 @@ export function UpstreamsView() {
               else routersPerSpec.set(row.spec, new Set([row.routerId]));
             }
             return (
-              <div key={pv.id} className="gw-card" style={{ padding: "14px 16px", transition: "background 0.4s" }}>
+              <div key={pv.id} className="gw-dir__group">
                 {/* header */}
-                <div className="gw-row" style={{ gap: 14, flexWrap: "wrap", marginBottom: 12 }}>
-                  <div className="gw-row" style={{ gap: 10 }}>
-                    {pv.catalogId
-                      ? <UpstreamLogo id={pv.catalogId} size={28} />
-                      : <InitialBadge name={pv.name} spec={pv.chains[0]} size={28} />}
-                    <div className="gw-row" style={{ gap: 8 }}>
-                      <span style={{ fontSize: 13, fontWeight: 600 }}>{pv.name}</span>
-                      {/* No chain here. The header used to name the first chain
-                          in config order and summarise the rest as "+N" —
-                          which read as a primary the config never declared, and
-                          is duplication now that every row below names its own
-                          chain. The card is about the upstream; the chains are
-                          the rows. */}
-                      {pv.health !== "unknown" && <HealthTag health={pv.health} />}
-                    </div>
-                  </div>
+                <div className="gw-dir__head">
+                  {pv.catalogId
+                    ? <UpstreamLogo id={pv.catalogId} size={20} />
+                    : <InitialBadge name={pv.name} size={20} />}
+                  {/* No chain here: the group is about the provider, and each
+                      line beside it names its own chain. */}
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{pv.name}</span>
+                    {pv.health !== "unknown" && <span style={{ fontWeight: 400 }}><HealthTag health={pv.health} /></span>}
+                  </span>
                 </div>
                 {/* endpoint rows, one per (chain, upstream endpoint) served —
                     narrowed to the picked chain, so a card never lists chains
                     the filter excludes. Each names its chain: the header can
                     only name one, and the masked url names none. */}
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div className="gw-dir__rows">
                   {visibleRows.map((row, i) => (
                     <EndpointRow
                       key={i}

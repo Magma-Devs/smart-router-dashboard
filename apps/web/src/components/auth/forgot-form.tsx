@@ -11,7 +11,7 @@ import {
   BotCheckTokens,
   takeBotCheckToken,
 } from "@/lib/bot-check-tokens";
-import { AuthScreen } from "./auth-screen";
+import { AuthHeader, AuthScreen } from "./auth-screen";
 import { BotCheck } from "./bot-check";
 import { emailProblem } from "./field-checks";
 import { Field, FormError } from "./form-fields";
@@ -97,9 +97,7 @@ export function ForgotForm({ turnstileSiteKey }: { turnstileSiteKey?: string | n
   return (
     <AuthScreen>
       <div className="gw-card" style={{ width: "100%", maxWidth: 400, padding: 32 }}>
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>
-          {sent ? "Check your inbox" : "Reset your password"}
-        </div>
+        <AuthHeader title={sent ? "Check your inbox" : "Reset your password"} />
 
         {sent ? (
           <>

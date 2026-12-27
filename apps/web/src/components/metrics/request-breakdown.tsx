@@ -131,8 +131,9 @@ export function stepsOf(attempts: RelayAttempt[]): { title: string; attempts: Re
 
 const PROVIDER_COLUMNS = "minmax(110px, 1fr) minmax(150px, 2fr) 96px";
 
-/** One provider's line in a send: its name, how it went, how long it took; its own words under it. */
-function ProviderLine({ a, isWrite }: { a: RelayAttempt; isWrite: boolean }) {
+/** One provider's line in a send: its name (`named`: only when the send went to
+ *  several, the step's title says it otherwise), how it went, how long it took; its own words under it. */
+function ProviderLine({ a, isWrite, named }: { a: RelayAttempt; isWrite: boolean; named: boolean }) {
   const code = a.outcome === "failed" ? realCode(a) : null;
   const entry = code ? explainRouterError(code) : null;
   const r = responseWords(a, isWrite);
@@ -141,23 +142,22 @@ function ProviderLine({ a, isWrite }: { a: RelayAttempt; isWrite: boolean }) {
   const ran = a.endMs != null && a.outcome !== "skipped";
   return (
     <div style={{
-      display: "grid", gridTemplateColumns: PROVIDER_COLUMNS, columnGap: 12, alignItems: "center",
-      padding: "8px 12px", borderTop: "1px solid var(--line)",
-      background: a.replied ? "var(--surface-2)" : undefined,
+      display: "grid", gridTemplateColumns: named ? PROVIDER_COLUMNS : "minmax(150px, 1fr) 96px", columnGap: 12, alignItems: "center",
+      padding: named ? "6px 0" : 0,
     }}>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <span className="gw-mono" title={a.upstream} style={{ fontSize: 12, color: isCache(a.upstream) ? "var(--info)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{providerName(a.upstream)}</span>
-      </span>
+      {named && <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <span className="gw-mono" title={a.upstream} style={{ fontSize: 12, color: isCache(a.upstream) ? "var(--info)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{providerName(a.upstream)}</span>
+        </span>}
       <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
         {code
           ? <ErrorName code={code} entry={entry} nodeCode={a.nodeCode} message={a.message} />
           : <span style={{ fontSize: 12, color: r.color, whiteSpace: "nowrap" }}>{r.words}</span>}
         {entry && <SourceTag source={entry.source} />}
       </span>
-      <span className="gw-mono gw-tnum" style={{ fontSize: 11.5, color: "var(--text-2)", textAlign: "right" }}>{ran ? fmtTook(a.endMs! - a.atMs) : "—"}</span>
+      <span className="gw-mono gw-tnum" style={{ fontSize: 12, color: "var(--text-2)", textAlign: "right" }}>{ran ? fmtTook(a.endMs! - a.atMs) : "—"}</span>
       {below && (
         <div className={words ? "gw-mono" : undefined} title={below}
-          style={{ gridColumn: "1 / -1", marginTop: 4, fontSize: 11.5, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          style={{ gridColumn: "1 / -1", marginTop: 4, fontSize: 12, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {below}
         </div>
       )}
@@ -170,7 +170,7 @@ function Step({ n, title, last, children }: { n: number; title: React.ReactNode;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "20px minmax(0, 1fr)", columnGap: 12 }}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-        <span className="gw-tnum" style={{ width: 20, height: 20, borderRadius: 999, border: "1px solid var(--line-2, var(--line))", background: "var(--surface)", display: "grid", placeItems: "center", fontSize: 10.5, color: "var(--text-2)", flexShrink: 0 }}>{n}</span>
+        <span className="gw-tnum" style={{ width: 20, height: 20, borderRadius: 999, border: "1px solid var(--line-2, var(--line))", background: "var(--surface)", display: "grid", placeItems: "center", fontSize: 12, color: "var(--text-2)", flexShrink: 0 }}>{n}</span>
         {!last && <span aria-hidden style={{ flex: 1, width: 1, background: "var(--line)", marginTop: 4 }} />}
       </div>
       <div style={{ display: "grid", gap: 8, paddingBottom: last ? 0 : 16, minWidth: 0 }}>
@@ -215,7 +215,7 @@ export interface BreakdownProps {
 function KV({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <span style={{ fontSize: 11.5, color: "var(--text-3)", whiteSpace: "nowrap", paddingTop: 1 }}>{label}</span>
+      <span style={{ fontSize: 12, color: "var(--text-3)", whiteSpace: "nowrap", paddingTop: 1 }}>{label}</span>
       <div style={{ fontSize: 12, color: "var(--text)", minWidth: 0, display: "flex", alignItems: "center", gap: 6 }}>{children}</div>
     </>
   );
@@ -265,7 +265,7 @@ export function RequestBreakdown(p: BreakdownProps) {
     <div style={{ display: "grid", gap: 16, padding: "8px 4px 12px" }}>
       {/* Outcome: what the client received, and what it means. */}
       <div style={{
-        borderRadius: 8, border: "1px solid var(--line)", background: "var(--surface)", padding: "12px 16px", display: "grid", gap: 8,
+        display: "grid", gap: 8,
       }}>
         {/* On one baseline: the status word is larger than the words beside it, and centring them left the smaller ones floating above its foot. */}
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
@@ -308,7 +308,7 @@ export function RequestBreakdown(p: BreakdownProps) {
               <KV label="Compared">
                 <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
                   {compared.map((u) => <span key={u} className="gw-tag gw-mono">{providerName(u)}</span>)}
-                  <span style={{ fontSize: 11.5, color: "var(--text-4)" }}>answers not logged</span>
+                  <span style={{ fontSize: 12, color: "var(--text-4)" }}>answers not logged</span>
                 </span>
               </KV>
             )}
@@ -342,13 +342,8 @@ export function RequestBreakdown(p: BreakdownProps) {
               <Step n={1} title={<>Request from the client: <span className="gw-mono">{p.method}</span></>} />
               {steps.map((s, i) => (
                 <Step key={i} n={i + 2} title={s.title}>
-                  <div style={{ border: "1px solid var(--line)", borderRadius: 8, overflow: "hidden", background: "var(--surface)" }}>
-                    <div style={{ display: "grid", gridTemplateColumns: PROVIDER_COLUMNS, columnGap: 12, padding: "6px 12px", fontSize: 11, color: "var(--text-4)" }}>
-                      <span>Provider</span>
-                      <span>Result</span>
-                      <span style={{ textAlign: "right" }}>Response time</span>
-                    </div>
-                    {s.attempts.map((a, j) => <ProviderLine key={j} a={a} isWrite={p.isWrite} />)}
+                  <div>
+                    {s.attempts.map((a, j) => <ProviderLine key={j} a={a} isWrite={p.isWrite} named={s.attempts.length > 1} />)}
                   </div>
                 </Step>
               ))}
@@ -359,7 +354,6 @@ export function RequestBreakdown(p: BreakdownProps) {
                     : <span><span className="gw-mono">{p.final.attempt.upstream}</span>&apos;s answer went back</span>)
                     : routerAnswered ? <span>The router&apos;s own error{finalCode && errorName(finalCode).toLowerCase() !== p.status.label.toLowerCase() ? <>: <span style={{ color: "var(--text)" }}>{errorName(finalCode)}</span></> : null}</span>
                       : <span>The logs don&apos;t show an answer.</span>}
-                  {p.tookMs != null && <span className="gw-mono gw-tnum" style={{ color: "var(--text-3)" }}>· after {fmtTook(p.tookMs)}</span>}
                 </div>
               </Step>
             </div>

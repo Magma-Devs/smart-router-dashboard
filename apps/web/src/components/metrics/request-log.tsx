@@ -137,10 +137,10 @@ export function fmtTook(ms: number | null): string {
 const MARK: Record<RelayAttempt["outcome"], string> = { ok: "✓", failed: "✗", skipped: "↷", cancelled: "⊘", "no-result": "…" };
 
 /**
- * One attempt, as a chip. The mark says how it went (✗ red: it failed). The
- * attempt whose response was returned to the client is outlined in the colour
+ * One attempt, as a step of the trace. The mark says how it went (✗ red: it failed). The
+ * attempt whose response was returned to the client is underlined in the colour
  * of what the app got, the row's result: green for a good answer, orange for a
- * provider's error. The Result column says what the client got, so the chip
+ * provider's error. The Result column says what the client got, so the step
  * adds no label for it. The cache is named in blue.
  */
 function Step({ a, replyColor, quiet = false }: { a: RelayAttempt; replyColor?: string; quiet?: boolean }) {
@@ -155,16 +155,16 @@ function Step({ a, replyColor, quiet = false }: { a: RelayAttempt; replyColor?: 
           : a.outcome === "no-result" ? (a.replied ? "responded" : "no response")
             : "";
   return (
-    <span title={[a.replied ? "Its response was returned to the client." : null, a.note, a.message].filter(Boolean).join("\n\n") || undefined} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: "var(--bg-2)", border: `1px solid ${a.replied ? appColor : "var(--line)"}`, fontSize: 11.5, lineHeight: 1.4, maxWidth: "100%" }}>
-      <span style={{ color: markColor, fontWeight: 700 }}>{mark}</span>
-      <span className="gw-mono" style={{ color: isCache(a.upstream) ? "var(--info)" : a.outcome === "ok" || a.outcome === "failed" ? "var(--text)" : "var(--text-3)", whiteSpace: "nowrap" }}>{providerName(a.upstream)}</span>
-      {note && <span style={{ color: a.outcome === "failed" ? "var(--text-2)" : "var(--text-4)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>· {note}</span>}
+    <span title={[a.replied ? "Its response was returned to the client." : null, a.note, a.message].filter(Boolean).join("\n\n") || undefined} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, lineHeight: 1.5, maxWidth: "100%" }}>
+      <span style={{ color: markColor, fontWeight: 600 }}>{mark}</span>
+      <span className="gw-mono" style={{ textDecoration: a.replied ? `underline ${appColor}` : undefined, textUnderlineOffset: 4, color: isCache(a.upstream) ? "var(--info)" : a.outcome === "ok" || a.outcome === "failed" ? "var(--text)" : "var(--text-3)", whiteSpace: "nowrap" }}>{providerName(a.upstream)}</span>
+      {note && <span style={{ color: a.outcome === "failed" ? "var(--text-2)" : "var(--text-4)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{note}</span>}
     </span>
   );
 }
 
 /** How a request's tries ended, when the router stopped short of an answer:
- *  said after the last chip. Null when there's nothing to add. */
+ *  said after the last step. Null when there's nothing to add. */
 export function stopMarker(row: { exhausted: boolean; stopReason: string | null; result: string }): { text: string; title: string } | null {
   if (row.exhausted) return { text: "no other provider", title: "A retry was needed, but no other provider was available" };
   if (row.stopReason === "NonRetryableNodeError") return { text: "not retryable", title: "Not retried: another provider would return the same error" };
@@ -172,13 +172,13 @@ export function stopMarker(row: { exhausted: boolean; stopReason: string | null;
   return null;
 }
 
-/** Every try as a chip: side by side within a batch, arrows between batches. */
+/** Every try as a step: side by side within a batch, arrows between batches. */
 export function Flow({ attempts, end = null, replyColor, quietReplied = false }: {
   attempts: RelayAttempt[];
   end?: { text: string; title: string } | null;
-  /** The row's result colour - the attempt whose response was returned is outlined in it. */
+  /** The row's result colour - the attempt whose response was returned is underlined in it. */
   replyColor?: string;
-  /** The row's Result column already names the returned error: its chip doesn't say it again. */
+  /** The row's Result column already names the returned error: its step doesn't say it again. */
   quietReplied?: boolean;
 }) {
   const batches: RelayAttempt[][] = [];
@@ -199,7 +199,7 @@ export function Flow({ attempts, end = null, replyColor, quietReplied = false }:
       {end && (
         <>
           {arrow}
-          <span title={end.title} style={{ fontSize: 11.5, color: "var(--text-4)", fontStyle: "italic" }}>{end.text}</span>
+          <span title={end.title} style={{ fontSize: 12, color: "var(--text-4)", fontStyle: "italic" }}>{end.text}</span>
         </>
       )}
     </div>
@@ -219,17 +219,17 @@ export function appGot(row: { result: string; attempts: RelayAttempt[]; error: s
  * A row's Result: what the client got, said once. The tag is the kind of
  * result in its colour; under it, the error the client got, in its sender's
  * own words (the full text on hover and in the opened row). Who sent it is the
- * outlined chip, so the cell doesn't name them again.
+ * underlined step, so the cell doesn't name them again.
  */
 export function ResultCell({ label, color, hint, error, next }: { label: string; color: string; hint?: string; error?: string | null; next?: string | null }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <span className="gw-tag" title={hint}
-        style={{ fontSize: 10, color, borderColor: "currentColor", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "inline-block" }}>
+      <span title={hint}
+        style={{ fontSize: 12, fontWeight: 500, color, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "inline-block" }}>
         {label}
       </span>
       {error && (
-        <div className="gw-mono" title={error} style={{ marginTop: 6, fontSize: 10.5, color: "var(--text-2)", lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", wordBreak: "break-word" }}>
+        <div className="gw-mono" title={error} style={{ marginTop: 2, fontSize: 11, color: "var(--text-2)", lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", wordBreak: "break-word" }}>
           {error}
         </div>
       )}
@@ -273,14 +273,13 @@ export function TimeRangeControl({ range, onChange, windowLabel, windowMs }: {
   // The latest a time can be: read when editing starts, not on every render.
   const [latest, setLatest] = useState(() => toLocalInputValue(Date.now()));
   const input: React.CSSProperties = { ...filterSelectStyle, width: 190, colorScheme: "dark light" };
-  const link: React.CSSProperties = { border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" };
+  const link: React.CSSProperties = { border: "none", background: "none", color: "var(--info)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" };
 
   if (!range && !draft) {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--text-3)" }}>
-        Last {windowLabel}
         <button data-track="request_log.pick_times" style={link} onClick={() => { const now = Date.now(); setLatest(toLocalInputValue(now)); setDraft({ from: toLocalInputValue(now - windowMs), to: toLocalInputValue(now) }); }}>
-          Pick exact times
+          Pick times
         </button>
       </div>
     );
@@ -324,7 +323,7 @@ const keepClick = (e: React.MouseEvent) => e.stopPropagation();
 
 /** The time column's header, with the reader's zone under it: the column is too narrow for both on one line. */
 export function TimeColumnHead() {
-  return <>Time · customer<ZoneLabel style={{ display: "block", marginTop: 3, color: "var(--text-4)" }} /></>;
+  return <>Time <ZoneLabel style={{ color: "var(--text-4)" }} /></>;
 }
 
 /** A row's time: the hour, and under it the date (a list can span midnight)
@@ -335,7 +334,7 @@ export function WhenCell({ time, customer }: { time: number; customer?: string }
     <>
       <LocalTime t={time} format="timeSec" className="gw-mono gw-tnum" style={{ fontSize: 12 }} />
       <span title={customer ? undefined : "No customer: the caller sent no customer-id header"}
-        style={{ display: "block", marginTop: 4, fontSize: 10.5, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        style={{ display: "block", marginTop: 4, fontSize: 12, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         <LocalTime t={time} format="day" title={false} />
         {customer && <span className="gw-mono" title={`Customer - the customer-id header the caller sent: ${customer}`}> · {customer}</span>}
       </span>
@@ -386,7 +385,7 @@ export function RequestLogsLink({ id, startMs, tookMs }: { id: string; startMs: 
   return (
     <a data-track="request_log.grafana_logs_link" href={requestLogsHref(grafana, id, startMs, tookMs)} target="_blank" rel="noopener noreferrer"
       title="Every line the router wrote for this request, on the Grafana logs board"
-      style={{ color: "var(--brand)", fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}>
+      style={{ color: "var(--info)", fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}>
       Logs ↗
     </a>
   );
@@ -400,7 +399,7 @@ export function IdSearch({ onFind }: { onFind: (id: string) => void }) {
     <form onSubmit={(e) => { e.preventDefault(); if (id) onFind(id); }} style={{ display: "flex", gap: 6 }}>
       <input aria-label="Request ID" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Request ID or tx hash"
         title="Smart Router's request ID, or a transaction's hash"
-        className="gw-mono" style={{ ...filterSelectStyle, width: 240, fontSize: 11.5 }} />
+        className="gw-mono" style={{ ...filterSelectStyle, width: 172, fontSize: 12 }} />
       <button data-track="request_log.find_button" type="submit" disabled={!id} style={{ ...filterSelectStyle, cursor: id ? "pointer" : "default", color: id ? "var(--text)" : "var(--text-4)" }}>Find</button>
     </form>
   );
@@ -430,7 +429,7 @@ export const LOOKUP_REFUSED = "Couldn't look this up: it isn't a request ID, a t
 /** Several requests carry the value - a transaction sent again keeps its hash: the newest is shown. */
 export function MatchesNote({ matches }: { matches?: number }) {
   if (!matches || matches < 2) return null;
-  return <div style={{ fontSize: 11.5, color: "var(--text-4)" }}>{fmtComma(matches)} requests carry this value in the range read; this is the newest.</div>;
+  return <div style={{ fontSize: 12, color: "var(--text-4)" }}>{fmtComma(matches)} requests carry this value in the range read; this is the newest.</div>;
 }
 
 /**
@@ -447,7 +446,7 @@ export function NotFound({ id, rangeWords, wide, onWiden }: { id: string; rangeW
       {minted !== null ? (
         <span>Its ID dates it to <LocalTime t={minted * 1000} format="dateTime" />, and the logs around then don&apos;t have it either.</span>
       ) : !wide && (
-        <button data-track="request_log.search_30_days" onClick={onWiden} style={{ border: "none", background: "none", color: "var(--brand)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+        <button data-track="request_log.search_30_days" onClick={onWiden} style={{ border: "none", background: "none", color: "var(--info)", cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
           Search the last 30 days
         </button>
       )}
@@ -504,7 +503,7 @@ export function NewRowsStrip({ count, noun, onShow }: { count: number; noun: str
   return (
     <LogStrip>
       {fmtComma(count)} new {count === 1 ? noun : `${noun}s`} ·{" "}
-      <button data-track="request_log.show_new_rows" type="button" onClick={onShow} style={{ border: "none", background: "none", padding: 0, color: "var(--brand)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Show</button>
+      <button data-track="request_log.show_new_rows" type="button" onClick={onShow} style={{ border: "none", background: "none", padding: 0, color: "var(--info)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Show</button>
     </LogStrip>
   );
 }
@@ -584,14 +583,14 @@ export function useListHeadHeight(): [React.RefCallback<HTMLDivElement>, React.C
   return [ref, { ["--list-head" as string]: `${h}px` }];
 }
 
-/** A log list's header - its title, counts and filters - held under the page's top bar (`.gw-top`, 56 px) while the rows scroll.
+/** A log list's header - its title, counts and filters - held under the page's top bar (`.gw-top`, 48 px) while the rows scroll.
  *  Its card must clip with `overflow: clip`, not `hidden`: `hidden` makes the card the scroll container and the header never sticks. */
 export const stickyListHeader: React.CSSProperties = {
-  position: "sticky", top: 56, zIndex: 4, background: "var(--surface)",
+  position: "sticky", top: 48, zIndex: 4, background: "var(--surface)",
   padding: "12px 16px", borderBottom: "1px solid var(--line)", display: "grid", gap: 10,
 };
 
-export const filterSelectStyle: React.CSSProperties = { height: 32, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit", maxWidth: 320 };
+export const filterSelectStyle: React.CSSProperties = { height: 30, padding: "0 8px", borderRadius: 4, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit", maxWidth: 320 };
 
 /** A filter dropdown with the page's own chevron, 10 px in from the right as
  *  the text is from the left. The browser's arrow sat against the border, a
@@ -615,10 +614,10 @@ export function Pager({ page, pageCount, total, perPage, noun, onPage, more }: {
   more?: { loading: boolean; failed?: boolean; onLoad: () => void } | null;
 }) {
   if (pageCount <= 1 && !more) return null;
-  const btn = (disabled: boolean): React.CSSProperties => ({ padding: "4px 12px", fontSize: 11.5, fontFamily: "inherit", borderRadius: 7, border: "1px solid var(--line)", background: "var(--bg-2)", color: disabled ? "var(--text-4)" : "var(--text-2)", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 });
+  const btn = (disabled: boolean): React.CSSProperties => ({ padding: "4px 12px", fontSize: 12, fontFamily: "inherit", borderRadius: 7, border: "1px solid var(--line)", background: "var(--bg-2)", color: disabled ? "var(--text-4)" : "var(--text-2)", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 });
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 16px", borderTop: "1px solid var(--line)" }}>
-      <span style={{ fontSize: 11.5, color: "var(--text-4)" }}>
+      <span style={{ fontSize: 12, color: "var(--text-4)" }}>
         {total > 0 ? `${page * perPage + 1}-${Math.min((page + 1) * perPage, total)} of ${total} ${noun}` : ""}
       </span>
       <div style={{ display: "flex", gap: 6 }}>
@@ -628,7 +627,7 @@ export function Pager({ page, pageCount, total, perPage, noun, onPage, more }: {
           </button>
         )}
         <button data-track="request_log.prev_page" onClick={() => onPage(Math.max(0, page - 1))} disabled={page === 0} style={btn(page === 0)}>Prev</button>
-        <span style={{ fontSize: 11.5, color: "var(--text-3)", alignSelf: "center", minWidth: 54, textAlign: "center" }}>Page {page + 1} / {pageCount}</span>
+        <span style={{ fontSize: 12, color: "var(--text-3)", alignSelf: "center", minWidth: 54, textAlign: "center" }}>Page {page + 1} / {pageCount}</span>
         <button data-track="request_log.next_page" onClick={() => onPage(Math.min(pageCount - 1, page + 1))} disabled={page === pageCount - 1} style={btn(page === pageCount - 1)}>Next</button>
       </div>
     </div>

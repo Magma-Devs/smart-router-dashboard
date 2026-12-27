@@ -83,7 +83,7 @@ type Block =
 const TRIGGER: CSSProperties = {
   width: "100%",
   padding: "8px 10px",
-  borderRadius: 8,
+  borderRadius: 6,
   border: "1px solid var(--line-2)",
   background: "var(--bg)",
   color: "var(--text)",
@@ -105,16 +105,14 @@ const POPUP: CSSProperties = {
   zIndex: 10,
   background: "var(--surface)",
   border: "1px solid var(--line-2)",
-  borderRadius: 8,
+  borderRadius: 6,
   boxShadow: "0 12px 32px rgba(0,0,0,0.35)",
   overflow: "hidden",
 };
 
 const HEADING: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 700,
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
+  fontSize: 11,
+  fontWeight: 600,
   color: "var(--text-3)",
   padding: "8px 10px 4px",
   display: "flex",
@@ -479,7 +477,7 @@ export function MethodPicker({
             style={{ maxHeight: 300, overflowY: "auto", padding: "2px 0 6px" }}
           >
             {navigable.length === 0 ? (
-              <div style={{ padding: "14px 12px", fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 }}>
+              <div style={{ padding: "14px 12px", fontSize: 12, color: "var(--text-3)", lineHeight: 1.5 }}>
                 No method matches <span className="gw-mono" style={{ color: "var(--text-2)" }}>{query.trim()}</span>.
                 <br />
                 It is not in this chain&apos;s catalog for this interface.
@@ -501,7 +499,7 @@ export function MethodPicker({
                     <div
                       key={block.id}
                       className="gw-mono"
-                      style={{ fontSize: 10, color: "var(--text-4)", padding: "4px 10px 2px" }}
+                      style={{ fontSize: 11, color: "var(--text-4)", padding: "4px 10px 2px" }}
                     >
                       {block.label}
                     </div>
@@ -523,7 +521,7 @@ export function MethodPicker({
                         padding: "7px 8px",
                         borderRadius: 6,
                         borderTop: "1px solid var(--line)",
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: 600,
                         color: "var(--brand)",
                         cursor: "pointer",
@@ -569,14 +567,14 @@ export function MethodPicker({
                     />
                     <span
                       className="gw-mono"
-                      style={{ fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                      style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                     >
                       {name ? `${name} · ${id}` : id}
                     </span>
                     {/* A search reaches across tiers, so a result from another
                         one has to say which — picking it moves the drawer. */}
                     {searching && row.tier !== tier && (
-                      <span className="gw-tag" style={{ fontSize: 9.5, marginLeft: "auto", textTransform: "capitalize" }}>
+                      <span className="gw-tag" style={{ fontSize: 12, marginLeft: "auto", textTransform: "capitalize" }}>
                         {row.tier}
                       </span>
                     )}

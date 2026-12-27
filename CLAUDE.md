@@ -7,7 +7,7 @@ multiplexes, retries, hedges, caches, and cross-validates across them.
 A pnpm/TypeScript monorepo (Fastify API + Next.js 16 web + shared package, plus
 `apps/auth-proxy`, a Cloudflare Worker that is the sign-in redirect proxy for
 every dashboard — [`docs/AUTH.md`](docs/AUTH.md#one-callback-for-every-dashboard-the-redirect-proxy)),
-with the web UI built 1:1 against the `SR_Dashboard/` design prototype.
+with the web UI grown from the `SR_Dashboard/` design prototype (its look today: "The look").
 Everything lives at the repo root — `apps/`, `packages/`, `docker-compose*.yml`, `Makefile`.
 
 > **Tooling, structure and conventions:** strict TS, Node16 ESM `.js` suffixes,
@@ -421,7 +421,7 @@ apps/web/                 @sr/web — Next.js 16 App Router (:3000)
     lib/datetime.ts     every date and time shown: one format, in the reader's
                         zone (`<LocalTime>` renders one), and in UTC where a time
                         is matched with an email; CSV + API stay ISO UTC
-    styles/globals.css  design tokens + gw-* classes, 1:1 from the prototype
+    styles/globals.css  design tokens + gw-* classes (see "The look")
 ```
 
 Fonts are self-hosted at build time via `next/font` (Inter + JetBrains Mono),
@@ -727,9 +727,10 @@ boot. Set `job` for a scrape config that names jobs per router.
   `withScope(url)`. A selection that disappears from the list resets to "All
   routers" instead of silently filtering every panel to nothing.
 - The Metrics page picks them in its **chains drawer** (`ChainDrawer`, beside
-  the sidebar): one row per chain with its health,
-  requests and error rate for the page's window, problems first, and a search.
-  Beside it the sidebar folds to a 64 px strip of icons (`gw-side--compact`),
+  the sidebar): one line per chain with its
+  requests and error rate for the page's window, a dot only on one that isn't
+  operational, problems first, and a search.
+  Beside it the sidebar folds to a 56 px strip of icons (`gw-side--compact`),
   so the page doesn't carry two lists side by side: each icon names itself on
   hover, "Expand menu" at the top opens the full menu for that visit, and
   every arrival on the page starts folded (`menuCollapsed` on
@@ -806,6 +807,39 @@ deployment to one label value:
 - `METRICS_SCOPE_LABEL` equal to `ROUTER_SCOPE_LABEL` (or, with that unset, to either label it could resolve to) is refused at boot:
   the router scope would put a second matcher on the same label — redundant
   for the same value, an empty result for any other.
+
+### The look
+
+The rules the web's screens follow, so a new panel reads as the others do
+(tokens and `.gw-*` classes in `styles/globals.css`):
+
+- **Colour is a finding.** Healthy is plain text with a small dot; amber and red
+  start at a threshold (`lib/colors.ts`). A count is never coloured, however large: a
+  rate is what says whether it is a problem. A rate and its opposite (success,
+  error) take one colour from one set of thresholds: red
+  from 1.5% errors on a chain, from 5% on one provider, whose failed tries the
+  router retries elsewhere. The brand colour is for the primary
+  button, the page in the menu, the open tab and the logo - never a selected row
+  or a link, where it reads as an error. Keyboard focus is `--focus`, blue.
+- **Figures sit in one strip** (`StatStrip`), not a card each. On the Overview
+  the order is figures, then where a problem is (the Routers table, or one
+  chain's availability), then traffic.
+- **A provider's chart colour says who, never how**: `--series-1` to `--series-8`
+  hold no green, amber or red, and differ in lightness so they stay apart for
+  colour-blind readers. The selected provider is the text colour.
+- **An explanation hangs on its label**: `<Tip text>label</Tip>`, a dotted
+  underline, no icon.
+- **Words, not badges**, for a role, an interface, an add-on or a try. Setup is
+  one directory (`.gw-dir`), a request's tries are a line of text.
+- **A fact is on the screen once.** No breadcrumb over a page title, no error
+  rate beside the availability it is 100% minus, no column whose every row says
+  the same (the provider roster's Router), no caption that repeats the page's
+  window. What a row leaves out is in its detail or its tooltip: the audit
+  table names no group and no address.
+- **No control that can't work.** What this deployment can't do is not drawn
+  disabled.
+- Sentence case, weights 400 to 600, radius 6 for a panel and 4 for a control,
+  no glow and no gradient.
 
 ### Shared filters and the health vocabulary
 
@@ -1470,7 +1504,7 @@ Compose / Makefile knobs:
 |---|---|
 | ESM `.js` suffixes | `apps/api` + `packages/shared` use Node16 resolution — relative imports need `.js` suffixes even though source is `.ts`. `apps/web` uses bundler resolution (no suffixes). |
 | shared `dist` | api/web read `@sr/shared` from `dist/` — run `pnpm --filter @sr/shared build` after editing it (the docker dev `builder` service does this on a `tsc --watch`). |
-| Metric names | `smartrouter_*` / `rpc_endpoint_*` / `rpc_optimizer_*` from a live scrape — see Metrics above. The `../SR_Dashboard/` prototype is authoritative for **pixels**, not for metric names. |
+| Metric names | `smartrouter_*` / `rpc_endpoint_*` / `rpc_optimizer_*` from a live scrape — see Metrics above. The `../SR_Dashboard/` prototype is no source for metric names, nor any longer for pixels (see "The look"). |
 | Polling | A poll belongs in `useApi`: the per-window cadence and the idle gate live there, and a direct `useSWR` poll gets neither. While the gate has polling paused, `isPaused` refuses every revalidation, a `mutate()` included. A click or a key resumes polling before its handler runs, so a refresh a person asks for works; one fired by a timer does nothing until someone comes back. See "Polling" |
 | Window params | `24h` is a wire alias of `1d`; unknown values silently fall back to `DEFAULT_WINDOW` = `30m` (never a 400). The web opens on the same constant, and a window the user picks persists to `localStorage` under `sr:window` — so a changed default only reaches someone who has never picked one. The Metrics page's `?window=` beats both and is never saved. `1h` is in the catalog but not in the page-level select. |
 | Provider `role` | Only the helm values format marks backups (`is_backup`); with a raw SR_CONFIG mount, `role` is null and backup-share panels stay empty — that's honest, not a bug. |

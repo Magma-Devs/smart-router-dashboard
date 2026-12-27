@@ -214,10 +214,8 @@ function stableStringify(value: unknown): string {
 const SUBSCRIPTION_METHOD = /(un)?subscribe$/i;
 
 const SECTION_LABEL: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 700,
-  textTransform: "uppercase",
-  letterSpacing: "0.1em",
+  fontSize: 11,
+  fontWeight: 600,
   color: "var(--text-3)",
   marginBottom: 8,
 };
@@ -232,7 +230,7 @@ const BLOCK_LABEL: CSSProperties = {
 const FIELD_INPUT: CSSProperties = {
   width: "100%",
   padding: "8px 10px",
-  borderRadius: 8,
+  borderRadius: 6,
   border: "1px solid var(--line-2)",
   background: "var(--bg)",
   color: "var(--text)",
@@ -246,7 +244,7 @@ const INFO_BANNER: CSSProperties = {
   gap: 8,
   alignItems: "flex-start",
   padding: "10px 12px",
-  borderRadius: 8,
+  borderRadius: 6,
   background: "var(--hover)",
   border: "1px solid var(--line)",
   fontSize: 11,
@@ -1156,14 +1154,12 @@ export function TryMeDrawer({
                 className="gw-mono"
                 style={{
                   flexShrink: 0,
-                  fontSize: 10,
-                  fontWeight: 700,
+                  fontSize: 11,
+                  fontWeight: 600,
                   padding: "2px 7px",
                   borderRadius: 4,
-                  background: "rgba(255,57,0,0.12)",
-                  color: "var(--brand)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
+                  background: "var(--hover-2)",
+                  color: "var(--text-2)",
                 }}
               >
                 {IFACE_LABEL[iface]}
@@ -1172,7 +1168,7 @@ export function TryMeDrawer({
             <div
               className="gw-mono"
               style={{
-                fontSize: 10,
+                fontSize: 11,
                 color: "var(--text-3)",
                 marginTop: 2,
                 overflow: "hidden",
@@ -1210,7 +1206,7 @@ export function TryMeDrawer({
                       ? "The dashboard's server could not be asked whether this listener serves WebSocket — click to re-check"
                       : `Opening a WebSocket to ${probeTarget}…`
               }
-              style={{ fontSize: 10, cursor: "pointer", flexShrink: 0 }}
+              style={{ fontSize: 11, cursor: "pointer", flexShrink: 0 }}
             >
               ws · {wsProbe ?? "checking"}
             </button>
@@ -1255,14 +1251,12 @@ export function TryMeDrawer({
                       title={t === "http" ? "Send over HTTP" : `Send over WebSocket (${wsUrl})`}
                       style={{
                         padding: "3px 9px",
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: active ? 700 : 500,
                         border: "none",
-                        background: active ? "rgba(255,57,0,0.12)" : "transparent",
-                        color: active ? "var(--brand)" : "var(--text-3)",
+                        background: active ? "var(--hover-2)" : "transparent",
+                        color: active ? "var(--text)" : "var(--text-3)",
                         cursor: "pointer",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.05em",
                       }}
                     >
                       {t === "http" ? "HTTP" : "WS"}
@@ -1302,7 +1296,7 @@ export function TryMeDrawer({
             {onDirect ? (
               <span
                 className="gw-tag"
-                style={{ fontSize: 10, color: "var(--text-3)", whiteSpace: "nowrap" }}
+                style={{ fontSize: 11, color: "var(--text-3)", whiteSpace: "nowrap" }}
                 title="There is no url to copy — the dashboard never receives the provider's full address."
               >
                 url masked
@@ -1316,7 +1310,7 @@ export function TryMeDrawer({
                 {viaApi && (
                   <span
                     className="gw-tag"
-                    style={{ fontSize: 10, color: "var(--text-3)", whiteSpace: "nowrap" }}
+                    style={{ fontSize: 11, color: "var(--text-3)", whiteSpace: "nowrap" }}
                     title="Send goes from the dashboard's server to the router inside the deployment, so it works wherever you are. Your own client calls the address shown here — where the deployment admits only listed source addresses, it must be on the list."
                   >
                     sent from server
@@ -1339,8 +1333,8 @@ export function TryMeDrawer({
         >
           {(selectUpstream || directTarget) && (
             <div style={{
-              display: "flex", flexDirection: "column", gap: 8, padding: "9px 12px", borderRadius: 8,
-              background: "rgba(255,57,0,0.06)", border: "1px solid rgba(255,57,0,0.22)",
+              display: "flex", flexDirection: "column", gap: 8, padding: "9px 12px", borderRadius: 6,
+              background: "var(--hover-2)", border: "1px solid var(--line-2)",
               fontSize: 12, color: "var(--text-2)", lineHeight: 1.5,
             }}>
               <div className="gw-row" style={{ gap: 9, alignItems: "center" }}>
@@ -1349,7 +1343,7 @@ export function TryMeDrawer({
                   {selectUpstream ?? directTarget?.node}
                 </strong>
                 {upstreamTier === "backup" && (
-                  <span className="gw-tag" style={{ fontSize: 10 }}>backup</span>
+                  <span className="gw-tag" style={{ fontSize: 11 }}>backup</span>
                 )}
                 {directTarget && (
                   <div style={{ display: "flex", gap: 0, marginLeft: "auto", borderRadius: 6, overflow: "hidden", border: "1px solid var(--line-2)" }}>
@@ -1394,8 +1388,8 @@ export function TryMeDrawer({
                             // is "not for this upstream, ever".
                             textDecoration:
                               disabled && t === "router" ? "line-through" : "none",
-                            color: active ? "var(--brand)" : "var(--text-3)",
-                            background: active ? "rgba(255,57,0,0.12)" : "var(--bg)",
+                            color: active ? "var(--text)" : "var(--text-3)",
+                            background: active ? "var(--hover-2)" : "var(--bg)",
                           }}
                         >
                           {t === "router" ? "Via router" : "Direct to provider"}
@@ -1468,9 +1462,9 @@ export function TryMeDrawer({
                         fontSize: 11,
                         fontWeight: active ? 600 : 500,
                         borderRadius: 6,
-                        border: `1px solid ${active ? "var(--brand)" : "var(--line-2)"}`,
-                        background: active ? "rgba(255,57,0,0.1)" : "var(--bg)",
-                        color: active ? "var(--brand)" : "var(--text-2)",
+                        border: `1px solid ${active ? "var(--text-3)" : "var(--line-2)"}`,
+                        background: active ? "var(--hover-2)" : "var(--bg)",
+                        color: active ? "var(--text)" : "var(--text-2)",
                         cursor: "pointer",
                         textTransform: "capitalize",
                       }}
@@ -1525,7 +1519,7 @@ export function TryMeDrawer({
                   <span
                     className="gw-tag"
                     title="This method takes arguments the catalog can't supply — fill the params in below before sending."
-                    style={{ fontSize: 10, color: "var(--warn)", background: "rgba(251,191,36,0.10)", borderColor: "rgba(251,191,36,0.25)" }}
+                    style={{ fontSize: 11, color: "var(--warn)", background: "color-mix(in srgb, var(--warn) 10%, transparent)", borderColor: "color-mix(in srgb, var(--warn) 25%, transparent)" }}
                   >
                     needs params
                   </span>
@@ -1534,7 +1528,7 @@ export function TryMeDrawer({
                   <span
                     className="gw-tag"
                     title={RUNNABILITY_HINT.unverified}
-                    style={{ fontSize: 10, color: "var(--text-3)" }}
+                    style={{ fontSize: 11, color: "var(--text-3)" }}
                   >
                     not verified
                   </span>
@@ -1547,7 +1541,7 @@ export function TryMeDrawer({
                   <span
                     className="gw-tag"
                     title={`Served by this chain's ${selected.command.internalPath} collection. You still send the name as it stands — the router dials the provider pinned to that path.`}
-                    style={{ fontSize: 10 }}
+                    style={{ fontSize: 11 }}
                   >
                     {selected.command.internalPath}
                   </span>
@@ -1561,7 +1555,7 @@ export function TryMeDrawer({
                   <span
                     className="gw-tag"
                     title="No provider behind this endpoint declares a ws:// or wss:// url, so the router has nothing to subscribe on — it refuses this call. Plain requests over this WebSocket still work."
-                    style={{ fontSize: 10, color: "var(--warn)", background: "rgba(251,191,36,0.10)", borderColor: "rgba(251,191,36,0.25)" }}
+                    style={{ fontSize: 11, color: "var(--warn)", background: "color-mix(in srgb, var(--warn) 10%, transparent)", borderColor: "color-mix(in srgb, var(--warn) 25%, transparent)" }}
                   >
                     no ws provider
                   </span>
@@ -1574,7 +1568,7 @@ export function TryMeDrawer({
                   <span
                     className="gw-tag"
                     title={`This chain declares ${commandKey(iface, selected.command)} under more than one internal path. The router matches the name alone, so it reaches only one of them — send it direct to pick the other.`}
-                    style={{ fontSize: 10, color: "var(--warn)", background: "rgba(251,191,36,0.10)", borderColor: "rgba(251,191,36,0.25)" }}
+                    style={{ fontSize: 11, color: "var(--warn)", background: "color-mix(in srgb, var(--warn) 10%, transparent)", borderColor: "color-mix(in srgb, var(--warn) 25%, transparent)" }}
                   >
                     one of two
                   </span>
@@ -1584,7 +1578,7 @@ export function TryMeDrawer({
             {selected?.command.desc && (
               <div
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 12,
                   color: "var(--text-3)",
                   marginTop: 4,
                   lineHeight: 1.5,
@@ -1733,10 +1727,6 @@ export function TryMeDrawer({
                         borderRadius: "50%",
                         background:
                           wsPhase === "open" ? "var(--ok, #4ade80)" : "var(--warn, #fbbf24)",
-                        boxShadow:
-                          wsPhase === "open"
-                            ? "0 0 6px rgba(74,222,128,0.7)"
-                            : "0 0 4px rgba(251,191,36,0.6)",
                         animation:
                           wsPhase === "connecting"
                             ? "tryme-pulse 1s ease-in-out infinite"
@@ -1774,7 +1764,7 @@ export function TryMeDrawer({
                   <span
                     className="gw-tag"
                     title="Answered by the provider itself. The router was not in the path, so there is no cache status, no retry count and no cross-validation to report."
-                    style={{ fontSize: 11, color: "var(--brand)", background: "rgba(255,57,0,0.10)", borderColor: "rgba(255,57,0,0.25)", display: "inline-flex", alignItems: "center", gap: 4 }}
+                    style={{ fontSize: 11, color: "var(--brand)", background: "var(--hover-2)", borderColor: "var(--line-2)", display: "inline-flex", alignItems: "center", gap: 4 }}
                   >
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                     direct · no router
@@ -1784,7 +1774,7 @@ export function TryMeDrawer({
                   <span
                     className="gw-tag"
                     title={`The ${resultVia === "router" ? "router's" : "provider's"} response was larger than the relay's size cap and was cut off.`}
-                    style={{ fontSize: 11, color: "var(--warn)", background: "rgba(251,191,36,0.10)", borderColor: "rgba(251,191,36,0.25)" }}
+                    style={{ fontSize: 11, color: "var(--warn)", background: "color-mix(in srgb, var(--warn) 10%, transparent)", borderColor: "color-mix(in srgb, var(--warn) 25%, transparent)" }}
                   >
                     truncated
                   </span>
@@ -1828,7 +1818,7 @@ export function TryMeDrawer({
                   <span
                     className="gw-tag"
                     title={`This relay was retried ${retries}× before succeeding (Router-Retries)`}
-                    style={{ fontSize: 11, color: "var(--warn)", background: "rgba(251,191,36,0.10)", borderColor: "rgba(251,191,36,0.25)", display: "inline-flex", alignItems: "center", gap: 4 }}
+                    style={{ fontSize: 11, color: "var(--warn)", background: "color-mix(in srgb, var(--warn) 10%, transparent)", borderColor: "color-mix(in srgb, var(--warn) 25%, transparent)", display: "inline-flex", alignItems: "center", gap: 4 }}
                   >
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                     retried {retries}×
@@ -1846,7 +1836,7 @@ export function TryMeDrawer({
                     <span
                       className="gw-tag"
                       title={`Cross-validated${cvStatus ? ` · ${cvStatus}` : ""}${cvAgreeing ? ` · agreeing: ${cvAgreeing}` : ""}${disagreed ? ` · disagreeing: ${cvDisagreeing}` : ""}`}
-                      style={{ fontSize: 11, color: ok ? "var(--ok)" : "var(--warn)", background: ok ? "rgba(34,197,94,0.10)" : "rgba(251,191,36,0.10)", borderColor: ok ? "rgba(34,197,94,0.25)" : "rgba(251,191,36,0.25)", display: "inline-flex", alignItems: "center", gap: 4, maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                      style={{ fontSize: 11, color: ok ? "var(--ok)" : "var(--warn)", background: ok ? "color-mix(in srgb, var(--ok) 10%, transparent)" : "color-mix(in srgb, var(--warn) 10%, transparent)", borderColor: ok ? "color-mix(in srgb, var(--ok) 25%, transparent)" : "color-mix(in srgb, var(--warn) 25%, transparent)", display: "inline-flex", alignItems: "center", gap: 4, maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                     >
                       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
                       cross-validated{cvAgreeing ? ` · ${cvAgreeing}` : ""}{disagreed ? ` · disagreed: ${cvDisagreeing}` : ""}
@@ -1888,7 +1878,7 @@ export function TryMeDrawer({
             return (
               <div>
                 <div style={SECTION_LABEL}>Comparison</div>
-                <div style={{ border: "1px solid var(--line)", borderRadius: 8, overflow: "hidden" }}>
+                <div style={{ border: "1px solid var(--line)", borderRadius: 6, overflow: "hidden" }}>
                   {rows.map((row, i) => (
                     <div
                       key={row.label}

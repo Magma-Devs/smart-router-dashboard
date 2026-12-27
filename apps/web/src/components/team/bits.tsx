@@ -84,9 +84,9 @@ export function RolePicker({
             alignItems: "flex-start",
             gap: 10,
             padding: "10px 12px",
-            borderRadius: 8,
-            border: "1px solid " + (value === r ? "var(--brand)" : "var(--line)"),
-            background: value === r ? "rgba(255,57,0,0.04)" : "var(--surface)",
+            borderRadius: 6,
+            border: "1px solid " + (value === r ? "var(--text)" : "var(--line)"),
+            background: value === r ? "var(--hover-2)" : "var(--surface)",
             cursor: "pointer",
             textAlign: "left",
             fontFamily: "inherit",
@@ -100,13 +100,13 @@ export function RolePicker({
               borderRadius: "50%",
               flexShrink: 0,
               marginTop: 2,
-              border: "2px solid " + (value === r ? "var(--brand)" : "var(--line-2)"),
-              background: value === r ? "var(--brand)" : "transparent",
+              border: "2px solid " + (value === r ? "var(--text)" : "var(--line-2)"),
+              background: value === r ? "var(--text)" : "transparent",
             }}
           />
           <div>
             <RoleBadge role={r} />
-            <div style={{ fontSize: 11.5, color: "var(--text-3)", marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4 }}>
               {ROLE_DESCRIPTIONS[r]}
             </div>
           </div>
@@ -147,7 +147,6 @@ export function InitialsAvatar({ name, size = 30 }: { name: string; size?: numbe
     .slice(0, 2)
     .join("")
     .toUpperCase();
-  const hue = name ? (name.charCodeAt(0) * 37 + name.charCodeAt(1 % name.length) * 13) % 360 : 200;
   return (
     <div
       style={{
@@ -155,13 +154,13 @@ export function InitialsAvatar({ name, size = 30 }: { name: string; size?: numbe
         height: size,
         borderRadius: "50%",
         flexShrink: 0,
-        background: `oklch(0.5 0.18 ${hue})`,
-        color: "#fff",
+        background: "var(--hover-2)",
+        color: "var(--text-2)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         fontSize: Math.round(size * 0.37),
-        fontWeight: 700,
+        fontWeight: 600,
         letterSpacing: "-0.01em",
       }}
     >

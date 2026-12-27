@@ -33,7 +33,7 @@ export function WindowSelect({
         data-track="filters.window_select"
         onClick={() => setOpen((o) => !o)}
         style={{
-          height: 32, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line-2)",
+          height: 32, padding: "0 10px", borderRadius: 6, border: "1px solid var(--line-2)",
           background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit",
           cursor: "pointer", display: "flex", alignItems: "center", gap: 8, minWidth: 120,
           justifyContent: "space-between",
@@ -46,7 +46,7 @@ export function WindowSelect({
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}><polyline points="6 9 12 15 18 9" /></svg>
       </button>
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 120, minWidth: 150, padding: 4, borderRadius: 9, background: "var(--surface-2)", border: "1px solid var(--line-2)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", maxHeight: 320, overflowY: "auto" }}>
+        <div style={{ position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 120, minWidth: 150, padding: 4, borderRadius: 6, background: "var(--surface-2)", border: "1px solid var(--line-2)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", maxHeight: 320, overflowY: "auto" }}>
           {WINDOW_OPTIONS.map((v) => (
             <button
               key={v}

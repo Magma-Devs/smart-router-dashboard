@@ -89,7 +89,7 @@ export function ResetForm({
             readOnly={busy}
           />
 
-          <p style={{ fontSize: 11.5, color: "var(--text-3)", margin: 0, lineHeight: 1.5 }}>
+          <p style={{ fontSize: 12, color: "var(--text-3)", margin: 0, lineHeight: 1.5 }}>
             Setting this signs out every device on the account.
           </p>
 
@@ -150,7 +150,7 @@ export function ResetDead({ managed }: { managed: boolean }) {
         className="gw-card"
         style={{ width: "100%", maxWidth: 400, padding: 32, textAlign: "center" }}
       >
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>
+        <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 8 }}>
           This link no longer works
         </div>
         <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>

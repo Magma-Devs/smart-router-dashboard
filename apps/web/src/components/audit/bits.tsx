@@ -28,24 +28,6 @@ export function NoteText({ text }: { text: string }) {
   );
 }
 
-const GROUP_TONE: Record<string, string> = {
-  access: "gw-tag--info",
-  accounts: "gw-tag--info",
-  setup: "gw-tag--brand",
-  people: "gw-tag--ok",
-  "2fa": "gw-tag--info",
-  recovery: "gw-tag--warn",
-  incidents: "gw-tag--warn",
-  config: "gw-tag--warn",
-  approval: "gw-tag--ok",
-};
-
-/** The group, coloured by what it is rather than by whether it is bad — none of
- *  these are failures, and tinting `config` red would read as an alarm. */
-export function GroupTag({ group }: { group: string }) {
-  return <span className={`gw-tag ${GROUP_TONE[group] ?? ""}`}>{groupLabel(group)}</span>;
-}
-
 /** The detail sheet's heading: the event's name, then who and which group.
  *  Its code is in the sheet's Action field. */
 export function auditSheetHeading(event: AuditEventRecord): { title: string; sub: string } {
@@ -111,7 +93,7 @@ export function ChangeList({ changes }: { changes: AuditChangeRecord[] }) {
           key={`${c.field}-${i}`}
           style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}
         >
-          <span style={{ fontSize: 11, color: "var(--text-3)", minWidth: 92 }}>{c.field}</span>
+          <span style={{ fontSize: 11, color: "var(--text-3)", }}>{c.field}</span>
           <Value text={c.from} />
           <span style={{ color: "var(--text-4)", fontSize: 11 }}>→</span>
           <Value text={c.to} />
@@ -126,10 +108,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
       <span
         style={{
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: 600,
-          letterSpacing: "0.07em",
-          textTransform: "uppercase",
           color: "var(--text-3)",
         }}
       >
@@ -202,10 +182,8 @@ export function AuditDetail({ event }: { event: AuditEventRecord }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span
             style={{
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 600,
-              letterSpacing: "0.07em",
-              textTransform: "uppercase",
               color: "var(--text-3)",
             }}
           >
@@ -219,10 +197,8 @@ export function AuditDetail({ event }: { event: AuditEventRecord }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <span
             style={{
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 600,
-              letterSpacing: "0.07em",
-              textTransform: "uppercase",
               color: "var(--text-3)",
             }}
           >

@@ -21,8 +21,8 @@ import { Skel } from "@/components/gateway/Skel";
 import { roFmtTime } from "@/components/metrics/InteractiveChart";
 import { fmtDayTime } from "@/lib/datetime";
 
-const COLOR = "#60a5fa";
-const HEIGHT = 180;
+const COLOR = "var(--series-1)";
+const HEIGHT = 160;
 
 const fmtRate = (v: number) => `${v >= 100 ? Math.round(v).toLocaleString() : v >= 10 ? v.toFixed(1) : v.toFixed(2)} req/s`;
 
@@ -49,10 +49,9 @@ export function TrafficOverTime({ timeWindow, spec }: { timeWindow: MetricWindow
     <div className="gw-card" style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 10, flexWrap: "wrap" }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2)", flex: 1, display: "inline-flex", alignItems: "center" }}>
-          {chain ? `Traffic · ${chain}` : "Traffic"}
           <Tip text={chain
             ? `**Requests per second on ${chain}**, over the window. These are client requests the router answered: a request sent to several providers, or retried, counts once. The chains together add up to the all-chains Traffic chart.\n\nProvider share below shows which providers took the tries.`
-            : "**Requests per second on every chain together**, over the window. These are client requests the router answered, the count the Requests served card adds up: a retried request counts once.\n\nThe Routers table below splits it by router."} />
+            : "**Requests per second on every chain together**, over the window. These are client requests the router answered, the count the Requests served card adds up: a retried request counts once.\n\nThe Routers table below splits it by router."}>Traffic</Tip>
         </div>
         {view.avg != null && view.peak != null && (
           <div style={{ display: "flex", gap: 16, fontSize: 12, color: "var(--text-3)" }}>

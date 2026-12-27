@@ -27,9 +27,9 @@ import { roFmtTime } from "@/components/metrics/InteractiveChart";
 import { fmtDayTime } from "@/lib/datetime";
 
 /** One colour per upstream, biggest first. */
-const PALETTE = ["#60a5fa", "#22c55e", "#f59e0b", "#a78bfa", "#f472b6", "#2dd4bf"];
-const OTHER_COLOR = "#64748b";
-const CACHE_COLOR = "#94a3b8";
+const PALETTE = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-6)", "var(--series-7)"];
+const OTHER_COLOR = "var(--series-8)";
+const CACHE_COLOR = "var(--series-other)";
 const MAX_UPSTREAMS = 5;
 const HEIGHT = 200;
 
@@ -74,8 +74,7 @@ export function ChainTrafficByProvider({ spec, timeWindow }: { spec: string; tim
     <div className="gw-card" style={{ marginBottom: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-2)", flex: 1, display: "inline-flex", alignItems: "center" }}>
-          Provider share · {chain}
-          <Tip text={`**Which providers took ${chain}'s tries**, as each one's part of every moment. The router can send one request to several providers (to compare their answers, as a backup try, or as a retry), so this splits the tries, not the clients' requests. The Traffic chart above counts the requests.\n\n**Cache** is requests the relay cache answered without any provider.`} />
+          <Tip text={`**Which providers took ${chain}'s tries**, as each one's part of every moment. The router can send one request to several providers (to compare their answers, as a backup try, or as a retry), so this splits the tries, not the clients' requests. The Traffic chart above counts the requests.\n\n**Cache** is requests the relay cache answered without any provider.`}>Provider share</Tip>
         </div>
       </div>
       {!data ? (

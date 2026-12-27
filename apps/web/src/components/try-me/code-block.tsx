@@ -31,7 +31,7 @@ export function CodeBlock({ code, language = "bash" }: CodeBlockProps) {
           fontSize: 11,
           lineHeight: 1.7,
           background: "var(--bg-2)",
-          borderRadius: 8,
+          borderRadius: 6,
           whiteSpace: "pre",
           overflowX: "auto",
           overflowY: "auto",

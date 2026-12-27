@@ -154,7 +154,7 @@ export function InviteForm({
           style={{
             background: "var(--bg)",
             border: "1px solid var(--line)",
-            borderRadius: 8,
+            borderRadius: 6,
             padding: "12px 14px",
             marginBottom: 18,
             display: "grid",
@@ -169,7 +169,7 @@ export function InviteForm({
             <span style={{ fontSize: 11, color: "var(--text-3)" }}>Role</span>
             <RoleBadge role={role} />
           </div>
-          <div style={{ fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 }}>
+          <div style={{ fontSize: 12, color: "var(--text-3)", lineHeight: 1.5 }}>
             {ROLE_DESCRIPTIONS[role]}
           </div>
         </div>
@@ -207,7 +207,7 @@ export function InviteForm({
               }}
             >
               <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
-              or set a password
+              or
               <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
             </div>
           </>
@@ -275,7 +275,7 @@ export function InviteDead({ signedInAs }: { signedInAs?: string }) {
         className="gw-card"
         style={{ width: "100%", maxWidth: 400, padding: 32, textAlign: "center" }}
       >
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>
+        <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 8 }}>
           This invitation link no longer works
         </div>
         <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 10px" }}>
@@ -336,7 +336,7 @@ export function InviteSignedIn({
   return (
     <AuthScreen>
       <div className="gw-card" style={{ width: "100%", maxWidth: 430, padding: 32 }}>
-        <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 10 }}>
+        <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 10 }}>
           You are already signed in
         </div>
         <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.65, margin: "0 0 8px" }}>

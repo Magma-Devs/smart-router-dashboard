@@ -11,7 +11,7 @@ import type { NewPasswordErrors } from "./field-checks";
  * directly above the submit button, next to the action that produced it.
  */
 const errorStyle = { fontSize: 12, color: "var(--err)", lineHeight: 1.5 } as const;
-const hintStyle = { fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 } as const;
+const hintStyle = { fontSize: 12, color: "var(--text-3)", lineHeight: 1.5 } as const;
 const labelStyle = { display: "grid", gap: 6, fontSize: 12, color: "var(--text-2)" } as const;
 
 /** The error no field owns. Render it directly above the submit button. */

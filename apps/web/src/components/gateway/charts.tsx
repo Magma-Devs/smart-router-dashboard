@@ -104,7 +104,7 @@ function xTickLabels(ticks: XTick[], xOf: (at: number) => number, padX: number, 
   return ticks.map((t, k) => {
     const x = xOf(t.at);
     const anchor = x - padX < 18 ? "start" : padX + iW - x < 18 ? "end" : "middle";
-    return <text key={"t" + k} x={x} y={y} fontSize="9" fill="var(--text-4)" fontFamily="var(--font-mono)" textAnchor={anchor}>{t.label}</text>;
+    return <text key={"t" + k} x={x} y={y} fontSize="10" fill="var(--text-4)" fontFamily="var(--font-mono)" textAnchor={anchor}>{t.label}</text>;
   });
 }
 
@@ -397,13 +397,6 @@ export function LineChart({
           <clipPath id={clipId}>
             <rect x={padX} y={padY - 4} width={Math.max(0, iW * prog)} height={iH + 8} />
           </clipPath>
-          {series.map((s, si) => (
-            <linearGradient key={si} id={`${id}g${si}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color || "var(--brand)"} stopOpacity={single ? 0.34 : 0.22} />
-              <stop offset="55%" stopColor={s.color || "var(--brand)"} stopOpacity={single ? 0.1 : 0.06} />
-              <stop offset="100%" stopColor={s.color || "var(--brand)"} stopOpacity="0" />
-            </linearGradient>
-          ))}
         </defs>
         {bgBands?.map((b, bi) => {
           const yTop = cy(Math.min(hi, b.hi));
@@ -413,7 +406,7 @@ export function LineChart({
         {gVals.map((v, i) => (
           <g key={i}>
             <line x1={padX} x2={padX + iW} y1={cy(v)} y2={cy(v)} stroke="var(--line)" strokeWidth="1" opacity="0.6" />
-            <text x={padX - 5} y={cy(v) + 3} textAnchor="end" fontSize="9" fill="var(--text-3)" fontFamily="var(--font-mono)">{fmt(v)}</text>
+            <text x={padX - 5} y={cy(v) + 3} textAnchor="end" fontSize="10" fill="var(--text-3)" fontFamily="var(--font-mono)">{fmt(v)}</text>
           </g>
         ))}
         {target && (
@@ -421,7 +414,7 @@ export function LineChart({
             <line x1={padX} x2={padX + iW} y1={cy(target.value)} y2={cy(target.value)}
               stroke={target.color || "var(--ok)"} strokeWidth="1" strokeDasharray="4 3" opacity="0.7" />
             {target.label && (
-              <text x={padX + iW + 3} y={cy(target.value) + 3} fontSize="9"
+              <text x={padX + iW + 3} y={cy(target.value) + 3} fontSize="10"
                 fill={target.color || "var(--ok)"} fontFamily="var(--font-mono)">{target.label}</text>
             )}
           </>
@@ -436,7 +429,7 @@ export function LineChart({
               .filter((p) => p.length > 1)
               .map((p) => `${smoothLine(p)} L ${p[p.length - 1]![0].toFixed(1)} ${baseY.toFixed(1)} L ${p[0]![0].toFixed(1)} ${baseY.toFixed(1)} Z`)
               .join(" ");
-            return d ? <path key={"a" + si} d={d} fill={`url(#${id}g${si})`} stroke="none" /> : null;
+            return d ? <path key={"a" + si} d={d} fill={s.color || "var(--series-1)"} fillOpacity={single ? 0.1 : 0.06} stroke="none" /> : null;
           })}
           {/* lines - and a point with no neighbour on either side as a dot,
               a little wider than the line, so a lone sample reads as one
@@ -451,11 +444,11 @@ export function LineChart({
                     strokeWidth={Math.max(2, (s.width || 2) * 0.8)} strokeDasharray="1 4" strokeLinecap="round" />
                 ))}
                 <path d={runs.filter((r) => r.length > 1).map((r) => runPath(r, s.curve)).join(" ")} fill="none"
-                  stroke={s.color || "var(--brand)"} strokeWidth={s.width || 2}
+                  stroke={s.color || "var(--series-1)"} strokeWidth={s.width || 1.5}
                   strokeLinejoin="round" strokeLinecap="round"
                   strokeDasharray={s.dashed ? "4 3" : undefined} />
                 {runs.filter((r) => r.length === 1).map((r, k) => (
-                  <circle key={k} cx={r[0]![0]} cy={r[0]![1]} r={(s.width || 2) / 2 + 1} fill={s.color || "var(--brand)"} />
+                  <circle key={k} cx={r[0]![0]} cy={r[0]![1]} r={(s.width || 2) / 2 + 1} fill={s.color || "var(--series-1)"} />
                 ))}
               </g>
             );
@@ -468,7 +461,7 @@ export function LineChart({
               let lastI = s.values.length - 1;
               while (lastI >= 0 && !Number.isFinite(s.values[lastI]!)) lastI--;
               if (lastI < 0) return null;
-              return <circle cx={cx(lastI)} cy={cy(s.values[lastI]!)} r="3" fill={s.color || "var(--brand)"} stroke="var(--surface)" strokeWidth="1.5" />;
+              return <circle cx={cx(lastI)} cy={cy(s.values[lastI]!)} r="3" fill={s.color || "var(--series-1)"} stroke="var(--surface)" strokeWidth="1.5" />;
             })()}
         </g>
         {markers?.map((m, k) => {
@@ -497,7 +490,7 @@ export function LineChart({
                 return <circle key={si} cx={cx(shownI)} cy={idleBy[si]!.yAt.get(shownI) ?? idleFloor} r="3" fill="var(--surface)" stroke="var(--text-4)" strokeWidth="1.5" opacity={s.opacity ?? 1} />;
               }
               return v != null && Number.isFinite(v) && v >= lo && v <= hi
-                ? <circle key={si} cx={cx(shownI)} cy={cy(v)} r="3.5" fill={s.color || "var(--brand)"} stroke="var(--surface)" strokeWidth="1.5" opacity={s.opacity ?? 1} />
+                ? <circle key={si} cx={cx(shownI)} cy={cy(v)} r="3.5" fill={s.color || "var(--series-1)"} stroke="var(--surface)" strokeWidth="1.5" opacity={s.opacity ?? 1} />
                 : null;
             })}
             {pointLabels && (() => {
@@ -513,13 +506,13 @@ export function LineChart({
                 if ((v == null || !Number.isFinite(v)) && s.idle?.[shownI]) {
                   const iy = idleBy[si]!.yAt.get(shownI) ?? idleFloor;
                   return [{ si, dotY: iy, y: Math.min(Math.max(iy, top), bottom), text: IDLE_LABEL, idle: true,
-                    color: s.color || "var(--brand)", bold: !!hover.rows[si]!.bold, faded: (s.opacity ?? 1) < 0.5 }];
+                    color: s.color || "var(--series-1)", bold: !!hover.rows[si]!.bold, faded: (s.opacity ?? 1) < 0.5 }];
                 }
                 if (v == null || !Number.isFinite(v)) return [];
                 const extra = hover.sub?.(si, shownI);
                 const dotY = Math.min(Math.max(cy(v), padY), padY + iH);
                 return [{ si, dotY, y: Math.min(Math.max(dotY, top), bottom), text: hover.fmt(v) + (extra ? ` · ${extra}` : ""), idle: false,
-                  color: s.color || "var(--brand)", bold: !!hover.rows[si]!.bold, faded: (s.opacity ?? 1) < 0.5 }];
+                  color: s.color || "var(--series-1)", bold: !!hover.rows[si]!.bold, faded: (s.opacity ?? 1) < 0.5 }];
               }).sort((a, b) => a.y - b.y);
               for (let k = 1; k < items.length; k++) items[k]!.y = Math.max(items[k]!.y, items[k - 1]!.y + 17);
               const over = items.length ? items[items.length - 1]!.y - bottom : 0;
@@ -568,15 +561,15 @@ export function LineChart({
         {timed && xTicks
           ? xTickLabels(xTicks, xAt, padX, iW, padY + iH + 13)
           : xLabels !== null && (xLabels || X_DEFAULT).map((lab, _i, _a) => (
-            <text key={"x" + _i} x={padX + (_a.length > 1 ? (_i / (_a.length - 1)) * iW : iW / 2)} y={padY + iH + 13} fontSize="9" fill="var(--text-4)" fontFamily="var(--font-mono)" textAnchor={_i === 0 ? "start" : _i === _a.length - 1 ? "end" : "middle"}>{lab}</text>
+            <text key={"x" + _i} x={padX + (_a.length > 1 ? (_i / (_a.length - 1)) * iW : iW / 2)} y={padY + iH + 13} fontSize="10" fill="var(--text-4)" fontFamily="var(--font-mono)" textAnchor={_i === 0 ? "start" : _i === _a.length - 1 ? "end" : "middle"}>{lab}</text>
           ))}
       </svg>
       {hover && hoverBox && shownI != null && (
         <div style={{
           position: "absolute", top: padY, zIndex: 5, pointerEvents: "none",
           ...(cx(shownI) > w / 2 ? { right: w - cx(shownI) + 12 } : { left: cx(shownI) + 12 }),
-          background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 8, padding: "8px 10px",
-          boxShadow: "0 6px 18px rgba(0,0,0,0.35)", fontSize: 11, minWidth: 160, maxWidth: 320,
+          background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 6, padding: "8px 10px",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.25)", fontSize: 11, minWidth: 160, maxWidth: 320,
         }}>
           <div className="gw-mono" style={{ color: "var(--text-3)", marginBottom: 6 }}>{hover.title(shownI)}</div>
           {series.map((s, si) => {
@@ -585,7 +578,7 @@ export function LineChart({
             const v = s.values?.[shownI];
             return (
               <div key={si} style={{ display: "flex", alignItems: "center", gap: 7, padding: "2px 0" }}>
-                <span style={{ width: 9, height: row.bold ? 3 : 2, background: s.color || "var(--brand)", borderRadius: 1, flexShrink: 0 }} />
+                <span style={{ width: 9, height: row.bold ? 3 : 2, background: s.color || "var(--series-1)", borderRadius: 1, flexShrink: 0 }} />
                 <span className="gw-mono" style={{ flex: 1, color: row.bold ? "var(--text)" : "var(--text-2)", fontWeight: row.bold ? 600 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
                 <span className="gw-mono gw-tnum" style={{ color: "var(--text)", fontWeight: 600 }}>{v != null && Number.isFinite(v) ? hover.fmt(v) : s.idle?.[shownI] ? IDLE_LABEL : "—"}</span>
               </div>
@@ -650,7 +643,7 @@ export function StackedAreaChart({
         {gVals.map((v, i) => (
           <g key={i}>
             <line x1={padX} x2={padX + iW} y1={cy(v)} y2={cy(v)} stroke="var(--line)" strokeWidth="1" />
-            <text x={padX - 5} y={cy(v) + 3} textAnchor="end" fontSize="9" fill="var(--text-3)" fontFamily="var(--font-mono)">{fmt(v)}</text>
+            <text x={padX - 5} y={cy(v) + 3} textAnchor="end" fontSize="10" fill="var(--text-3)" fontFamily="var(--font-mono)">{fmt(v)}</text>
           </g>
         ))}
         <g clipPath={`url(#${clipId})`}>
@@ -664,14 +657,15 @@ export function StackedAreaChart({
             const topLine = top.map((v, i) => `${cx(i).toFixed(1)},${cy(v).toFixed(1)}`).join(" ");
             return (
               <g key={li}>
-                <polygon points={poly} fill={layer.color} opacity="0.65" />
-                <polyline points={topLine} fill="none" stroke={layer.color} strokeWidth="1" opacity="0.9" />
+                {/* One layer is a line with a light area; a stack is flat bands with a hairline between them. */}
+                <polygon points={poly} fill={layer.color} opacity={layers.length === 1 && !normalized ? 0.1 : 0.75} />
+                <polyline points={topLine} fill="none" stroke={layers.length === 1 && !normalized ? layer.color : "var(--surface)"} strokeWidth={layers.length === 1 && !normalized ? 1.5 : 1} />
               </g>
             );
           })}
         </g>
         {xLabels !== null && (xLabels || X_DEFAULT).map((lab, _i, _a) => (
-          <text key={"x" + _i} x={padX + (_a.length > 1 ? (_i / (_a.length - 1)) * iW : iW / 2)} y={padY + iH + 13} fontSize="9" fill="var(--text-4)" fontFamily="var(--font-mono)" textAnchor={_i === 0 ? "start" : _i === _a.length - 1 ? "end" : "middle"}>{lab}</text>
+          <text key={"x" + _i} x={padX + (_a.length > 1 ? (_i / (_a.length - 1)) * iW : iW / 2)} y={padY + iH + 13} fontSize="10" fill="var(--text-4)" fontFamily="var(--font-mono)" textAnchor={_i === 0 ? "start" : _i === _a.length - 1 ? "end" : "middle"}>{lab}</text>
         ))}
         {hover && hovI != null && (
           <line x1={cx(hovI)} x2={cx(hovI)} y1={padY} y2={padY + iH} stroke="var(--text-3)" strokeWidth="1" strokeDasharray="3 3" opacity="0.7" pointerEvents="none" />
@@ -690,8 +684,8 @@ export function StackedAreaChart({
         <div style={{
           position: "absolute", top: padY, zIndex: 5, pointerEvents: "none",
           ...(cx(hovI) > w / 2 ? { right: w - cx(hovI) + 12 } : { left: cx(hovI) + 12 }),
-          background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 8, padding: "8px 10px",
-          boxShadow: "0 6px 18px rgba(0,0,0,0.35)", fontSize: 11, minWidth: 160, maxWidth: 320,
+          background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 6, padding: "8px 10px",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.25)", fontSize: 11, minWidth: 160, maxWidth: 320,
         }}>
           <div className="gw-mono" style={{ color: "var(--text-3)", marginBottom: 6 }}>{hover.title(hovI)}</div>
           {/* Top layer first, as the stack reads. */}
@@ -836,7 +830,7 @@ export function ColumnChart({
         {gVals.map((v, i) => (
           <g key={i}>
             <line x1={padX} x2={padX + iW} y1={cy(v)} y2={cy(v)} stroke="var(--line)" strokeWidth="1" />
-            <text x={padX - 5} y={cy(v) + 3} textAnchor="end" fontSize="9" fill="var(--text-3)" fontFamily="var(--font-mono)">
+            <text x={padX - 5} y={cy(v) + 3} textAnchor="end" fontSize="10" fill="var(--text-3)" fontFamily="var(--font-mono)">
               {v >= 1000 ? (v / 1000).toFixed(1) + "k" : v}
             </text>
           </g>
@@ -889,15 +883,15 @@ export function ColumnChart({
         {timed && xTicks
           ? xTickLabels(xTicks, xAt, padX, iW, padY + iH + 13)
           : xLabels !== null && (xLabels || X_DEFAULT).map((lab, _i, _a) => (
-            <text key={"x" + _i} x={padX + (_a.length > 1 ? (_i / (_a.length - 1)) * iW : iW / 2)} y={padY + iH + 13} fontSize="9" fill="var(--text-4)" fontFamily="var(--font-mono)" textAnchor={_i === 0 ? "start" : _i === _a.length - 1 ? "end" : "middle"}>{lab}</text>
+            <text key={"x" + _i} x={padX + (_a.length > 1 ? (_i / (_a.length - 1)) * iW : iW / 2)} y={padY + iH + 13} fontSize="10" fill="var(--text-4)" fontFamily="var(--font-mono)" textAnchor={_i === 0 ? "start" : _i === _a.length - 1 ? "end" : "middle"}>{lab}</text>
           ))}
       </svg>
       {tooltip && shown != null && totals[shown]! > 0 && (
         <div style={{
           position: "absolute", top: padY, zIndex: 5, pointerEvents: "none",
           ...(geo(shown).x > w / 2 ? { right: w - geo(shown).x + 8 } : { left: geo(shown).x + geo(shown).w + 8 }),
-          background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 8, padding: "8px 10px",
-          boxShadow: "0 6px 18px rgba(0,0,0,0.35)", fontSize: 11, minWidth: 170, maxWidth: 320,
+          background: "var(--surface)", border: "1px solid var(--line-2)", borderRadius: 6, padding: "8px 10px",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.25)", fontSize: 11, minWidth: 170, maxWidth: 320,
         }}>
           {tooltip(shown)}
         </div>
@@ -917,7 +911,7 @@ export function ChartLegend({ items, style }: { items: LegendItem[]; style?: Rea
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", ...style }}>
       {(items || []).map((item, i) => (
-        <span key={i} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, color: "var(--text-3)" }}>
+        <span key={i} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--text-3)" }}>
           <span
             style={{
               display: "inline-block",

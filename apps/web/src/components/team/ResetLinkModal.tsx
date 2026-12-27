@@ -128,7 +128,7 @@ export function ResetLinkModal({
           <div
             className="gw-mono"
             style={{
-              fontSize: 11.5,
+              fontSize: 12,
               background: "var(--bg)",
               border: "1px solid var(--line)",
               borderRadius: 7,
@@ -147,7 +147,7 @@ export function ResetLinkModal({
               Couldn&apos;t copy it here. Select the link above and copy it by hand.
             </div>
           )}
-          <div style={{ fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.6 }}>
+          <div style={{ fontSize: 12, color: "var(--text-3)", lineHeight: 1.6 }}>
             Opening it signs nobody in. They choose a new password, and every session that account
             had ends.
           </div>

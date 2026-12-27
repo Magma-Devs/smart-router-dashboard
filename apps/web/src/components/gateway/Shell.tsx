@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
 import { signOut } from "next-auth/react";
-import { buildChainMetaByIndex, isRole } from "@sr/shared";
-import { ASK_NAV_ITEM, NAV_SECTIONS, visibleNavSections } from "./nav";
+import { isRole } from "@sr/shared";
+import { ASK_NAV_ITEM, visibleNavSections } from "./nav";
 import { useAuthMode } from "./auth-mode";
 import { CHAIN_DRAWER_PATH, ChainDrawer, ChainDrawerProvider, useChainDrawer } from "./ChainDrawer";
 import { IconMenuCollapse, IconMenuExpand, IconMoon, IconSun, type IconProps } from "./icons";
@@ -20,7 +20,7 @@ import dynamic from "next/dynamic";
 import { ReportIncidentButton } from "@/components/incidents/ReportIncident";
 import { pageOf, startUsage, tabOf, usageSignOut, viewOpened } from "@/lib/usage";
 import { UsageConsentBar } from "./UsageConsent";
-import { ClientBrand, hasNarrowBrand } from "./ClientBrand";
+import { ClientBrand } from "./ClientBrand";
 import type { Branding } from "@/lib/branding";
 import { roleBadgeLabel } from "./role-badge";
 import { roleChipStyle } from "@/components/team/bits";
@@ -109,7 +109,6 @@ function Sidebar({ grafanaDashboardUrl, grafanaCustomerUsageDashboardUrl }: {
         />
         <div>
           <div className="name">Smart Router</div>
-          <div className="sub">by Magma Devs</div>
         </div>
       </Link>
       <nav className="gw-side__nav">
@@ -131,7 +130,7 @@ function Sidebar({ grafanaDashboardUrl, grafanaCustomerUsageDashboardUrl }: {
         )}
         {sections.map((section, i) => (
           <div key={i}>
-            {section.label && <div className="gw-side__section-label">{section.label}</div>}
+            {section.label === "Advanced" && <div className="gw-side__section-label">{section.label}</div>}
             {section.items.map((item) => {
               const Icon: ComponentType<IconProps> = item.icon;
               if (item.external) {
@@ -236,14 +235,14 @@ export function SidebarUser() {
           <div className="email" title={user?.email}>
             {user ? (user.name ?? user.email) : "Self-hosted deployment"}
           </div>
-          <div>
+          {user && <div>
             <span
               className="plan-chip"
               style={isRole(user?.role) ? roleChipStyle(user.role) : undefined}
             >
               {roleBadgeLabel(user?.role)}
             </span>
-          </div>
+          </div>}
         </div>
         {user ? (
           <button
@@ -274,9 +273,7 @@ export function SidebarUser() {
   );
 }
 
-function Topbar({ here, sub, incidentsEnabled, branding }: {
-  here: string;
-  sub: string | null;
+function Topbar({ incidentsEnabled, branding }: {
   incidentsEnabled: boolean;
   branding?: Branding | null;
 }) {
@@ -289,26 +286,6 @@ function Topbar({ here, sub, incidentsEnabled, branding }: {
     <header className="gw-top">
       <div className="gw-top__crumbs">
         <ClientBrand branding={branding} />
-        <svg
-          className={hasNarrowBrand(branding) ? undefined : "gw-top__root"}
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="var(--text-4)"
-          strokeWidth="2"
-        >
-          <polyline points="9 18 15 12 9 6" />
-        </svg>
-        <span className={sub ? undefined : "here"} style={sub ? { color: "var(--text-3)" } : undefined}>{here}</span>
-        {sub && (
-          <>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2">
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-            <span className="here">{sub}</span>
-          </>
-        )}
       </div>
       <div className="gw-top__right">
         {/* Drawn only when the router or a provider needs a look; it lists which
@@ -378,7 +355,6 @@ function ShellChrome({
   branding?: Branding | null;
 }) {
   const pathname = usePathname();
-  const { chain } = useFilters();
   // Usage data (MAG-5373): asked once whether it is on, then each page timed
   // until its data is on screen - sent only once this browser accepted it.
   useEffect(() => {
@@ -386,11 +362,6 @@ function ShellChrome({
     viewOpened(pageOf(pathname), tabOf(pathname, window.location.search));
   }, [pathname]);
 
-  const here =
-    [...NAV_SECTIONS.flatMap((section) => section.items), ASK_NAV_ITEM].find(
-      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-    )?.label ?? "Overview";
-  const sub = pathname === CHAIN_DRAWER_PATH && chain ? buildChainMetaByIndex(chain).name : null;
   return (
     <>
       <div className={`gw-app${pathname === ASK_NAV_ITEM.href ? " gw-app--ask" : ""}`}>
@@ -400,7 +371,7 @@ function ShellChrome({
         />
         <ChainDrawerSlot />
         <div className="gw-main">
-          <Topbar here={here} sub={sub} incidentsEnabled={incidentsEnabled} branding={branding} />
+          <Topbar incidentsEnabled={incidentsEnabled} branding={branding} />
           <div className="fade-in" key={pathname}>
             {children}
           </div>

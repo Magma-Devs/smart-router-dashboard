@@ -55,13 +55,13 @@ export function RouterFilterSelect() {
         title={scopeUnavailable
           ? "Filters the provider roster, which is keyed per provider. Chain-level panels stay deployment-wide: the router labels its series with the chain, and this collector attaches no per-router label to split them."
           : undefined}
-        style={{ height: 32, padding: "0 9px", borderRadius: 8, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 7 }}>
+        style={{ height: 32, padding: "0 9px", borderRadius: 6, border: "1px solid var(--line-2)", background: "var(--surface)", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 7 }}>
         <IconRouter />
         <span>{current ? current.id : "All routers"}</span>
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 2, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 120, minWidth: 220, padding: 4, borderRadius: 9, background: "var(--surface-2)", border: "1px solid var(--line-2)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", maxHeight: 320, overflowY: "auto" }}>
+        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 120, minWidth: 220, padding: 4, borderRadius: 6, background: "var(--surface-2)", border: "1px solid var(--line-2)", boxShadow: "0 10px 30px rgba(0,0,0,0.5)", maxHeight: 320, overflowY: "auto" }}>
           <button data-track="filters.all_routers_option" onClick={() => select(null)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 9px", borderRadius: 6, border: "none", background: routerId === null ? "var(--hover)" : "transparent", color: "var(--text)", fontSize: 12, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
             <IconRouter />
             All routers
@@ -76,7 +76,7 @@ export function RouterFilterSelect() {
                   mount names each router after the chain it serves, and
                   repeating it there turned this into a list of chains. */}
               {hintFor(r) && (
-                <span style={{ marginLeft: "auto", paddingLeft: 8, fontSize: 10, color: "var(--text-4)", whiteSpace: "nowrap" }}>
+                <span style={{ marginLeft: "auto", paddingLeft: 8, fontSize: 11, color: "var(--text-4)", whiteSpace: "nowrap" }}>
                   {hintFor(r)}
                 </span>
               )}

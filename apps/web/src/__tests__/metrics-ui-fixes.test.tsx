@@ -100,7 +100,7 @@ describe("window change on the Metrics page", () => {
     const columns = (html.match(/<th[ >]/g) ?? []).length;
     const body = html.slice(html.indexOf("<tbody"));
     const firstRow = body.slice(body.indexOf("<tr"), body.indexOf("</tr>"));
-    expect(columns).toBe(8);
+    expect(columns).toBe(7);
     expect((firstRow.match(/<td/g) ?? []).length).toBe(columns);
   });
 

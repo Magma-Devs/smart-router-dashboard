@@ -89,7 +89,7 @@ describe("MAG-4226", () => {
     expect(html).toContain("This provider is unhealthy");
     expect(html).toContain("Request success rate");
     expect(html).toContain("100.00%");
-    expect(html).toContain("Historical · last");
+    expect(html).toContain("error rate");
     expect(html).toContain("0.00%");
     expect(html).not.toContain("var(--ok)");
     expect(html).toContain("Request diagnostics");

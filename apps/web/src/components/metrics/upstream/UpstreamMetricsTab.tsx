@@ -11,11 +11,12 @@
  *    currently-selected window; the other boxes render "—" (no refetch fan-out);
  *  - the mock's "last probe 12s ago" has no backing metric and is dropped. */
 
+import type { CSSProperties } from "react";
 import { buildChainMetaByIndex, WINDOWS, type MetricWindow, type UpstreamDetail } from "@sr/shared";
 import { useApi } from "@/hooks/use-api";
 import { useFilters } from "@/components/gateway/FiltersProvider";
 import { fmtNum } from "@/lib/format";
-import { uptimeColor } from "@/lib/colors";
+import { providerErrColor } from "@/lib/colors";
 import { upstreamMetricColor } from "@/lib/upstream-presentation";
 import { UpstreamHealthNotice } from "@/components/metrics/upstream/UpstreamHealthNotice";
 import { healthColor, healthHint, healthLabel } from "@/lib/health";
@@ -79,7 +80,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
   const availPct = pm?.uptime != null ? pm.uptime * 100 : null;
   const errPct = pm?.errorRate != null ? pm.errorRate * 100 : null;
   const p95 = detail?.p95Ms ?? pm?.p95Ms ?? null;
-  const availCol = (pct: number | null) => upstreamMetricColor(pm?.health ?? "unknown", uptimeColor(pct));
+  const availCol = (pct: number | null) => upstreamMetricColor(pm?.health ?? "unknown", providerErrColor(pct === null ? null : 100 - pct, "var(--text)"));
   /** The design's fixed 1h/24h/7d context boxes; "24h" is the wire alias of "1d". */
   const winMatches = (k: string) => timeWindow === k || (k === "24h" && timeWindow === "1d");
 
@@ -97,10 +98,10 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
       {pm && activeName && (
         <>
           {/* ── selected-upstream deep dive ── */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "4px 0 14px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "24px 0 12px" }}>
             <ChainBadge spec={pm.spec} size={16} />
-            <span style={{ fontSize: 14, fontWeight: 700 }}>{activeName}</span>
-            <span style={{ fontSize: 12, color: "var(--text-3)" }}>· {chainName} · detailed metrics</span>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>{activeName}</span>
+            <span style={{ fontSize: 13, color: "var(--text-3)" }}>on {chainName}</span>
           </div>
 
           <UpstreamHealthNotice health={pm.health} reason={pm.healthReason}
@@ -108,7 +109,7 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
             onOpenErrors={onOpenErrors ? (r) => onOpenErrors({ spec: pm.spec, upstream: activeName, from: r.from, to: r.to }) : undefined} />
 
           {/* ════ ROW 1 — AT A GLANCE ════ */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 12, marginBottom: 12 }}>
+          <div className="gw-stats" style={{ "--stats-cols": "minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.2fr)" } as CSSProperties}><div className="gw-stats__row">
             <PMStat label="Status">
               {(() => {
                 /* Same three words every other health surface uses
@@ -117,12 +118,11 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
                 return (
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}
                     title={healthHint(pm.health)}>
-                    <span style={{ width: 10, height: 10, borderRadius: 999, background: c, boxShadow: `0 0 8px ${c}`, flexShrink: 0 }} />
-                    <span style={{ fontSize: 20, fontWeight: 700, color: c }}>{healthLabel(pm.health)}</span>
+                    <span style={{ width: 8, height: 8, borderRadius: 999, background: c, flexShrink: 0 }} />
+                    <span className="gw-stats__value" style={{ marginTop: 0, color: pm.health === "operational" ? undefined : c }}>{healthLabel(pm.health)}</span>
                   </div>
                 );
               })()}
-              <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 8 }}>{chainName}</div>
               {/* What "Operational" leaves out: a block that stopped moving, or one well behind the chain. */}
               {(() => {
                 const caveat = upstreamCaveat(pm);
@@ -133,9 +133,9 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
             <PMStat label="Request success rate" tip={"**Requests this provider answered without an error** as a share of all requests routed to it - i.e. **success rate**, not wall-clock uptime or an SLA figure. A request that got no answer counts against it, and so does an answer that carried a node error (a JSON-RPC error, a REST error status), which the router counts as delivered.\n\nIt is measured from real traffic, so it is empty until the router routes something here. The router's own block polls are reported separately below.\n\nThe large figure follows the window above; 1h / 24h / 7d are shown for context."}>
               {hasData && availPct != null ? (
                 <>
-                  <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1, color: availCol(availPct) }}>{availPct.toFixed(2)}%</div>
-                  <div style={{ fontSize: 11, color: "var(--text-3)", margin: "7px 0 9px" }}>Historical · last {timeWindow}</div>
-                  <div style={{ display: "flex", gap: 6 }}>
+                  <div className="gw-mono gw-tnum" style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.2, color: availCol(availPct) }}>{availPct.toFixed(2)}%</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px", fontSize: 12, marginTop: 4 }}>
+                    {errPct != null && <span style={{ whiteSpace: "nowrap", color: "var(--text-3)" }}>error rate <span className="gw-tnum" style={{ fontWeight: 600, color: "var(--text-2)" }}>{errPct.toFixed(2)}%</span></span>}
                     {/* Fixed sub-windows from the API (availabilityWindows) —
                         real values regardless of the page window. */}
                     {(
@@ -148,10 +148,9 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
                       const on = winMatches(k);
                       const pct = v != null ? v * 100 : null;
                       return (
-                        <div key={k} style={{ flex: 1, padding: "5px 6px", borderRadius: 6, background: on ? "var(--hover)" : "transparent", border: `1px solid ${on ? "var(--line-2)" : "var(--line)"}` }}>
-                          <div style={{ fontSize: 9, color: "var(--text-4)", textTransform: "uppercase", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>{lbl}</div>
-                          <div className="gw-mono gw-tnum" style={{ fontSize: 12, fontWeight: 600, marginTop: 2, color: pct != null ? availCol(pct) : "var(--text-4)" }}>{pct != null ? pct.toFixed(2) + "%" : "—"}</div>
-                        </div>
+                        <span key={k} title={lbl} style={{ whiteSpace: "nowrap", color: "var(--text-3)" }}>
+                          {k} <span className="gw-tnum" style={{ fontWeight: on ? 600 : 500, color: pct != null ? "var(--text-2)" : "var(--text-4)" }}>{pct != null ? pct.toFixed(2) + "%" : "—"}</span>
+                        </span>
                       );
                     })}
                   </div>
@@ -162,10 +161,10 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
             <PMStat label="Throughput" tip={"**Requests this provider answered**, an answer that carried a node error included: how much the router sends it, not how much of it was useful.\n\n**Answered with a result** counts clients' reads it answered without a node error - no write, no health check of the router's own. A backup that only gets the retries of calls another provider failed, and fails them too, shows its whole volume here and 0 results. It is shown once the router reports it."}>
               {hasData ? (
                 <>
-                  <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1 }}>{fmtRps(pm.requests / WINDOWS[timeWindow].rangeSeconds)}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> req/s</span></div>
-                  <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 8 }}>{fmtNum(pm.requests)} req / {timeWindow} · window average</div>
+                  <div className="gw-mono gw-tnum" style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.2 }}>{fmtRps(pm.requests / WINDOWS[timeWindow].rangeSeconds)}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> req/s</span></div>
+                  <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4 }}>{fmtNum(pm.requests)} requests</div>
                   {pm.results != null && (
-                    <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 4 }}>
+                    <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4 }}>
                       <span className="gw-mono gw-tnum" style={{ color: pm.results > 0 ? "var(--text-2)" : "var(--text-4)", fontWeight: 600 }}>{fmtNum(pm.results)}</span> reads answered with a result
                     </div>
                   )}
@@ -176,25 +175,16 @@ export function UpstreamMetricsTab({ timeWindow, chainFilter, selected = null, l
             <PMStat label="Latency" tip={"Typical response time for this provider.\n\nThe large figure is the **median** (≈ the average request); **p95 / p99** are the tail percentiles."}>
               {hasData ? (
                 <>
-                  <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1 }}>{detail?.p50Ms != null ? Math.round(detail.p50Ms) : "—"}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> ms</span></div>
-                  <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 8, display: "flex", gap: 12 }}>
-                    <span>median · {timeWindow}</span>
+                  <div className="gw-mono gw-tnum" style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.2 }}>{detail?.p50Ms != null ? Math.round(detail.p50Ms) : "—"}<span style={{ fontSize: 13, color: "var(--text-3)", fontWeight: 500 }}> ms</span></div>
+                  <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4, display: "flex", flexWrap: "wrap", gap: "0 12px" }}>
+                    <span>median</span>
                     <span>p95 <span className="gw-mono gw-tnum" style={{ color: "var(--text-2)", fontWeight: 600 }}>{p95 != null ? Math.round(p95) + "ms" : "—"}</span></span>
                     <span>p99 <span className="gw-mono gw-tnum" style={{ color: "var(--text-2)", fontWeight: 600 }}>{detail?.p99Ms != null ? Math.round(detail.p99Ms) + "ms" : "—"}</span></span>
                   </div>
                 </>
               ) : <PMNoVal />}
             </PMStat>
-
-            <PMStat label="Error rate" tip="Share of requests to this provider that **failed before** Smart Router retried or failed over.">
-              {hasData ? (
-                <>
-                  <div className="gw-mono gw-tnum" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1, color: upstreamMetricColor(pm.health, errPct == null ? "var(--text-4)" : errPct < 0.5 ? "var(--ok)" : errPct < 1.5 ? "var(--warn)" : "var(--err)") }}>{errPct != null ? errPct.toFixed(2) + "%" : "—"}</div>
-                  <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 8 }}>Historical · last {timeWindow}</div>
-                </>
-              ) : <PMNoVal />}
-            </PMStat>
-          </div>
+          </div></div>
 
           {hasDiagnostics ? <PMBody pm={pm} detail={detail} name={activeName} timeWindow={timeWindow} onOpenErrors={onOpenErrors} /> : <PMEmpty pm={pm} name={activeName} chainName={chainName} timeWindow={timeWindow} />}
         </>

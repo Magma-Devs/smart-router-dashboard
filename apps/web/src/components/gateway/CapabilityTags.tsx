@@ -17,13 +17,13 @@
  * / node-url `addons` (SR_CONFIG); the router's own capability vocabulary.
  */
 
-const CAP_META: Record<string, { label: string; color: string; title: string }> = {
-  archive: { label: "archive", color: "#a78bfa", title: "Serves historical/archive state" },
-  debug: { label: "debug", color: "#f472b6", title: "debug_* namespace enabled" },
-  trace: { label: "trace", color: "#fbbf24", title: "trace_* namespace enabled" },
-  blockbook: { label: "blockbook", color: "#a3e635", title: "Serves the Blockbook bb_* methods" },
-  solidity: { label: "solidity", color: "#2dd4bf", title: "Serves TRON's /walletsolidity/* api (confirmed state)" },
-  ws: { label: "ws", color: "#34d399", title: "WebSocket transport available (subscriptions)" },
+const CAP_META: Record<string, { label: string; title: string }> = {
+  archive: { label: "archive", title: "Serves historical/archive state" },
+  debug: { label: "debug", title: "debug_* namespace enabled" },
+  trace: { label: "trace", title: "trace_* namespace enabled" },
+  blockbook: { label: "blockbook", title: "Serves the Blockbook bb_* methods" },
+  solidity: { label: "solidity", title: "Serves TRON's /walletsolidity/* api (confirmed state)" },
+  ws: { label: "ws", title: "WebSocket transport available (subscriptions)" },
 };
 
 /** Order chips consistently regardless of config order. */
@@ -51,47 +51,18 @@ export function capabilitiesOf(opts: {
 /** An add-on the chips don't know: neutral, under the config's own name. */
 const unknownMeta = (c: string) => ({
   label: c,
-  color: "#94a3b8",
   title: `"${c}" - in this url's addons list in the values file`,
 });
 
-export function CapabilityTags({
-  capabilities,
-  size = "sm",
-}: {
-  capabilities: string[];
-  size?: "sm" | "xs";
-}) {
+/** Plain words after the interface they modify: which add-ons a url has is a
+ *  fact to read, not a state to notice. */
+export function CapabilityTags({ capabilities }: { capabilities: string[] }) {
   if (capabilities.length === 0) return null;
-  const fs = size === "xs" ? 9 : 10;
-  const pad = size === "xs" ? "1px 5px" : "2px 6px";
   return (
-    <span style={{ display: "inline-flex", gap: 4, flexShrink: 0 }}>
-      {capabilities.map((c) => {
+    <span style={{ display: "inline-flex", gap: 6, flexShrink: 0, fontSize: 12, color: "var(--text-3)", whiteSpace: "nowrap" }}>
+      {capabilities.map((c, i) => {
         const m = CAP_META[c] ?? unknownMeta(c);
-        return (
-          <span
-            key={c}
-            title={m.title}
-            style={{
-              // Extensions/addons read as MODIFIERS on the interface, so they use
-              // an outlined (bordered, transparent-fill) style — visually distinct
-              // from the solid-tint interface-type tag next to them.
-              fontSize: fs,
-              fontWeight: 600,
-              padding: pad,
-              borderRadius: 999,
-              background: "transparent",
-              border: "1px solid " + m.color + "66",
-              color: m.color,
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              lineHeight: 1.4,
-            }}
-          >
-            {m.label}
-          </span>
-        );
+        return <span key={c} title={m.title}>{i > 0 && <span aria-hidden>· </span>}{m.label}</span>;
       })}
     </span>
   );

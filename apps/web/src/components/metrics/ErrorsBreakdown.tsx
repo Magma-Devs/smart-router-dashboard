@@ -22,8 +22,7 @@ import { rangeWords } from "./request-log";
 import type { ExactRange } from "./request-log";
 import { useFilters } from "@/components/gateway/FiltersProvider";
 import { useRouterFilter } from "@/hooks/use-router-options";
-import { SkelLine, SkelValue } from "@/components/gateway/Skel";
-import { Tip } from "@/components/gateway/Tip";
+import { StatStrip, type Stat } from "@/components/gateway/StatStrip";
 import { track } from "@/lib/usage";
 
 /** One upstream's requests over exact times (unix ms) - what a click
@@ -134,39 +133,26 @@ export function ErrorsBreakdown({ chainFilter, win, focus = null, onFocus }: {
   /* What the client saw first, then what the router did about the rest: the
      order someone debugging asks in. One number format on all four. */
   const count = (v: number | null | undefined) => (v == null ? "—" : fmtComma(v));
-  const kpis: { label: string; tipKey: string; value: string; color: string; sub: React.ReactNode; loading: boolean }[] = [
-    { label: "Still failed", tipKey: "retryFailed", value: count(c?.failed), loading: counts.isLoading,
-      // A zero here is not an all-clear, so it isn't green: the card counts
+  const stats: Stat[] = [
+    { key: "failed", label: "Still failed", tip: TT.retryFailed, value: count(c?.failed), loading: counts.isLoading,
+      // A count has no colour: 15,000 of 100 million is normal, and a zero is not
+      // an all-clear either. The card counts
       // retried requests only, and a provider's error reply goes back to the
       // client without a retry - the list below shows those.
-      color: c?.failed ? "var(--err)" : emitted || failedNote ? "var(--text)" : "var(--text-4)",
-      sub: failedNote ?? (emitted ? (c?.failed ? <>returned to the client as an error after all retries</> : <>of the retried requests. Provider errors returned as they are: in the list</>) : <>&nbsp;</>) },
-    { label: "Recovered", tipKey: "retryRecovered", value: count(c?.recovered), color: emitted ? "var(--ok)" : "var(--text-4)", loading: counts.isLoading,
-      sub: emitted && c?.recoveryRate != null ? <>{fmtPct(c.recoveryRate, 1)} of retried requests received a response</> : <>&nbsp;</> },
-    { label: "Retried requests", tipKey: "retriedRequests", value: count(c?.retried), color: emitted ? "var(--text)" : "var(--text-4)", loading: counts.isLoading,
+      color: emitted || failedNote ? undefined : "var(--text-4)",
+      sub: failedNote ?? (emitted ? (c?.failed ? <>the client got an error</> : <>of the retried requests. Provider errors returned as they are: in the list</>) : null) },
+    { key: "recovered", label: "Recovered", tip: TT.retryRecovered, value: count(c?.recovered), color: emitted ? undefined : "var(--text-4)", loading: counts.isLoading,
+      sub: emitted && c?.recoveryRate != null ? <>{fmtPct(c.recoveryRate, 1)} of retried requests</> : null },
+    { key: "retried", label: "Retried requests", tip: TT.retriedRequests, value: count(c?.retried), color: emitted ? undefined : "var(--text-4)", loading: counts.isLoading,
       sub: !emitted ? "no retries recorded yet"
         : <>{fmtPct(c?.retryRate)} of all requests</> },
-    { label: "Failed attempts", tipKey: "failedTries", value: fmtComma(total), color: total ? "var(--text)" : "var(--ok)", loading: isLoading,
-      sub: <>attempts at a provider, not requests</> },
+    { key: "tries", label: "Failed attempts", tip: TT.failedTries, value: fmtComma(total), loading: isLoading,
+      sub: <>tries, not requests</> },
   ];
 
   return (
-    <div style={{ paddingTop: 8 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 12, marginBottom: 16 }}>
-        {kpis.map((k) => (
-          <div key={k.label} className="gw-card" style={{ padding: "13px 16px" }}>
-            <div style={{ display: "inline-flex", alignItems: "center", fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
-              {k.label}<Tip text={TT[k.tipKey]!} />
-            </div>
-            <div className="gw-tnum" style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.05, color: k.color, marginTop: 7 }}>
-              {k.loading ? <SkelValue h={25} w={96} /> : k.value}
-            </div>
-            <div style={{ fontSize: 11, color: "var(--text-4)", marginTop: 6, minHeight: "1.5em" }}>
-              {k.loading ? <SkelLine w={176} /> : k.sub}
-            </div>
-          </div>
-        ))}
-      </div>
+    <div>
+      <StatStrip stats={stats} />
 
       <div ref={timelineRef} style={{ scrollMarginTop: 72 }}>
         <ErrorIncidents chainFilter={chainFilter} win={win} openKey={onLine?.line.key ?? null} onOpen={openLine} />
@@ -174,11 +160,11 @@ export function ErrorsBreakdown({ chainFilter, win, focus = null, onFocus }: {
 
       <div ref={listRef} style={{ scrollMarginTop: 72 }}>
         {onLine && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", marginBottom: 8, fontSize: 12, borderRadius: 8, border: "1px solid var(--line)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", marginBottom: 8, fontSize: 12, borderRadius: 6, border: "1px solid var(--line)" }}>
             <span style={{ color: KIND[onLine.line.kind].color }}>{SHAPE[onLine.line.shape].label}</span>
             <span style={{ color: "var(--text)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{lineTitle(onLine.line)}</span>
             <span className="gw-tnum" style={{ color: "var(--text-4)", whiteSpace: "nowrap" }}>{rangeWords(onLine.range)}</span>
-            <button data-track="errors.back_to_timeline" ref={backRef} className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 11.5, whiteSpace: "nowrap" }} onClick={closeLine}>← Back to the timeline</button>
+            <button data-track="errors.back_to_timeline" ref={backRef} className="gw-btn" style={{ marginLeft: "auto", padding: "3px 10px", fontSize: 12, whiteSpace: "nowrap" }} onClick={closeLine}>← Back to the timeline</button>
           </div>
         )}
         <ErrorRequests chainFilter={chainFilter ?? lineSpec} win={win} upstream={upstream} onUpstream={pickUpstream}

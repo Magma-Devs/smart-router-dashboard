@@ -32,7 +32,7 @@ export function ConnectedAccounts({
             <span style={{ flex: 1 }}>{p.label}</span>
             {linked &&
               (linked[p.id] ? (
-                <span className="gw-tag gw-tag--ok">Linked</span>
+                <span style={{ fontSize: 12, color: "var(--text-3)" }}>Linked</span>
               ) : (
                 <span className="gw-tag">Not linked</span>
               ))}

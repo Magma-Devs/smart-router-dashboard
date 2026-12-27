@@ -137,7 +137,7 @@ export function InviteModal({
               <div
                 className="gw-mono"
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 12,
                   background: "var(--bg)",
                   border: "1px solid var(--line)",
                   borderRadius: 7,
