@@ -31,3 +31,13 @@ export function HealthTag({ health, fontSize = 12, reason }: { health: HealthSta
     </span>
   );
 }
+
+/**
+ * A list's status cell: nothing to see on an operational row, so the row that
+ * isn't stands out. The word stays for a screen reader, and the list's heading
+ * carries `operationalWords`, so an empty cell never reads as missing data.
+ */
+export function HealthException({ health, reason }: { health: HealthState; reason?: string }) {
+  if (health === "operational") return <span className="gw-sr-only">{healthLabel(health)}</span>;
+  return <HealthTag health={health} reason={reason} />;
+}

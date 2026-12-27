@@ -96,7 +96,6 @@ export function TransactionsChart({ win, specQ, routerIdQ, exactRange }: {
             )} />
         </div>
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 18, rowGap: 6, marginTop: 6, paddingLeft: PAD_X }}>
-          <span className="gw-mono" style={{ fontSize: 11, color: "var(--text-4)",  }}>This window</span>
           {shown.map((r, k) => (
             <span key={r} style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
               <Swatch r={r} />

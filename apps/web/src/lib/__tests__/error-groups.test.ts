@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ErrorRequestRow, RelayAttempt } from "@sr/shared";
+import { errorType } from "@/components/metrics/request-log";
 import { coveredSpan, decidingError, groupBuckets, groupErrors } from "../error-groups";
 
 const attempt = (upstream: string, over: Partial<RelayAttempt> = {}): RelayAttempt => ({
@@ -319,4 +320,13 @@ describe("groupErrors - every request lands in exactly one group (mixed fixtures
       expect(new Map(again.map((g) => [g.key, g.count]))).toEqual(new Map(groups.map((g) => [g.key, g.count])));
     });
   }
+});
+
+describe("a timeout is one error", () => {
+  it("reads the bare 'context deadline exceeded' as the router's timeout code", () => {
+    const coded = attempt("node-a", { outcome: "failed", code: "PROTOCOL_CONTEXT_DEADLINE", message: null });
+    const bare = attempt("node-b", { outcome: "failed", code: null, message: 'http request failed: Post "https://node.example.com": context deadline exceeded' });
+    expect(errorType(coded)).toEqual({ key: "PROTOCOL_CONTEXT_DEADLINE", label: "timeout" });
+    expect(errorType(bare)).toEqual(errorType(coded));
+  });
 });

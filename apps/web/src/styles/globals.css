@@ -167,7 +167,6 @@ a.gw-side__brand:hover { opacity: 0.82; }
 .gw-nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: var(--text-2); border: none; background: transparent; text-align: left; font-size: 13px; font-weight: 500; position: relative; cursor: pointer; width: 100%; font-family: inherit; transition: background 0.1s, color 0.1s; }
 .gw-nav-item:hover { background: var(--hover); color: var(--text); }
 .gw-nav-item.active { color: var(--text); background: var(--hover-2); }
-.gw-nav-item.active::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 2px; background: var(--brand); border-radius: 0 2px 2px 0; }
 .gw-side__foot { padding: 12px 14px; border-top: 1px solid var(--line); }
 .gw-side__user { display: flex; align-items: center; gap: 10px; }
 .gw-side__user .avatar { width: 26px; height: 26px; border-radius: 999px; background: var(--hover-2); color: var(--text); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; flex-shrink: 0; }
@@ -363,8 +362,7 @@ table.gw-table tbody tr:hover td { background: var(--hover); }
 @container (min-width: 860px) { .gw-log-scroll { overflow-x: visible; } }
 .gw-log-scroll table.gw-table thead th { position: sticky; top: calc(48px + var(--list-head, 0px)); z-index: 3; border-bottom: none; box-shadow: inset 0 -1px 0 var(--line); }
 /* A row that opens: a chevron in its first cell says so and turns when it is open. The open row and
-   its details share one background and one edge on the left, with no line between them, so
-   they read as one card. */
+   its details share one background, with no line between them, so they read as one card. */
 table.gw-table tr.gw-logrow { cursor: pointer; }
 table.gw-table tr.gw-logrow > td:first-child { position: relative; padding-left: 32px; }
 .gw-logrow-chev { position: absolute; left: 12px; top: 13px; width: 12px; height: 12px; color: var(--text-4); transition: transform 0.12s ease, color 0.12s ease; }
@@ -372,14 +370,11 @@ table.gw-table tr.gw-logrow:hover .gw-logrow-chev, table.gw-table tr.gw-logrow:f
 table.gw-table tr.gw-logrow.is-open .gw-logrow-chev { transform: rotate(90deg); color: var(--text); }
 table.gw-table tr.gw-logrow.is-open > td,
 table.gw-table tbody tr.gw-logrow.is-open:hover > td { background: var(--bg-2); border-bottom-color: transparent; }
-table.gw-table tr.gw-logrow.is-open > td:first-child,
-table.gw-table tr.gw-logrow-detail > td { box-shadow: inset 2px 0 0 var(--text-3); }
 table.gw-table tr.gw-logrow-detail > td,
 table.gw-table tbody tr.gw-logrow-detail:hover > td { background: var(--bg-2); padding: 0 16px 16px 32px; cursor: default; }
 /* The Errors tab's timeline: a lane per burst, opened like a log row. */
 .gw-lane { cursor: pointer; }
 .gw-lane:hover, .gw-lane.is-open { background: var(--bg-2); }
-.gw-lane.is-open { box-shadow: inset 2px 0 0 var(--text-3); }
 .gw-lane:focus-visible, .gw-disclosure:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* A button that reads as text - a disclosure's title row - and keeps its focus ring. */
 .gw-disclosure { all: unset; cursor: pointer; }
@@ -539,6 +534,7 @@ a { text-decoration: none; }
 }
 .gw-stats__label { display: flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
 .gw-stats__value { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin-top: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
+.gw-stats__sub--skel { display: flex; align-items: center; height: 1.4em; }
 .gw-stats__sub { font-size: 12px; color: var(--text-3); margin-top: 2px; line-height: 1.4; }
 
 /* A panel's title, and a label that explains itself: the dotted line under it
@@ -551,7 +547,6 @@ a { text-decoration: none; }
 .gw-sort { width: 8px; margin-left: 4px; font-size: 8px; color: var(--text-2); opacity: 0; }
 .gw-sort--on, th:hover .gw-sort { opacity: 1; }
 table.gw-table tr.is-selected td { background: var(--hover-2); }
-table.gw-table tr.is-selected td:first-child { box-shadow: inset 2px 0 0 var(--text); }
 /* The Setup page: one directory, a chain or provider per group. */
 .gw-dir { padding: 0; overflow: hidden; }
 .gw-dir__group { display: grid; grid-template-columns: 220px minmax(0, 1fr); border-top: 1px solid var(--line); }
@@ -567,3 +562,9 @@ table.gw-table tr.is-selected td:first-child { box-shadow: inset 2px 0 0 var(--t
 .gw-panels { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); margin-bottom: 16px; }
 .gw-panels > .gw-card { background: none; border: 0; border-radius: 0; }
 .gw-panels > .gw-card + .gw-card { border-top: 1px solid var(--line); }
+
+/* Said to a screen reader, not drawn. */
+.gw-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* As wide as the option picked, not as its longest one: the row of filters keeps its width when its options load. */
+.gw-select-fit { field-sizing: content; }

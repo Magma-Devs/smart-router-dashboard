@@ -26,7 +26,8 @@ import { useChainFilter, useChainOptions, withMutedRows } from "@/hooks/use-chai
 import { useRouterFilter } from "@/hooks/use-router-options";
 import { CapabilityTags, capabilitiesOf } from "@/components/gateway/CapabilityTags";
 import { UpstreamLogo } from "@/components/upstreams/UpstreamLogo";
-import { HealthTag } from "@/components/gateway/HealthTag";
+import { HealthException } from "@/components/gateway/HealthTag";
+import { Skel } from "@/components/gateway/Skel";
 import {
   buildUpstreamRows,
   directTargetFor,
@@ -295,6 +296,9 @@ export function UpstreamsView() {
   }, [upstreams, unhealthyOnly, search, netFilter, activeChain, routerId]);
 
   const loading = !config.data && !config.error;
+  /* With no provider's health in, "Unknown" on every one says only that the
+     metrics haven't answered. */
+  const healthKnown = upstreams.some((pv) => pv.health !== "unknown");
   const configurationStatus = config.data?.configuration?.status;
   const configurationProblem = configurationStatus && configurationStatus !== "ready" && configurationStatus !== "empty" ? configurationStatus : null;
   /* A failed refresh keeps the last topology on screen; the notice is for a
@@ -394,7 +398,7 @@ export function UpstreamsView() {
         </div>
       )}
 
-      {loading ? null : noticeStatus ? (
+      {loading ? <DirectorySkeleton /> : noticeStatus ? (
         <ConfigurationNotice status={noticeStatus} busy={config.isValidating} onRetry={() => { void config.mutate().catch(() => undefined); }} />
       ) : nothingMounted ? (
         <div className="gw-empty">
@@ -475,7 +479,7 @@ export function UpstreamsView() {
                       line beside it names its own chain. */}
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{pv.name}</span>
-                    {pv.health !== "unknown" && <span style={{ fontWeight: 400 }}><HealthTag health={pv.health} /></span>}
+                    {healthKnown && <span style={{ fontWeight: 400 }}><HealthException health={pv.health} /></span>}
                   </span>
                 </div>
                 {/* endpoint rows, one per (chain, upstream endpoint) served —
@@ -503,6 +507,24 @@ export function UpstreamsView() {
         </div>
       )}
 
+    </div>
+  );
+}
+
+/** The directory's shape while the config is read. */
+function DirectorySkeleton() {
+  return (
+    <div className="gw-card gw-dir" aria-busy="true" aria-label="Loading the setup">
+      {[2, 1, 2, 1, 1].map((rows, i) => (
+        <div key={i} className="gw-dir__group">
+          <div className="gw-dir__head"><Skel w={20} h={20} r={10} /><Skel w={104} h={10} /></div>
+          <div className="gw-dir__rows">
+            {Array.from({ length: rows }, (_, k) => (
+              <div key={k} className="gw-dir__row"><Skel w={96} h={10} /><Skel w="40%" h={10} /></div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

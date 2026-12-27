@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { AuditEventRecord } from "@sr/shared";
+import { Skel } from "@/components/gateway/Skel";
 import { SideSheet } from "@/components/gateway/SideSheet";
 import {
   actorEmail,
@@ -356,8 +357,12 @@ export function AuditView() {
           />
         )
       ) : !feed.page || (feed.loading && feed.items.length === 0) ? (
-        <div className="gw-card" style={{ color: "var(--text-3)", fontSize: 13 }}>
-          Loading…
+        <div aria-busy="true" aria-label="Loading the audit log">
+          {/* The count and page sizes' row, then the table. */}
+          <div style={{ height: 30, marginBottom: 12, display: "flex", alignItems: "center" }}><Skel w={92} h={10} /></div>
+          <div className="gw-card" style={{ display: "grid", gap: 26 }}>
+            {[62, 48, 70, 55, 66, 44, 58, 51].map((w, i) => <Skel key={i} w={`${w}%`} h={10} />)}
+          </div>
         </div>
       ) : feed.items.length === 0 && !atNewest ? (
         <EmptyState

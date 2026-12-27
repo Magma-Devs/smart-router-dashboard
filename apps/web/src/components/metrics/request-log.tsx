@@ -32,7 +32,10 @@ export const providerInWords = (upstream: string) => (upstream === CACHED ? "the
 export const isCache = (upstream: string) => upstream === CACHED;
 
 /** Codes whose own words say nothing to a reader: named for what happened, in the words the Errors timeline uses. */
-const CODE_NAMES: Record<string, string> = { PROTOCOL_HASH_CONSENSUS_ERROR: "providers disagreed" };
+const CODE_NAMES: Record<string, string> = {
+  PROTOCOL_HASH_CONSENSUS_ERROR: "providers disagreed",
+  PROTOCOL_CONTEXT_DEADLINE: "timeout",
+};
 
 /** The router's error code in plain words: NODE_RATE_LIMITED → "rate limited". */
 export function codeWords(code: string): string {
@@ -47,16 +50,24 @@ export function realCode(a: RelayAttempt): string | null {
 
 /** The message without the request it wraps - the chip already names the
  *  upstream: 'http request failed: Post "https://host": context deadline
- *  exceeded' → 'context deadline exceeded'. The full text stays in the details. */
+ *  exceeded' → 'context deadline exceeded', the router's words for a timeout
+ *  (`errorCodeOf`). The full text stays in the details. */
 function errorWords(a: RelayAttempt): string {
   return (a.message ?? "error").replace(/^http request failed: [A-Za-z]+ "[^"]*": /, "");
 }
 
 const clip = (m: string) => (m.length > 64 ? m.slice(0, 61) + "…" : m);
 
+/** The code of a failed try's error: the router's, or for the bare message
+ *  "context deadline exceeded" the code that says the same, so a timeout is
+ *  one error whether the router coded it or not. */
+function errorCodeOf(a: RelayAttempt): string | null {
+  return realCode(a) ?? (errorWords(a).trim() === "context deadline exceeded" ? "PROTOCOL_CONTEXT_DEADLINE" : null);
+}
+
 /** What to call a failed try's error: the code in plain words, or the node's own message. */
 export function errorLabel(a: RelayAttempt): string {
-  const code = realCode(a);
+  const code = errorCodeOf(a);
   return code ? codeWords(code) : clip(errorWords(a));
 }
 
@@ -81,7 +92,7 @@ export function blankIds(m: string): string {
  *  message's hashes and ids blanked - one request's hash named the whole
  *  group, and pushed the error's own words out of sight. */
 export function sharedErrorLabel(a: RelayAttempt): string {
-  const code = realCode(a);
+  const code = errorCodeOf(a);
   return code ? codeWords(code) : clip(blankHashes(errorWords(a)));
 }
 
@@ -89,7 +100,7 @@ export function sharedErrorLabel(a: RelayAttempt): string {
  *  its ids and numbers blanked (`blankIds`), so one error on different
  *  blocks or transactions groups together. */
 export function errorType(a: RelayAttempt): { key: string; label: string } {
-  const code = realCode(a);
+  const code = errorCodeOf(a);
   if (code) return { key: code, label: codeWords(code) };
   const m = blankIds(errorWords(a));
   return { key: "msg:" + m, label: clip(m) };
@@ -166,7 +177,7 @@ function Step({ a, replyColor, quiet = false }: { a: RelayAttempt; replyColor?: 
 /** How a request's tries ended, when the router stopped short of an answer:
  *  said after the last step. Null when there's nothing to add. */
 export function stopMarker(row: { exhausted: boolean; stopReason: string | null; result: string }): { text: string; title: string } | null {
-  if (row.exhausted) return { text: "no other provider", title: "A retry was needed, but no other provider was available" };
+  if (row.exhausted) return { text: "no provider left", title: "A retry was needed, but no other provider was available" };
   if (row.stopReason === "NonRetryableNodeError") return { text: "not retryable", title: "Not retried: another provider would return the same error" };
   if (row.stopReason === "ProcessingTimeout") return { text: "timed out", title: "The request exceeded the router's processing timeout" };
   return null;
@@ -601,7 +612,7 @@ export function FilterSelect({ style, disabled, usage, onChange, ...props }: Rea
 }) {
   return (
     <span style={{ position: "relative", display: "inline-flex", alignItems: "center", maxWidth: style?.maxWidth }}>
-      <select {...props} onChange={(e) => { if (usage) track("filter_use", usage); onChange?.(e); }} disabled={disabled} style={{ ...style, appearance: "none", WebkitAppearance: "none", paddingRight: 28, minWidth: 0 }} />
+      <select {...props} className="gw-select-fit" onChange={(e) => { if (usage) track("filter_use", usage); onChange?.(e); }} disabled={disabled} style={{ ...style, appearance: "none", WebkitAppearance: "none", paddingRight: 28, minWidth: 0 }} />
       <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
         style={{ position: "absolute", right: 10, pointerEvents: "none", opacity: disabled ? 0.5 : 1 }}><polyline points="6 9 12 15 18 9" /></svg>
     </span>
