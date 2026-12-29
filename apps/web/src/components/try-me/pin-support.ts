@@ -1,40 +1,21 @@
 /**
- * Can the router be told which upstream to use?
+ * How the drawer's pin reaches the router.
  *
- * `router-select-provider` is checked against the router's PRIMARY pool and
- * nothing else (`getValidProviderAddresses`, smart-router
- * `protocol/routersession/consumer_session_manager.go`). A backup-tier provider
- * lives in a separate pool the router reaches only once every primary is
- * exhausted, and it picks among those by QoS through the optimizer — the
- * header is never read on that path. So a pinned request naming a backup
- * cannot arrive, whatever the upstream's health:
+ * `router-select-provider` names one provider, and the router resolves the name
+ * among its primaries and its backups alike (smart-router v1.8.6, MAG-6802). So
+ * the drawer pins a backup the way it pins a primary.
  *
- *   -32000 Selected provider not available … {selectedProvider:blockdaemon,
- *   validProviders:tatum}
+ * The router can still refuse a pin: a provider it has blocked, whichever tier
+ * it is in, and every backup on a router older than v1.8.6. Its answer is
  *
- * The drawer needs that as a fact, not as a failed request. Kept pure and
- * apart from the drawer so it can be tested.
+ *   -32091 The selected provider cannot be asked.  (PROVIDER_UNAVAILABLE)
+ *
+ * The drawer predicts neither. It sends the request and shows that answer: the
+ * router knows which providers it has blocked, and the config does not say.
  */
 
 /** Which pool the values file puts this endpoint in. */
 export type UpstreamTier = "primary" | "backup";
-
-/** Why the router can't be pinned to this upstream — one sentence, shown as
- *  is. Null when it can. */
-export function pinRefusalFor(tier: UpstreamTier): string | null {
-  if (tier !== "backup") return null;
-  return "This provider is configured as a backup: the router routes to backups only after every primary provider is exhausted, and picks among them itself. A pinned request can't reach it — the router answers -32000 Selected provider not available.";
-}
-
-/**
- * The same refusal in one line, for the hover on a control that is turned off.
- * A disabled button has to say why it is disabled where the pointer already
- * is; the banner's full version is a paragraph away and reads as background.
- */
-export function pinRefusalHintFor(tier: UpstreamTier): string | null {
-  if (tier !== "backup") return null;
-  return "Backup provider — the router reaches it only after every primary is exhausted, and picks the backup itself. Send it direct instead.";
-}
 
 /** The transports the drawer drives. */
 export type PinTransport = "http" | "ws" | "grpc";
@@ -53,23 +34,4 @@ export type PinTransport = "http" | "ws" | "grpc";
 export function pinCarrierFor(transport: PinTransport): "header" | "metadata" | null {
   if (transport === "ws") return null;
   return transport === "grpc" ? "metadata" : "header";
-}
-
-/** Whether the router honours a pin naming this upstream. */
-export function isPinnable(tier: UpstreamTier): boolean {
-  return pinRefusalFor(tier) === null;
-}
-
-/**
- * Which path the drawer opens on. Backups open on the direct leg when the api
- * can dial one: it is the only path that reaches a backup, so opening on a
- * pin that cannot work would make the reader run a request to learn what the
- * config already says.
- */
-export function initialTargetFor(args: {
-  tier: UpstreamTier;
-  /** Whether this row has an upstream endpoint the api can dial. */
-  directAvailable: boolean;
-}): "router" | "upstream" {
-  return !isPinnable(args.tier) && args.directAvailable ? "upstream" : "router";
 }

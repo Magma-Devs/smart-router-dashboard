@@ -5,6 +5,22 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.10]
+
+### Changed
+
+- **Try now sends a pinned request to a backup provider through the router**
+  (MAG-6846). Smart Router v1.8.6 answers a `router-select-provider` request
+  that names a backup from that backup, while the primaries are healthy. A
+  backup row now opens on **Via router** like a primary, with **Direct to
+  provider**, **Compare both** and **Skip cache** beside it, and the text that
+  said a backup cannot be pinned is gone.
+
+  The router still refuses a provider it has blocked, and a router older than
+  v1.8.6 refuses every backup. The drawer shows that answer (`-32091 The
+  selected provider cannot be asked.`), and the direct leg still reaches the
+  provider.
+
 ## [0.109.9]
 
 ### Changed
