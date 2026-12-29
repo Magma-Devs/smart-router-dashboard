@@ -56,9 +56,9 @@ interface TryNowButtonProps {
    *  with the router out of the path. Null on router-level rows (Endpoints),
    *  which have no single upstream to bypass to. */
   directTarget?: DirectTarget | null;
-  /** Which router pool this row's node sits in. A backup can't be pinned, so
-   *  the drawer says so and opens on the direct leg. Per ROW, not per
-   *  upstream: one node can be primary on one chain and backup on another. */
+  /** Which router pool this row's node sits in, for the drawer's `backup` tag.
+   *  Per ROW, not per upstream: one node can be primary on one chain and backup
+   *  on another. */
   upstreamTier?: UpstreamTier;
 }
 

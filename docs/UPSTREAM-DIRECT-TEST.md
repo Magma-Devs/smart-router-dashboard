@@ -121,28 +121,31 @@ signing key to an upstream host. When a placeholder can't be resolved the route
 answers `422` naming what is missing, rather than dialing a literal `${VAR}` and
 reporting the upstream's 401 as the upstream's verdict on the request.
 
-### Backup-tier upstreams can only be reached direct
+### Backup-tier upstreams
 
-The router matches `router-select-provider` against its **primary** pool and
-nothing else. A provider declared under `backup-direct-rpc` (SR_CONFIG) or with
-`is_backup: true` (helm values) lives in a separate pool it reaches only once
-every primary is exhausted, and it chooses among those by QoS itself — the
-header is never read on that path. Pinning a backup therefore answers:
+A provider declared under `backup-direct-rpc` (SR_CONFIG) or with
+`is_backup: true` (helm values) gets the router's normal traffic only when no
+primary can take it. A request that names it is different: since smart-router
+**v1.8.6** (MAG-6802) the router resolves `router-select-provider` among its
+primaries and its backups alike, so a pinned request reaches a backup while the
+primaries are healthy.
+
+The drawer therefore treats a backup row like any other. It opens on **Via
+router**, pinned to that provider, and offers **Direct to upstream** and
+**Compare both** where the api can dial the upstream. The row wears a `backup`
+tag.
+
+The router still refuses some pins, and the drawer shows its answer as it is
+rather than predicting it:
 
 ```
--32000 Selected provider not available … {selectedProvider:blockdaemon,validProviders:tatum}
+-32091 The selected provider cannot be asked.   (router_error: PROVIDER_UNAVAILABLE)
 ```
 
-however healthy that upstream is. So the drawer opens a backup row on **Direct
-to upstream** when the api can dial it — the one path that does reach a backup —
-tags the row `backup`, and says why the router leg can't be pinned rather than
-letting the reader learn it from a failed request.
-
-**Via router is struck through and disabled** on such a row, and hovering it
-gives the one-line reason. Every control that would fire the same doomed request
-goes with it: **Compare both** (a refusal beside a real answer measures nothing)
-and, where the row has no url the api can dial on the selected transport,
-**Send** itself — with the same hint on the hover.
+| Cause | What to do |
+|---|---|
+| The router has blocked the provider, after it failed too often. The same holds for a primary. | Send it direct, to see what the provider itself answers. The router asks it again once its own recovery has brought it back. |
+| The router is older than v1.8.6. It refuses a pin to every backup, however healthy. | Send it direct, or upgrade the router. |
 
 The tier is read per endpoint row, not per upstream: one node can be primary on
 one chain and backup on another.
@@ -261,7 +264,7 @@ Other knobs: `UPSTREAM_RELAY_TIMEOUT_MS`, `UPSTREAM_RELAY_MAX_BODY_BYTES`,
 | Route, validation, status mapping | `apps/api/src/routes/upstreams.ts` |
 | Request → relay payload (pure) | `apps/web/src/components/try-me/direct-request.ts` |
 | Endpoint pairing per row | `apps/web/src/components/upstreams/catalog.ts` (`directTargetFor`) |
-| Which upstreams the router can be pinned to | `apps/web/src/components/try-me/pin-support.ts` |
+| How a pin reaches the router, per transport | `apps/web/src/components/try-me/pin-support.ts` |
 | Drawer UI, compare | `apps/web/src/components/try-me/drawer.tsx` |
 
 One caveat worth knowing: an SR_CONFIG values file that gives **two providers on

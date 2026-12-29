@@ -24,7 +24,7 @@ import { CopyButton } from "@/components/gateway/CopyButton";
 import { useDialogLayer } from "@/components/gateway/DialogLayer";
 import { Spinner } from "@/components/gateway/BusyButton";
 import { HealthTag } from "@/components/gateway/HealthTag";
-import { initialTargetFor, pinCarrierFor, pinRefusalFor, pinRefusalHintFor, type UpstreamTier } from "./pin-support";
+import { pinCarrierFor, type UpstreamTier } from "./pin-support";
 import {
   buildRequest,
   paramsKindFor,
@@ -153,9 +153,9 @@ interface TryMeDrawerProps {
    *  leaving the router (and its cache, retries and hedging) out of the
    *  measurement. Null ⇒ router-only, as on the Endpoints page. */
   directTarget?: DirectTarget | null;
-  /** Which of the router's two pools this endpoint sits in. A backup cannot be
-   *  pinned at all (see `pin-support.ts`), so the drawer says why and opens on
-   *  the direct leg instead. */
+  /** Which of the router's two pools this endpoint sits in. A backup wears a tag
+   *  and is otherwise treated like a primary: the router can be pinned to both
+   *  (see `pin-support.ts`). */
   upstreamTier?: UpstreamTier;
   onClose: () => void;
 }
@@ -540,26 +540,11 @@ export function TryMeDrawer({
   const [transport, setTransport] = useState<Transport>(
     canToggleTransport && initialTransport === "ws" ? "ws" : "http",
   );
-  /** Why the router can't be pinned to this upstream, when it can't — a
-   *  backup lives outside the pool `router-select-provider` is matched against.
-   *  The long form goes in the banner; the hint is the hover on every control
-   *  this turns off. */
-  const pinRefusal = pinRefusalFor(upstreamTier);
-  const pinHint = pinRefusalHintFor(upstreamTier);
-  /** Router (the default — what the endpoint actually serves) vs. straight at
-   *  the upstream. Kept as state rather than derived so switching transports
-   *  doesn't silently change WHERE a send goes. Opens on the direct leg for an
-   *  upstream the router cannot be pinned to: that is the only path which
-   *  reaches it, and the effect below bounces the choice back if the transport
-   *  the drawer opens on has nothing to dial. */
-  const [target, setTarget] = useState<Via>(() =>
-    initialTargetFor({
-      tier: upstreamTier,
-      directAvailable:
-        directTarget !== null &&
-        directAvailableFor(directTarget, canToggleTransport && initialTransport === "ws"),
-    }),
-  );
+  /** Router (the default, for a primary and a backup alike — it is what the
+   *  endpoint actually serves) vs. straight at the upstream. Kept as state
+   *  rather than derived so switching transports doesn't silently change WHERE
+   *  a send goes. */
+  const [target, setTarget] = useState<Via>("router");
   const onWs = transport === "ws" && wsIface !== null && wsUrl !== null;
   /* The transport actually being driven. The two share a method catalog
      (`storageKey` collapses `-ws`), so switching changes only the dial
@@ -1045,13 +1030,9 @@ export function TryMeDrawer({
    *  direct mode exists to answer ("is the router adding latency / changing
    *  the answer?") needs both halves in one view. Sequential, router first:
    *  two concurrent calls would contend on the same upstream and make both
-   *  latency numbers meaningless.
-   *
-   *  Requires a pinnable upstream. Against a backup the router leg answers
-   *  from whichever PRIMARY the optimizer picked, so the two rows would be
-   *  two different upstreams — a comparison of nothing. */
+   *  latency numbers meaningless. */
   const compareBoth = useCallback(async () => {
-    if (!resolved || !directAvailable || pinRefusal || directPathRefusal) return;
+    if (!resolved || !directAvailable || directPathRefusal) return;
     resetResult();
     setComparing(true);
     setStatus("loading");
@@ -1071,7 +1052,7 @@ export function TryMeDrawer({
     } finally {
       setComparing(false);
     }
-  }, [resolved, directAvailable, pinRefusal, directPathRefusal, fireViaRouter, fireDirect, applyOutcome, resetResult]);
+  }, [resolved, directAvailable, directPathRefusal, fireViaRouter, fireDirect, applyOutcome, resetResult]);
 
   if (!mounted) return null;
 
@@ -1354,28 +1335,19 @@ export function TryMeDrawer({
                 {directTarget && (
                   <div style={{ display: "flex", gap: 0, marginLeft: "auto", borderRadius: 6, overflow: "hidden", border: "1px solid var(--line-2)" }}>
                     {(["router", "upstream"] as const).map((t) => {
-                      // A leg the router will refuse never reads as the
-                      // selected one, even when the drawer has nowhere else to
-                      // sit (a ws transport this node has no url for).
-                      const active =
-                        (t === "upstream") === onDirect && !(t === "router" && pinRefusal !== null);
-                      // The router leg is not offered at all when the router
-                      // would refuse the pin: every send it could make comes
-                      // back -32000, so an enabled control here is an invitation
-                      // to run a request for its error message.
-                      const disabled =
-                        t === "upstream" ? !directAvailable : pinRefusal !== null;
+                      const active = (t === "upstream") === onDirect;
+                      const disabled = t === "upstream" && !directAvailable;
                       const hint =
                         t === "router"
-                          ? (pinHint ?? "Send through the router, pinned to this provider.")
+                          ? "Send through the router, pinned to this provider."
                           : disabled
                             ? "This provider has no url for the selected transport in the values file."
                             : "Send straight to this provider — the api dials it, no router in the path.";
                       return (
                         // The tooltip hangs on the wrapper, not the button: a
                         // disabled control takes no pointer events, so a title
-                        // on it would never be shown — and the whole point of
-                        // turning this one off is that the reader can ask why.
+                        // on it would never be shown — and a reader who finds
+                        // the direct leg off has to be able to ask why.
                         <span key={t} title={hint} style={{ display: "inline-flex" }}>
                         <button data-track="try_me.route_toggle"
                           type="button"
@@ -1389,11 +1361,6 @@ export function TryMeDrawer({
                             border: "none",
                             cursor: disabled ? "not-allowed" : "pointer",
                             opacity: disabled ? 0.4 : 1,
-                            // Struck through rather than merely dimmed: a
-                            // greyed control reads as "not now", and this one
-                            // is "not for this upstream, ever".
-                            textDecoration:
-                              disabled && t === "router" ? "line-through" : "none",
                             color: active ? "var(--brand)" : "var(--text-3)",
                             background: active ? "rgba(255,57,0,0.12)" : "var(--bg)",
                           }}
@@ -1410,25 +1377,12 @@ export function TryMeDrawer({
                 {onDirect ? (
                   <>
                     The api dials this upstream itself — <strong style={{ color: "var(--text)" }}>the router is not in the path</strong>, so no cache, no retries, no hedging, and none of the <span className="gw-mono">Router-*</span> headers. Latency is measured at the api, so it isn&apos;t comparable to the router number above it.
-                    {pinRefusal && (
-                      <>
-                        {" "}Opened here because the router can&apos;t be pinned to a backup — this is the one path that reaches it.
-                      </>
-                    )}
                     {directPathRefusal && (
                       <>
                         {" "}
                         <strong style={{ color: "var(--warn)" }}>{directPathRefusal}</strong>
                       </>
                     )}
-                  </>
-                ) : pinRefusal ? (
-                  <>
-                    <strong style={{ color: "var(--text)" }}>The router can&apos;t be told to use this provider.</strong>{" "}
-                    It matches <span className="gw-mono">router-select-provider</span> against its primary pool only. A backup is reached
-                    solely when every primary is exhausted, and the router picks among the backups itself — so a pinned request comes back{" "}
-                    <span className="gw-mono">-32000 Selected provider not available</span> however healthy this provider is. Send it{" "}
-                    {directTarget ? "direct to the provider instead" : "through the router unpinned, or read it on the Providers tab"}.
                   </>
                 ) : selectUpstream && pinCarrier === null ? (
                   <>
@@ -1636,26 +1590,12 @@ export function TryMeDrawer({
           {canFire ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div className="gw-row" style={{ gap: 10, alignItems: "center" }}>
-                <span
-                  title={
-                    directPathRefusal ??
-                    (pinRefusal !== null && !onDirect ? (pinHint ?? undefined) : undefined)
-                  }
-                  style={{ display: "inline-flex" }}
-                >
+                <span title={directPathRefusal ?? undefined} style={{ display: "inline-flex" }}>
                 <button data-track="try_me.send_button"
                   type="button"
                   className="gw-btn gw-btn--primary"
                   onClick={send}
-                  // Off with the router leg: on a backup row with nothing the
-                  // api can dial (a ws transport this node has no url for),
-                  // the drawer has no send that could land.
-                  disabled={
-                    !resolved ||
-                    status === "loading" ||
-                    (pinRefusal !== null && !onDirect) ||
-                    directPathRefusal !== null
-                  }
+                  disabled={!resolved || status === "loading" || directPathRefusal !== null}
                   style={{ padding: "9px 16px", fontSize: 13, fontWeight: 500, gap: 7 }}
                 >
                   {status === "loading" ? (
@@ -1672,10 +1612,8 @@ export function TryMeDrawer({
                 {/* Both paths, one click — the comparison is the reason the
                     direct mode is worth having, so it lives WITH that mode.
                     In router mode there is no second leg to compare against,
-                    and on a backup the router leg cannot be aimed at THIS
-                    upstream, so there is no pair to put side by side — the
-                    control is absent rather than present-and-refusing. */}
-                {onDirect && !pinRefusal && !directPathRefusal && (
+                    so the control is absent. */}
+                {onDirect && !directPathRefusal && (
                   <button data-track="try_me.compare_button"
                     type="button"
                     className="gw-btn gw-btn--ghost"
@@ -1699,10 +1637,8 @@ export function TryMeDrawer({
                 {/* Router HTTP sends only — the router reads no directives on
                     a WebSocket, and the direct leg has no router cache to
                     skip. Kept visible in direct mode because "Compare both"
-                    still fires a router leg, which honours it; gone when there
-                    is no router leg at all (a backup the router refuses to
-                    pin). */}
-                {!onWs && pinRefusal === null && (
+                    still fires a router leg, which honours it. */}
+                {!onWs && (
                   <label
                     title="Send with the router-force-cache-refresh header — the router bypasses its relay cache and asks a provider even when a cached answer exists (no more 'Cached' in Served by). Applies to sends through the router."
                     style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-2)", cursor: "pointer", userSelect: "none" }}
