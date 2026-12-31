@@ -14,8 +14,14 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   page and the sentences that differ, and an app points `@/lib/product` at a
   file of its own. The auth plugin takes `twoFactorOptionalFor`, the database
   plugin `afterMigrate`, the emails `sendEmailsAs`, and `createTestDb` extra
-  migrations. `/health/ready` answers without a metrics client. The dashboard
+  migrations. The Try it drawer's `snippetsFor` takes headers to write into
+  each snippet. `/health/ready` answers without a metrics client. The dashboard
   sets none of them, and its pages, emails and answers are the same.
+
+### Fixed
+
+- **The Go snippet of a GET request carries the upstream pin**, as the other
+  three languages do.
 
 ## [0.109.11]
 

@@ -12,9 +12,8 @@
  *  - Go         → `net/http` (HTTP), `gorilla/websocket` (WS), `grpc-go` (skel).
  *  - JavaScript → `fetch` (HTTP), native `WebSocket` (WS), codegen note (gRPC).
  *
- * Self-hosted note: unlike the cloud gateway there is no API key — requests
- * go straight to the local listen port, so no auth header/placeholder is
- * injected anywhere.
+ * A self-hosted listen port takes no API key, so no auth header is written
+ * unless the caller of `snippetsFor` names one.
  */
 import type { ResolvedGrpc, ResolvedHttp, ResolvedWs, ResolvedRequest } from "./build-request";
 
@@ -230,7 +229,13 @@ function httpGo(req: ResolvedHttp, extra: Record<string, string> = {}): SnippetB
           `)`,
           ``,
           `func main() {`,
-          `${INDENT}resp, err := http.Get("${req.url}")`,
+          ...(hasExtra
+            ? [
+                `${INDENT}req, _ := http.NewRequest("GET", "${req.url}", nil)`,
+                ...Object.entries(extra).map(([k, v]) => `${INDENT}req.Header.Set("${k}", "${v}")`),
+                `${INDENT}resp, err := http.DefaultClient.Do(req)`,
+              ]
+            : [`${INDENT}resp, err := http.Get("${req.url}")`]),
           `${INDENT}if err != nil { panic(err) }`,
           `${INDENT}defer resp.Body.Close()`,
           `${INDENT}body, _ := io.ReadAll(resp.Body)`,
@@ -646,14 +651,22 @@ function grpcJs(req: ResolvedGrpc, metadata: Record<string, string> = {}): Snipp
 
 // ──────────────── Dispatch ────────────────
 
-export function snippetsFor(req: ResolvedRequest, selectUpstream?: string): Snippets {
+/** `headers` go into every HTTP snippet, and into the gRPC ones as call
+ *  metadata, whose names gRPC wants in lower case. A WebSocket snippet takes
+ *  none: a browser cannot set one on the handshake. */
+export function snippetsFor(
+  req: ResolvedRequest,
+  selectUpstream?: string,
+  headers: Record<string, string> = {},
+): Snippets {
   // The upstream pin, so a copied snippet reproduces the pinned call. HTTP
   // carries it as a header; gRPC as call metadata, which the router's gRPC
   // listener hands to the same directive parser as an HTTP header. WebSocket
   // carries none — the router reads no directives there (`pinCarrierFor`).
-  const pin: Record<string, string> = selectUpstream
-    ? { "router-select-provider": selectUpstream }
-    : {};
+  const pin: Record<string, string> = {
+    ...headers,
+    ...(selectUpstream ? { "router-select-provider": selectUpstream } : {}),
+  };
   if (req.transport === "http") {
     return {
       cli: httpCli(req, pin),
@@ -670,10 +683,11 @@ export function snippetsFor(req: ResolvedRequest, selectUpstream?: string): Snip
       javascript: wsJs(req),
     };
   }
+  const metadata = Object.fromEntries(Object.entries(pin).map(([k, v]) => [k.toLowerCase(), v]));
   return {
-    cli: grpcCli(req, pin),
-    python: grpcPython(req, pin),
-    go: grpcGo(req, pin),
-    javascript: grpcJs(req, pin),
+    cli: grpcCli(req, metadata),
+    python: grpcPython(req, metadata),
+    go: grpcGo(req, metadata),
+    javascript: grpcJs(req, metadata),
   };
 }

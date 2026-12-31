@@ -381,3 +381,36 @@ describe("snippetsFor — upstream pin", () => {
     );
   });
 });
+
+describe("snippetsFor — headers of the caller's own", () => {
+  const HEADERS = { "X-Example": "one two" };
+  const all = (req: ResolvedRequest) => Object.values(snippetsFor(req, undefined, HEADERS)) as SnippetBlock[][];
+
+  it("are in every language, for each HTTP request", () => {
+    const bodyless: ResolvedRequest = { ...POST, body: null, contentType: null } as ResolvedRequest;
+    for (const req of [POST, GET, bodyless]) {
+      for (const blocks of all(req)) {
+        expect(script(blocks)).toContain("X-Example");
+        expect(script(blocks)).toContain("one two");
+        expect(script(blocks)).toContain(req.url);
+      }
+    }
+  });
+
+  it("are gRPC call metadata, in lower case", () => {
+    for (const blocks of all(GRPC)) {
+      expect(script(blocks)).toContain("x-example");
+      expect(script(blocks)).not.toContain("X-Example");
+    }
+  });
+
+  it("go beside the pin", () => {
+    const cli = script(snippetsFor(POST, "node-1", HEADERS).cli);
+    expect(cli).toContain('-H "X-Example: one two"');
+    expect(cli).toContain('-H "router-select-provider: node-1"');
+  });
+
+  it("are not written into a WebSocket snippet", () => {
+    for (const blocks of all(WS)) expect(script(blocks)).not.toContain("X-Example");
+  });
+});
