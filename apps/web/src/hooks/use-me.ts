@@ -26,6 +26,9 @@ export interface Me {
   /** Which sign-in providers the account is linked to. Absent until the first
    *  read lands. */
   linkedProviders?: { google: boolean; github: boolean };
+  /** False for an account that signs in with a provider alone. Absent until the
+   *  first read lands. */
+  hasPassword?: boolean;
   /** Absent until the first read lands, and in AUTH_MODE=disabled where these
    *  routes are not registered at all. */
   twoFactor?: MeTwoFactor;

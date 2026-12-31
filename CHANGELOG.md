@@ -26,6 +26,8 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 - **The Go snippet of a GET request carries the upstream pin**, as the other
   three languages do.
+- **The Account page offers "Change password" only to an account that has
+  one.** Somebody who signs in with Google or GitHub alone does not see the form.
 
 ## [0.109.11]
 

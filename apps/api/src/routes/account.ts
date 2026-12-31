@@ -97,6 +97,7 @@ export async function accountRoutes(app: FastifyInstance) {
         // The Account page lists these beside the providers the deployment
         // offers, which only the web's env knows.
         linkedProviders: { google: Boolean(me.user.googleId), github: Boolean(me.user.githubId) },
+        hasPassword: Boolean(me.user.passwordHash),
         twoFactor: {
           enrolled: twoFactor.enrolled,
           enrolmentRequired: twoFactor.enrolmentRequired,

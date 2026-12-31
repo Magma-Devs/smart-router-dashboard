@@ -393,6 +393,21 @@ describe("GET /api/account/me", () => {
     expect(res.statusCode).toBe(401);
   });
 
+  /** What the Account page reads to offer "Change password" or not. */
+  it("says whether the account has a password", async () => {
+    app = await buildGatedApp();
+    const { user, token } = await signedInUser();
+    const read = async () => (await get(token, "/api/account/me")).json();
+
+    await t.db.update(users).set({ passwordHash: "a-hash" }).where(eq(users.id, user.id));
+    const withOne = await read();
+    expect(withOne.hasPassword).toBe(true);
+    expect(JSON.stringify(withOne)).not.toContain("a-hash");
+
+    await t.db.update(users).set({ passwordHash: null, googleId: "google-sub-2" }).where(eq(users.id, user.id));
+    expect((await read()).hasPassword).toBe(false);
+  });
+
   /** What the Account page's Connected accounts card reads, per provider. */
   it("says which sign-in providers the account is linked to", async () => {
     app = await buildGatedApp();

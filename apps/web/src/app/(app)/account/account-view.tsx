@@ -30,7 +30,7 @@ export function AccountView({ providers }: { providers: ProviderFlags }) {
         <>
           <ConnectedAccounts offered={providers} linked={me?.linkedProviders} email={me?.email} />
           <TwoFactorCard />
-          <ChangePasswordCard />
+          {me?.hasPassword !== false && <ChangePasswordCard />}
           <SessionsCard />
         </>
       )}
