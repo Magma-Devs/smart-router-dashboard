@@ -5,6 +5,13 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.11]
+
+### Security
+
+- **`ws` 8.23.4** (MAG-6938): fixes CVE-2026-162250, CVE-2026-162251,
+  CVE-2026-162252 and CVE-2026-162253 in the api image.
+
 ## [0.109.10]
 
 ### Changed
