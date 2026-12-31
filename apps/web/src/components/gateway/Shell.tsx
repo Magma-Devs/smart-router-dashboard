@@ -8,7 +8,8 @@ import { buildChainMetaByIndex, isRole } from "@sr/shared";
 import { ASK_NAV_ITEM, NAV_SECTIONS, visibleNavSections } from "./nav";
 import { useAuthMode } from "./auth-mode";
 import { CHAIN_DRAWER_PATH, ChainDrawer, ChainDrawerProvider, useChainDrawer } from "./ChainDrawer";
-import { IconMenuCollapse, IconMenuExpand, IconMoon, IconSun, type IconProps } from "./icons";
+import { IconMenuCollapse, IconMenuExpand, type IconProps } from "./icons";
+import { ThemeToggle } from "./ThemeToggle";
 import { useFilters } from "@/components/gateway/FiltersProvider";
 import { DeploymentHealthBadge, useDeploymentPulse } from "./DeploymentHealth";
 import { topbarFigures } from "@/lib/upstream-presentation";
@@ -24,33 +25,6 @@ import { ClientBrand, hasNarrowBrand } from "./ClientBrand";
 import type { Branding } from "@/lib/branding";
 import { roleBadgeLabel } from "./role-badge";
 import { roleChipStyle } from "@/components/team/bits";
-
-
-export function ThemeToggle() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  useEffect(() => {
-    const saved = (localStorage.getItem("sr:theme") as "dark" | "light") ?? "dark";
-    setTheme(saved);
-    document.documentElement.setAttribute("data-theme", saved);
-  }, []);
-  const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    localStorage.setItem("sr:theme", next);
-    document.documentElement.setAttribute("data-theme", next);
-  };
-  return (
-    <button
-      className="gw-btn gw-btn--ghost"
-      data-track="nav.theme_toggle"
-      style={{ padding: 6 }}
-      onClick={toggle}
-      aria-label="Toggle theme"
-    >
-      {theme === "dark" ? <IconSun size={14} /> : <IconMoon size={14} />}
-    </button>
-  );
-}
 
 const PHONE = "(max-width: 760px)";
 const watchPhone = (notify: () => void) => {

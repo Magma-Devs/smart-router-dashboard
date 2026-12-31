@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.110.0]
+
+### Changed
+
+- **The sign-in screens, plugins and emails can be reused by another app**
+  (MAG-6941). `apps/web/src/lib/product.ts` holds the product's name, its first
+  page and the sentences that differ, and an app points `@/lib/product` at a
+  file of its own. The auth plugin takes `twoFactorOptionalFor`, the database
+  plugin `afterMigrate`, the emails `sendEmailsAs`, and `createTestDb` extra
+  migrations. `/health/ready` answers without a metrics client. The dashboard
+  sets none of them, and its pages, emails and answers are the same.
+
 ## [0.109.11]
 
 ### Security

@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NAME, PRODUCT_NOUN, invitation } from "@/lib/product";
 import { useState, type FormEvent } from "react";
 import { signIn, signOut } from "next-auth/react";
 import { apiUrl } from "@/lib/api-client";
@@ -50,6 +51,7 @@ export function InviteForm({
   turnstileSiteKey?: string | null;
 }) {
   const providerBadges = enabledProviders(providers);
+  const { title, namesRole } = invitation(role);
   const [botTokens] = useState(() => new BotCheckTokens());
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -138,7 +140,7 @@ export function InviteForm({
       });
       window.location.href = signedIn?.error ? "/login" : HOME_PATH;
     } catch {
-      setError("Could not reach the dashboard API.");
+      setError(`Could not reach the ${PRODUCT_NOUN} API.`);
       setBusy(false);
     }
   }
@@ -146,7 +148,7 @@ export function InviteForm({
   return (
     <AuthScreen>
       <div className="gw-card" style={{ width: "100%", maxWidth: 420, padding: 32 }}>
-        <AuthHeader title="Join this dashboard" subtitle="Smart Router Dashboard" />
+        <AuthHeader title={title} subtitle={PRODUCT_NAME} />
 
         {/* The invitation, restated. Not editable — the account is created with
             this address server-side, so an editable field could only lie. */}
@@ -165,13 +167,17 @@ export function InviteForm({
             <span style={{ fontSize: 11, color: "var(--text-3)" }}>Invitation for</span>
             <span className="gw-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>{email}</span>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-            <span style={{ fontSize: 11, color: "var(--text-3)" }}>Role</span>
-            <RoleBadge role={role} />
-          </div>
-          <div style={{ fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 }}>
-            {ROLE_DESCRIPTIONS[role]}
-          </div>
+          {namesRole && (
+            <>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
+                <span style={{ fontSize: 11, color: "var(--text-3)" }}>Role</span>
+                <RoleBadge role={role} />
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 }}>
+                {ROLE_DESCRIPTIONS[role]}
+              </div>
+            </>
+          )}
         </div>
 
         {providerBadges.length > 0 && (
@@ -288,7 +294,7 @@ export function InviteDead({ signedInAs }: { signedInAs?: string }) {
               the invitation was for another address, ask an administrator to send you a new one.
             </p>
             <a data-track="auth.invite_go_to_dashboard" className="gw-btn" href={HOME_PATH} style={{ justifyContent: "center" }}>
-              Go to the dashboard
+              Go to the {PRODUCT_NOUN}
             </a>
           </>
         ) : (

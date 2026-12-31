@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NAME, PRODUCT_NOUN } from "@/lib/product";
 import { useRef, useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { TOTP_DIGITS } from "@sr/shared";
@@ -110,7 +111,7 @@ export function LoginForm({
   /** The per-network limit, not the account's lockout — and not a wrong
    *  password, which is what "invalid" would tell somebody who typed it right. */
   const THROTTLED = "Too many sign-in attempts from this network. Wait a minute and try again.";
-  const UNAVAILABLE = "The dashboard could not check that just now. Try again in a moment.";
+  const UNAVAILABLE = `The ${PRODUCT_NOUN} could not check that just now. Try again in a moment.`;
 
   /** Back to the password step, and off the `?step=code` URL, so a reload does
    *  not reopen a code screen whose challenge is gone. */
@@ -205,7 +206,7 @@ export function LoginForm({
       }
       window.location.href = HOME_PATH;
     } catch {
-      setError("Could not reach the dashboard API.");
+      setError(`Could not reach the ${PRODUCT_NOUN} API.`);
       setBusy(false);
     }
   }
@@ -244,7 +245,7 @@ export function LoginForm({
     <AuthScreen>
       <div className="gw-card" style={{ width: "100%", maxWidth: 380, padding: 32 }}>
         <AuthHeader
-          title="Smart Router Dashboard"
+          title={PRODUCT_NAME}
           subtitle={stage.name === "code" ? "Enter your authenticator code" : "Sign in to continue"}
         />
 

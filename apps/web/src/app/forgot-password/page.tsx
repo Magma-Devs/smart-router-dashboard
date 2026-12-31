@@ -1,9 +1,10 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import { redirect } from "next/navigation";
 import { HOME_PATH } from "@/lib/home-path";
 import { ForgotForm } from "@/components/auth/forgot-form";
 import { fetchBootstrap } from "@/lib/bootstrap";
 
-export const metadata = { title: "Reset password · Smart Router Dashboard" };
+export const metadata = { title: `Reset password · ${PRODUCT_NAME}` };
 export const dynamic = "force-dynamic";
 
 /**

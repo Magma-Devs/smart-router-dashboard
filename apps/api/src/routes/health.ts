@@ -82,13 +82,17 @@ export async function healthRoutes(app: FastifyInstance) {
       },
     },
     async (_request, reply) => {
-      const [prometheus, database] = await Promise.all([app.prom.ping(), databaseReadiness(app)]);
-      const ready = prometheus && (database === null || database === "ok");
+      // An app with no metrics client registered has none to ask.
+      const [prometheus, database] = await Promise.all([
+        app.hasDecorator("prom") ? app.prom.ping() : null,
+        databaseReadiness(app),
+      ]);
+      const ready = prometheus !== false && (database === null || database === "ok");
       if (!ready) reply.status(503);
       return {
         status: ready ? "ready" : "not_ready",
         components: {
-          prometheus: prometheus ? "ok" : "ping_failed",
+          ...(prometheus === null ? {} : { prometheus: prometheus ? "ok" : "ping_failed" }),
           // Absent with auth off: the api has no database then, and a key
           // saying so would read as a component that is missing.
           ...(database === null ? {} : { database }),

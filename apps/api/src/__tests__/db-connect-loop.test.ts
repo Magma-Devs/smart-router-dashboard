@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
+import type { DbPluginOptions } from "../plugins/db.js";
 
 /**
  * The db plugin's connect loop, with the driver replaced: what it hands the
@@ -79,7 +80,7 @@ function failedQuery(cause: Error & { code?: string }): Error {
 
 const logged: Array<Record<string, unknown>> = [];
 
-async function register(): Promise<FastifyInstance> {
+async function register(options: DbPluginOptions = {}): Promise<FastifyInstance> {
   logged.length = 0;
   const instance = Fastify({
     logger: {
@@ -87,7 +88,7 @@ async function register(): Promise<FastifyInstance> {
       stream: { write: (line: string) => void logged.push(JSON.parse(line) as Record<string, unknown>) },
     },
   });
-  await instance.register(dbPlugin);
+  await instance.register(dbPlugin, options);
   await instance.ready();
   return instance;
 }
@@ -116,6 +117,28 @@ describe("the db plugin's connect loop", () => {
     process.env.DB_POOL_MAX = "many";
     await expect(register()).rejects.toThrow(/DB_POOL_MAX/);
     expect(driver.opened).toHaveLength(0);
+  });
+
+  it("runs `afterMigrate` after the migrations and before the database is served, and retries when it fails", async () => {
+    const order: string[] = [];
+    driver.migrate.mockImplementation(async () => void order.push("migrate"));
+    const afterMigrate = vi
+      .fn<NonNullable<DbPluginOptions["afterMigrate"]>>()
+      .mockImplementationOnce(async () => {
+        order.push("fails");
+        throw new Error("permission denied");
+      })
+      .mockImplementation(async () => {
+        order.push(`runs with ${app?.db ? "the database served" : "none served"}`);
+      });
+    app = await register({ afterMigrate });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.db).toBeNull();
+    expect(driver.pools[0]!.end).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await app.dbReady;
+    expect(order).toEqual(["migrate", "fails", "migrate", "runs with none served"]);
+    expect(afterMigrate).toHaveBeenLastCalledWith(driver.pools[1]!.db);
   });
 
   it("closes the pool of an attempt that failed before it opens the next", async () => {

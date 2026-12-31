@@ -56,22 +56,29 @@ export async function createTestDb(
      *  asserting SQL a single-connection database can't exercise — a row lock
      *  needs a second connection to contend with, and pglite has one. */
     onQuery?: (sql: string) => void;
+    /** Applied after this package's own, on a shared instance apart from the
+     *  plain one, so a test without them never sees their tables. */
+    extra?: ExtraMigrations;
   } = {},
 ): Promise<TestDb> {
-  const { onQuery } = options;
+  const { onQuery, extra } = options;
   if (onQuery) {
     const client = new PGlite({ loadDataDir: await template() });
     const db = drizzle(client, { schema, logger: { logQuery: (sql) => onQuery(sql) } });
+    if (extra) await migrate(db, { migrationsFolder: extra.folder, migrationsTable: extra.table });
     return { db, close: () => client.close() };
   }
 
-  if (shared) {
-    const { client, db, truncate } = await shared;
+  const key = extra?.folder ?? "";
+  const open = shared.get(key);
+  if (open) {
+    const { client, db, truncate } = await open;
     await client.exec(truncate);
     return { db, close: async () => undefined };
   }
-  shared = openShared();
-  const { db } = await shared;
+  const opening = openShared(extra);
+  shared.set(key, opening);
+  const { db } = await opening;
   return { db, close: async () => undefined };
 }
 
@@ -82,11 +89,19 @@ interface Shared {
   truncate: string;
 }
 
-let shared: Promise<Shared> | undefined;
+/** Migrations of an app built on this package, with the table that records them. */
+export interface ExtraMigrations {
+  folder: string;
+  table: string;
+}
 
-async function openShared(): Promise<Shared> {
+/** One per set of extra migrations; "" is the package's own alone. */
+const shared = new Map<string, Promise<Shared>>();
+
+async function openShared(extra?: ExtraMigrations): Promise<Shared> {
   const client = new PGlite({ loadDataDir: await template() });
   const db = drizzle(client, { schema });
+  if (extra) await migrate(db, { migrationsFolder: extra.folder, migrationsTable: extra.table });
   // Every table the migrations made, read once from the catalog, so a table
   // added later needs no edit here. drizzle's own bookkeeping lives in the
   // `drizzle` schema and is left alone.
@@ -97,12 +112,12 @@ async function openShared(): Promise<Shared> {
   return { client, db, truncate: `truncate ${rows[0]!.tables} restart identity cascade` };
 }
 
-/** Free the instance this process's tests shared. Each package's vitest setup
+/** Free the instances this process's tests shared. Each package's vitest setup
  *  file calls it in `afterAll`. */
 export async function closeSharedTestDb(): Promise<void> {
-  const open = shared;
-  shared = undefined;
-  if (open) await (await open).client.close();
+  const open = [...shared.values()];
+  shared.clear();
+  for (const instance of open) await (await instance).client.close();
 }
 
 const here = dirname(fileURLToPath(import.meta.url));

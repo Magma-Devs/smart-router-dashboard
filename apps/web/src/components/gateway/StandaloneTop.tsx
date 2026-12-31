@@ -1,12 +1,12 @@
 "use client";
 
 import { DeploymentHealth } from "./DeploymentHealth";
-import { ThemeToggle } from "./Shell";
+import { ThemeToggle } from "./ThemeToggle";
 
 /* Ported from the design prototype (app.jsx StandaloneTop): a stripped
    shell for sharing/embedding the dashboard on its own — keeps Magma
    branding, drops breadcrumbs, plan pill, sidebar nav, and account chrome.
-   Theme handling reuses the Shell's ThemeToggle. */
+   Theme handling reuses ThemeToggle. */
 
 export function StandaloneTop() {
   return (
