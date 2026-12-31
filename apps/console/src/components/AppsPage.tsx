@@ -1,22 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { buildChainMetaByIndex } from "@sr/shared";
-import { Field, FormError } from "@/components/auth/form-fields";
-import { BusyButton } from "@/components/gateway/BusyButton";
+import { Field } from "@/components/auth/form-fields";
 import { ChainBadge } from "@/components/gateway/ChainBadge";
 import { CopyButton } from "@/components/gateway/CopyButton";
 import { LocalTime } from "@/components/gateway/LocalTime";
-import { Modal } from "@/components/gateway/Modal";
 import { Skel } from "@/components/gateway/Skel";
 import { useApi } from "@/hooks/use-api";
 import { apiGet, apiPost, apiSend } from "@/lib/api-client";
 import { example, type App, type Endpoint, type Me } from "~/lib/api";
+import { ConfirmDialog, FormDialog, sentence } from "./Dialogs";
 import { LoadError } from "./LoadError";
 
 type Dialog = { kind: "new" } | { kind: "rename" | "replace" | "delete"; app: App } | null;
-
-const sentence = (err: unknown) => (err instanceof Error && err.message ? err.message : "That didn't work. Please try again.");
 
 /** The customer's apps, one key each, and where to send a request. */
 export function AppsPage() {
@@ -178,64 +175,9 @@ function NameDialog({ title, action, initial = "", send, onClose, onDone }: {
   title: string; action: string; initial?: string; send: (name: string) => Promise<unknown>; onClose: () => void; onDone: () => void;
 }) {
   const [name, setName] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await send(name.trim());
-      onDone();
-    } catch (err) {
-      setError(sentence(err));
-      setBusy(false);
-    }
-  };
   return (
-    <Modal open title={title} onClose={onClose}>
-      <form onSubmit={(e) => void submit(e)} style={{ display: "grid", gap: 14 }}>
-        <Field label="Name" value={name} maxLength={80} autoFocus readOnly={busy} onChange={(e) => setName(e.target.value)} />
-        <FormError message={error} />
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-          <button type="button" className="gw-btn" onClick={onClose}>Cancel</button>
-          <BusyButton type="submit" className="gw-btn gw-btn--primary" busy={busy} busyLabel="Saving…" disabled={!name.trim()}>{action}</BusyButton>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function ConfirmDialog({ title, text, action, run, onClose, onDone }: {
-  title: string; text: string; action: string; run: () => Promise<unknown>; onClose: () => void; onDone: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const go = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await run();
-      onDone();
-    } catch (err) {
-      setError(sentence(err));
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      open
-      title={title}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="gw-btn" onClick={onClose}>Cancel</button>
-          <BusyButton className="gw-btn gw-btn--danger" busy={busy} busyLabel="Working…" onClick={() => void go()}>{action}</BusyButton>
-        </>
-      }
-    >
-      <p style={{ margin: 0, fontSize: 13, color: "var(--text-2)", lineHeight: 1.6 }}>{text}</p>
-      <div style={{ marginTop: 10 }}><FormError message={error} /></div>
-    </Modal>
+    <FormDialog title={title} action={action} ready={name.trim() !== ""} send={() => send(name.trim())} onClose={onClose} onDone={onDone}>
+      <Field label="Name" value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} />
+    </FormDialog>
   );
 }

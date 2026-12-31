@@ -5,6 +5,15 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.112.0]
+
+### Added
+
+- **The console's staff pages** (MAG-6939): Magma's staff see every customer,
+  invite one, move one to another plan or give it limits of its own, add credits
+  or take some back, put it on hold, block one app, and read what was done.
+  Plans have a page of their own. See [docs/CONSOLE.md](docs/CONSOLE.md).
+
 ## [0.111.0]
 
 ### Added

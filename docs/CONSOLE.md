@@ -32,7 +32,8 @@ staff and open to customers.
 
 The first visit of a customer makes their account: the default plan, that plan's
 credits and one app with a key. With no default plan, the customer routes answer
-`503 NO_DEFAULT_PLAN`; staff add one with `POST /api/admin/plans`.
+`503 NO_DEFAULT_PLAN`; staff add one on `/plans`. A new deployment has none, so
+that is its first step.
 
 ## Settings
 
@@ -75,12 +76,15 @@ staff give a customer win over the plan's, and stay when the plan changes.
 ## Pages
 
 `apps/console` is a Next app of its own, so a page added to the dashboard never
-appears here. It has three pages, and a test holds the list:
+appears here. A test holds the list of its pages:
 
 | Page | |
 |---|---|
 | `/usage` | calls, failed calls, response time, credits left and the plan; calls by hour or day; chains, methods and apps |
 | `/apps` | apps and their keys, the addresses to call and a first request |
+| `/customers` | staff: every customer with plan, limits, credits left and calls over 30 days; invitations |
+| `/customers/<id>` | staff: the customer's usage as they see it, plan and limits, credits, a hold, one app blocked, and the history |
+| `/plans` | staff: the plans, and which one a new customer gets |
 | `/account` | password, two-factor and sessions |
 
 Sign-in, invitations, password resets and the look come from `apps/web/src`
@@ -90,7 +94,10 @@ open on `/usage`. It takes the web app's settings (`AUTH_SECRET`, `AUTH_URL`,
 `INTERNAL_AUTH_SECRET`, `DASHBOARD_API_URL`, `INTERNAL_API_BASE_URL`), with both
 addresses set to the console's api.
 
-Staff see a note in place of the customer pages: they have no apps of their own.
+A customer gets the first two and staff the next three. The menu follows the live
+role, and an address of the other side leads to one's own first page. The api
+decides what each may read, whatever the page shows. A customer's key is on no
+staff page.
 
 To run both on a laptop, against a Postgres of your own:
 

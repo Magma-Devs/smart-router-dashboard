@@ -1,18 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { signOut } from "next-auth/react";
 import { TwoFactorGate } from "@/components/auth/two-factor-gate";
-import { IconChart, IconServer, IconSettings } from "@/components/gateway/icons";
+import { IconChart, IconUsers, IconLedger, IconServer, IconSettings } from "@/components/gateway/icons";
 import { ThemeToggle } from "@/components/gateway/ThemeToggle";
 import { useMe } from "@/hooks/use-me";
 
-const PAGES = [
+const ACCOUNT = { href: "/account", label: "Account", Icon: IconSettings };
+const CUSTOMER = [
   { href: "/usage", label: "Usage", Icon: IconChart },
   { href: "/apps", label: "Apps and keys", Icon: IconServer },
-  { href: "/account", label: "Account", Icon: IconSettings },
+  ACCOUNT,
 ];
+const STAFF = [
+  { href: "/customers", label: "Customers", Icon: IconUsers },
+  { href: "/plans", label: "Plans", Icon: IconLedger },
+  ACCOUNT,
+];
+/** The pages of a role. The api decides what each may read; this only keeps
+ *  people off pages that would answer them nothing. */
+const pagesOf = (role: string | undefined) => (role === "read_only" ? CUSTOMER : role === "admin" ? STAFF : []);
 
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
   return (
@@ -25,7 +35,15 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
 function Chrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { me } = useMe();
-  const here = PAGES.find((p) => pathname === p.href || pathname.startsWith(`${p.href}/`));
+  const router = useRouter();
+  // The live role, not the session's: it decides which routes answer.
+  const pages = pagesOf(me?.role);
+  const here = pages.find((p) => pathname === p.href || pathname.startsWith(`${p.href}/`));
+  const first = pages[0]?.href;
+  const elsewhere = first !== undefined && !here;
+  useEffect(() => {
+    if (elsewhere) router.replace(first!);
+  }, [elsewhere, first, router]);
   const who = me?.name ?? me?.email ?? "";
   return (
     <div className="gw-app">
@@ -39,7 +57,7 @@ function Chrome({ children }: { children: React.ReactNode }) {
           </div>
         </Link>
         <nav className="gw-side__nav" aria-label="Pages">
-          {PAGES.map(({ href, label, Icon }) => (
+          {pages.map(({ href, label, Icon }) => (
             <Link
               key={href}
               href={href}
@@ -81,19 +99,18 @@ function Chrome({ children }: { children: React.ReactNode }) {
           <div className="gw-top__crumbs" />
           <div className="gw-top__right"><ThemeToggle /></div>
         </header>
-        {/* The live role, not the session's: it decides which routes answer. */}
-        {me && me.role !== "read_only" ? <NotACustomer /> : <div key={pathname} className="fade-in">{children}</div>}
+        {me && pages.length === 0 ? <NoPages /> : here ? <div key={pathname} className="fade-in">{children}</div> : null}
       </div>
     </div>
   );
 }
 
-function NotACustomer() {
+function NoPages() {
   return (
     <div className="gw-page">
       <div className="gw-card cn-empty">
-        <strong>This account is not a customer&apos;s</strong>
-        Staff accounts have no apps and no usage of their own.
+        <strong>Nothing here for this account</strong>
+        The console is for customers and Magma&apos;s staff.
       </div>
     </div>
   );

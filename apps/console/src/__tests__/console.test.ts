@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { HOME_PATH } from "@/lib/home-path";
 import { PRODUCT_NAME } from "@/lib/product";
-import { example, failedShare, fmtShare, usagePath } from "~/lib/api";
+import {
+  eventWords, example, failedShare, fmtShare, limitsChange, limitsForm, planInput, stoppedBecause, typedNumber, usagePath,
+  type Customer, type HistoryEvent, type Plan,
+} from "~/lib/api";
 
 const APP = fileURLToPath(new URL("../app/", import.meta.url));
 const WEB = fileURLToPath(new URL("../../../web/src/", import.meta.url));
@@ -25,7 +28,7 @@ describe("the console's pages", () => {
   it("are these and no other", () => {
     expect(routes(APP).sort()).toEqual([
       "/", "/account", "/account/two-factor", "/api/auth/[...nextauth]", "/api/config", "/api/invite/handoff",
-      "/apps", "/forgot-password", "/invite/[token]", "/login", "/reset/[token]", "/setup", "/usage",
+      "/apps", "/customers", "/customers/[id]", "/forgot-password", "/invite/[token]", "/login", "/plans", "/reset/[token]", "/setup", "/usage",
     ]);
   });
 
@@ -62,6 +65,7 @@ describe("the numbers", () => {
   it("are asked for by the filters picked, and by none that is not", () => {
     expect(usagePath("7d", "", "")).toBe("/api/console/usage?window=7d");
     expect(usagePath("24h", "a b", "ETH1")).toBe("/api/console/usage?window=24h&app=a+b&chain=ETH1");
+    expect(usagePath("24h", "", "", "/api/admin/customers/7/usage")).toBe("/api/admin/customers/7/usage?window=24h");
   });
 });
 
@@ -71,5 +75,65 @@ describe("the first request", () => {
     expect(code).toContain("curl https://eth.example.com ");
     expect(code).toContain("Authorization: Bearer YOUR_KEY");
     expect(example(undefined)).toBeNull();
+  });
+});
+
+const customer: Customer = {
+  id: "c", email: "dana@example.com", status: "active",
+  plan: { id: "p1", name: "Starter", requestsPerSecond: 25, requestsPerDay: 500_000 },
+  limits: { requestsPerSecond: 100, requestsPerDay: 500_000 },
+  override: { requestsPerSecond: 100, requestsPerDay: null, note: "trial" },
+  suspended: false, suspendedReason: null, credits: { metered: true, available: 10 }, apps: [], events: [],
+};
+
+describe("what staff type", () => {
+  it("is a whole number or nothing", () => {
+    expect(["10", " 10,000 ", "-5", "\u22125", "1_000"].map(typedNumber)).toEqual([10, 10_000, -5, -5, 1000]);
+    expect(["", "1.5", "1e3", "ten", "--1", "9".repeat(16)].map(typedNumber)).toEqual([null, null, null, null, null, null]);
+  });
+
+  it("sends only the limits that changed, and an empty field gives the plan's back", () => {
+    const form = limitsForm(customer);
+    expect(limitsChange(customer, form)).toBeNull();
+    expect(limitsChange(customer, { ...form, planId: "p2" })).toEqual({ planId: "p2" });
+    expect(limitsChange(customer, { ...form, requestsPerSecond: "" })).toEqual({ requestsPerSecond: null });
+    expect(limitsChange(customer, { ...form, requestsPerDay: "1,000", note: " " })).toEqual({ requestsPerDay: 1000, note: null });
+    for (const bad of ["0", "-1", "abc", "3000000000"]) expect(limitsChange(customer, { ...form, planId: "p2", requestsPerDay: bad })).toBeNull();
+  });
+
+  it("makes a plan whole, and changes only what changed", () => {
+    const form = { name: "Pro 2", requestsPerSecond: "150", requestsPerDay: "1,000,000", maxApps: "10", signupCredits: "100000", metered: true, isDefault: false };
+    const sent = { slug: "pro-2", name: "Pro 2", requestsPerSecond: 150, requestsPerDay: 1_000_000, maxApps: 10, signupCredits: 100_000, metered: true, isDefault: false };
+    expect(planInput(form, null)).toEqual(sent);
+    const plan: Plan = { ...sent, id: "p", archivedAt: null, customers: 1 };
+    expect(planInput(form, plan)).toBeNull();
+    expect(planInput({ ...form, name: "Pro" }, plan)).toEqual({ name: "Pro" });
+    // Credits off hides the field, whatever was left in it.
+    expect(planInput({ ...form, metered: false, signupCredits: "x" }, plan)).toEqual({ metered: false });
+    for (const bad of [{ name: " " }, { name: "!!" }, { requestsPerSecond: "0" }, { maxApps: "" }, { signupCredits: "-1" }]) expect(planInput({ ...form, ...bad }, null)).toBeNull();
+  });
+});
+
+describe("a customer's state and history", () => {
+  it("says why the keys do not work, the strongest reason first", () => {
+    const c = { status: "active", suspended: false, metered: true, creditsAvailable: 1 };
+    expect(stoppedBecause(c)).toBeNull();
+    expect(stoppedBecause({ ...c, creditsAvailable: 0 })).toBe("No credits");
+    expect(stoppedBecause({ ...c, creditsAvailable: -5, metered: false })).toBeNull();
+    expect(stoppedBecause({ ...c, creditsAvailable: 0, suspended: true })).toBe("On hold");
+    expect(stoppedBecause({ ...c, status: "removed", suspended: true })).toBe("Account closed");
+  });
+
+  it("is written in words", () => {
+    const say = (action: string, detail: Record<string, unknown>, appId: string | null = null) =>
+      eventWords({ at: "", by: "", action, detail, appId } satisfies HistoryEvent, [{ id: "p2", name: "Pro" }], [{ id: "a", name: "Wallet" }]);
+    expect(say("credits.added", { credits: 1000, note: "goodwill" })).toBe("Gave 1,000 credits: goodwill");
+    expect(say("credits.added", { credits: -1000, note: "typo" })).toBe("Took back 1,000 credits: typo");
+    expect(say("app.blocked", { reason: null }, "a")).toBe("Blocked Wallet");
+    expect(say("app.key_replaced", {}, "gone")).toBe("Replaced the key of a deleted app");
+    expect(say("customer.changed", { planId: "p2", requestsPerSecond: null, requestsPerDay: 5000 })).toBe("Moved to the plan Pro. Requests a second back to the plan's. 5,000 requests a day");
+    expect(say("customer.changed", { suspended: true, suspendedReason: "unpaid" })).toBe("Put on hold: unpaid");
+    expect(say("customer.changed", { suspended: false })).toBe("Taken off hold");
+    expect(say("customer.changed", { note: null })).toBe("Changed the note");
   });
 });
