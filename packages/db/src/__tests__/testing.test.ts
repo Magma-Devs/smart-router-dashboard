@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { users } from "../schema.js";
 import { createTestDb, type TestDb } from "../testing.js";
@@ -64,5 +66,29 @@ describe("createTestDb", () => {
     // the shared instance never sees this one.
     await watched.db.insert(users).values({ email: "a@example.com", role: "admin" });
     expect((await shared.db.select().from(users)).map((u) => u.email)).toEqual(["a@example.com"]);
+  });
+
+  it("adds a caller's own migrations, wiped like the rest and kept out of the plain database", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "extra-migrations-"));
+    try {
+      mkdirSync(join(folder, "meta"));
+      writeFileSync(join(folder, "0000_extra.sql"), "create table extra (id int primary key);");
+      writeFileSync(
+        join(folder, "meta", "_journal.json"),
+        JSON.stringify({ version: "7", dialect: "postgresql", entries: [{ idx: 0, version: "7", when: 1, tag: "0000_extra", breakpoints: true }] }),
+      );
+      const extra = { folder, table: "__extra_migrations" };
+      const first = await openDb({ extra });
+      await first.db.insert(users).values({ email: "a@example.com", role: "admin" });
+      await first.db.execute(sql`insert into extra values (1)`);
+      const second = await openDb({ extra });
+      expect(await second.db.select().from(users)).toEqual([]);
+      expect((await second.db.execute(sql`select * from extra`)).rows).toEqual([]);
+
+      const plain = await openDb();
+      expect((await plain.db.execute(sql`select to_regclass('extra') as t`)).rows).toEqual([{ t: null }]);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
   });
 });

@@ -5,6 +5,30 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.110.0]
+
+### Changed
+
+- **The sign-in screens, plugins and emails can be reused by another app**
+  (MAG-6941). `apps/web/src/lib/product.ts` holds the product's name, its first
+  page and the sentences that differ, and an app points `@/lib/product` at a
+  file of its own. The auth plugin takes `twoFactorOptionalFor`, the database
+  plugin `afterMigrate`, the emails `sendEmailsAs`, and `createTestDb` extra
+  migrations. The Try it drawer's `snippetsFor` takes headers to write into
+  each snippet. The sign-in routes take `signUp`, which lets somebody nobody
+  invited make an account of one fixed role with a verified Google or GitHub
+  address; a removed person stays out, and nobody joins before first-run setup.
+  They also take `providers`, for an app that offers one of the two.
+  `/health/ready` answers without a metrics client. The dashboard
+  sets none of them: an account here still comes from set-up or an invitation.
+
+### Fixed
+
+- **The Go snippet of a GET request carries the upstream pin**, as the other
+  three languages do.
+- **The Account page offers "Change password" only to an account that has
+  one.** Somebody who signs in with Google or GitHub alone does not see the form.
+
 ## [0.109.11]
 
 ### Security

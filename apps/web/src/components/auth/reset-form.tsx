@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NOUN } from "@/lib/product";
 import { useState, type FormEvent } from "react";
 import { apiUrl } from "@/lib/api-client";
 import { BusyButton } from "@/components/gateway/BusyButton";
@@ -60,7 +61,7 @@ export function ResetForm({
       }
       setOutcome("done");
     } catch {
-      setError("Could not reach the dashboard API.");
+      setError(`Could not reach the ${PRODUCT_NOUN} API.`);
       setBusy(false);
     }
   }

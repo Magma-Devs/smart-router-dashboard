@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NOUN } from "@/lib/product";
 import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { apiUrl } from "@/lib/api-client";
@@ -103,7 +104,7 @@ export function SetupForm({
       }
       window.location.href = HOME_PATH;
     } catch {
-      setError("Could not reach the dashboard API.");
+      setError(`Could not reach the ${PRODUCT_NOUN} API.`);
       setBusy(false);
     }
   }
@@ -111,7 +112,7 @@ export function SetupForm({
   return (
     <AuthScreen>
       <div className="gw-card" style={{ width: "100%", maxWidth: 420, padding: 32 }}>
-        <AuthHeader title="Set up this dashboard" subtitle="Create the first administrator" />
+        <AuthHeader title={`Set up this ${PRODUCT_NOUN}`} subtitle="Create the first administrator" />
 
         <p
           style={{

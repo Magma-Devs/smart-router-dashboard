@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NOUN } from "@/lib/product";
 import { useState, type FormEvent } from "react";
 import { RESET_TTL_MS } from "@sr/shared";
 import { apiUrl } from "@/lib/api-client";
@@ -89,7 +90,7 @@ export function ForgotForm({ turnstileSiteKey }: { turnstileSiteKey?: string | n
       }
       setSent(true);
     } catch {
-      setError("Could not reach the dashboard API.");
+      setError(`Could not reach the ${PRODUCT_NOUN} API.`);
       setBusy(false);
     }
   }

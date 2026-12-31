@@ -174,6 +174,12 @@ describe("the sign-in page", () => {
     );
   });
 
+  it("offers a provider below the form, and no new account", () => {
+    const markup = html(createElement(LoginForm, { providers: { google: true, github: false } }));
+    expect(markup.indexOf("Continue with Google")).toBeGreaterThan(markup.indexOf("Forgot your password?"));
+    expect(markup).not.toMatch(/create|sign up|new here/i);
+  });
+
   it("calls the feature 2FA on the code step", () => {
     const markup = html(
       createElement(LoginForm, {
@@ -181,7 +187,7 @@ describe("the sign-in page", () => {
         pendingCode: { email: "dana@example.com", provider: "google" },
       }),
     );
-    expect(markup).toContain("An administrator can reset your 2FA.");
+    expect(markup).toContain("Ask an administrator to reset your 2FA.");
   });
 });
 

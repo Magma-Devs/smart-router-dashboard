@@ -42,7 +42,7 @@ import { requestLogSerializers } from "./request-log.js";
  * arrive as the predicate `proxy-addr` would have built from it: trust a hop
  * while it is nearer than the count. Same behaviour, spelled in the type.
  */
-function trustProxyOption(
+export function trustProxyOption(
   setting: (typeof config)["server"]["trustProxy"],
 ): boolean | string | string[] | ((address: string, hop: number) => boolean) {
   return typeof setting === "number" ? (_address, hop) => hop < setting : setting;

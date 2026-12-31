@@ -1,9 +1,10 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import { redirect } from "next/navigation";
 import { HOME_PATH } from "@/lib/home-path";
 import { SetupForm } from "@/components/auth/setup-form";
 import { fetchBootstrap } from "@/lib/bootstrap";
 
-export const metadata = { title: "Set up · Smart Router Dashboard" };
+export const metadata = { title: `Set up · ${PRODUCT_NAME}` };
 export const dynamic = "force-dynamic";
 
 /**

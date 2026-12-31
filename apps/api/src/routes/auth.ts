@@ -10,6 +10,9 @@ import {
   OAuthAccountInactiveError,
   OAuthAccountNotFoundError,
   type OAuthProvider,
+  SignUpRefusedError,
+  signUpOAuthUser,
+  type OpenSignUp,
 } from "../services/users.js";
 import { validatePassword, verifyPasswordOrDecoy } from "../services/password.js";
 import { verifyOAuthToken } from "../services/oauth.js";
@@ -162,6 +165,8 @@ interface InviteAcceptBody {
 
 const OAUTH_PROVIDERS = ["google", "github"] as const;
 
+const NOT_OFFERED = { statusCode: 404, error: "Not Found", message: "This way to sign in is not offered here." } as const;
+
 /** For error copy, so a failed GitHub redemption doesn't say "Google". */
 const PROVIDER_LABEL: Record<OAuthProvider, string> = {
   google: "Google",
@@ -253,6 +258,14 @@ export function resolveClientContext(
   });
 }
 
+export interface AuthRoutesOptions {
+  /** Lets somebody nobody invited make an account by signing in with Google or
+   *  GitHub. Nobody can, unless the app says so. */
+  signUp?: OpenSignUp;
+  /** The providers this app takes a sign-in from. Both, unless it says less. */
+  providers?: readonly OAuthProvider[];
+}
+
 /**
  * Registered ONLY when AUTH_MODE=enabled. Three routes open a session, and the
  * web's Auth.js callbacks are what call them:
@@ -274,8 +287,9 @@ export function resolveClientContext(
  * No self-serve sign-up: an account comes from first-run setup or an
  * invitation. OAuth links to an existing account and never creates one.
  */
-export async function authRoutes(app: FastifyInstance) {
+export async function authRoutes(app: FastifyInstance, options: AuthRoutesOptions = {}) {
   const audit: AuditWriter = lazyAuditWriter(app);
+  const takes = (provider: OAuthProvider) => (options.providers ?? OAUTH_PROVIDERS).includes(provider);
   // Read from the live env at register time, not from the config snapshot —
   // that is taken at module load, before a test (or a late-loaded secrets file)
   // can set it. Same reason the auth plugin re-reads AUTH_SECRET.
@@ -661,6 +675,7 @@ export async function authRoutes(app: FastifyInstance) {
         });
       }
 
+      if (oauthProvider && !takes(oauthProvider)) return reply.code(404).send(NOT_OFFERED);
       if (oauthProvider && body.oauthToken) {
         try {
           const profile = await verifyOAuthToken(oauthProvider, body.oauthToken);
@@ -1287,6 +1302,7 @@ export async function authRoutes(app: FastifyInstance) {
       const db = dbOr503(reply);
       if (!db) return reply;
       const provider = (request.params as { provider: OAuthProvider }).provider;
+      if (!takes(provider)) return reply.code(404).send(NOT_OFFERED);
       const { token } = request.body as OAuthBody;
       const client = resolveClientContext(request, internalSecret);
 
@@ -1319,9 +1335,23 @@ export async function authRoutes(app: FastifyInstance) {
       }
 
       let user;
+      let joined = false;
       try {
-        user = await upsertOAuthUser(db, provider, profile);
+        user = await upsertOAuthUser(db, provider, profile).catch((err: unknown) => {
+          if (!options.signUp || !(err instanceof OAuthAccountNotFoundError)) throw err;
+          joined = true;
+          return signUpOAuthUser(db, provider, profile, options.signUp);
+        });
       } catch (err) {
+        if (err instanceof SignUpRefusedError) {
+          await recordRefusal(db, {
+            action: "signin.blocked",
+            actor: profile.email ? { id: null, kind: "user", label: profile.email, email: profile.email } : { id: null, kind: "user" },
+            access,
+            note: `${label} sign-up refused, ${err.reason.replaceAll("_", " ")}`,
+          });
+          return reply.code(403).send({ statusCode: 403, error: "Forbidden", code: err.reason, message: err.message });
+        }
         if (err instanceof OAuthAccountNotFoundError) {
           const email = profile.email;
           const inactive = email ? await findInactiveUserByEmail(db, email) : null;
@@ -1388,6 +1418,7 @@ export async function authRoutes(app: FastifyInstance) {
         action: "signin.succeeded",
         actor: { id: user.id, kind: "user" },
         access: { ...client.access, sessionId: session.id },
+        ...(joined ? { note: `${label} sign-up, account created` } : {}),
       });
 
       return { user: toPublicUser(user), sessionId: session.id };

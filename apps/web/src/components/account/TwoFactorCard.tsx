@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMe } from "@/hooks/use-me";
+import { PRODUCT_NOUN, WHO_HELPS } from "@/lib/product";
 
 /**
  * Your own 2FA state, on your own account page.
@@ -26,7 +27,7 @@ export function TwoFactorCard() {
             {twoFactor.enrolled ? (
               <>
                 On. You&rsquo;re asked for a code from your authenticator app each time you sign in.
-                Lost your phone? Ask an admin to reset your 2FA.
+                Lost your phone? Ask {WHO_HELPS} to reset your 2FA.
               </>
             ) : deferring ? (
               <>
@@ -34,7 +35,7 @@ export function TwoFactorCard() {
                 <strong style={{ color: "var(--text-2)" }}>
                   {twoFactor.daysLeft} day{twoFactor.daysLeft === 1 ? "" : "s"}
                 </strong>{" "}
-                left, and the dashboard closes after that. You need 2FA before you can invite
+                left, and the {PRODUCT_NOUN} closes after that. You need 2FA before you can invite
                 anyone.
               </>
             ) : (

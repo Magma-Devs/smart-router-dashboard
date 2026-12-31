@@ -1,3 +1,5 @@
+import { FIRST_PAGE } from "@/lib/product";
+
 /**
  * Where the dashboard opens, and the one place that says so.
  *
@@ -9,6 +11,7 @@
  * nothing says so. `home-path.test.ts` checks that no redirect names a page
  * that does not exist, and that this one does.
  *
- * No imports: the edge proxy pulls this in through `auth.config.ts`.
+ * Imports only `product.ts`: the edge proxy pulls this in through
+ * `auth.config.ts`.
  */
-export const HOME_PATH = "/metrics";
+export const HOME_PATH = FIRST_PAGE;

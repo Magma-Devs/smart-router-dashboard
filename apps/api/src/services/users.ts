@@ -1,6 +1,8 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
-import { users, type Database, type User } from "@sr/db";
+import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { invitations, users, type Database, type User } from "@sr/db";
 import type { Role } from "@sr/shared";
+import { findPendingByEmail } from "./invitations.js";
+import { needsSetup } from "./setup.js";
 
 /** What sign-in flows return to the web — never the password hash. */
 export interface PublicUser {
@@ -148,9 +150,11 @@ export async function upsertOAuthUser(
   // defeats both "redeemable only by the address it was sent to" and the
   // done-when "an invite redeemed from a different email address is refused".
   //
-  // Account creation now lives in exactly two places, and both are deliberate:
-  // first-run setup, and invite redemption. Redeeming *with* Google goes
-  // through `redeemInvitation`, which links the provider id as it inserts.
+  // The dashboard creates an account in exactly two places, and both are
+  // deliberate: first-run setup, and invite redemption. Redeeming *with* Google
+  // goes through `redeemInvitation`, which links the provider id as it inserts.
+  // An app that lets strangers join says so to `authRoutes`, which then calls
+  // `signUpOAuthUser` with what this throws.
   throw new OAuthAccountNotFoundError(
     profile.email
       ? `No account for ${profile.email}. Ask an administrator for an invitation.`
@@ -161,6 +165,73 @@ export async function upsertOAuthUser(
 /** Raised when an OAuth sign-in matches no existing account. Distinct from a
  *  bad token so the route can answer 403-with-a-reason rather than 401. */
 export class OAuthAccountNotFoundError extends Error {}
+
+/** What an app that lets strangers make an account says about it. */
+export interface OpenSignUp {
+  /** What every account made this way is. Never read from the request. */
+  role: Role;
+  /** Whether one can be made now. */
+  open: (db: Database) => Promise<boolean>;
+}
+
+export type SignUpRefusal = "no_verified_email" | "account_closed" | "invitation_pending" | "sign_up_closed";
+
+/** Raised when a stranger cannot have an account. The sign-in page has a
+ *  sentence for each reason. */
+export class SignUpRefusedError extends Error {
+  constructor(readonly reason: SignUpRefusal) {
+    super(`No account was made: ${reason}`);
+  }
+}
+
+/**
+ * Make the account of somebody a provider vouches for and nobody invited.
+ *
+ *  - The address has to be one the provider verified.
+ *  - A removed account stays removed: its address gets no new one. Removal
+ *    clears the provider ids, so the address is what is left to know it by.
+ *  - Nobody joins before first-run setup, which is open while there is no
+ *    account and would close behind them.
+ *  - An invitation to the same role is used up by joining. One to another role
+ *    is not given away here: its link is how that is accepted.
+ *
+ * Two first sign-ins at once make one account, and both get it.
+ */
+export async function signUpOAuthUser(
+  db: Database,
+  provider: OAuthProvider,
+  profile: OAuthProfile,
+  signUp: OpenSignUp,
+): Promise<User> {
+  const email = profile.email?.toLowerCase();
+  if (!email) throw new SignUpRefusedError("no_verified_email");
+  if (await findInactiveUserByEmail(db, email)) throw new SignUpRefusedError("account_closed");
+  const invitation = await findPendingByEmail(db, email);
+  if (invitation && invitation.role !== signUp.role) throw new SignUpRefusedError("invitation_pending");
+  if ((await needsSetup(db)) || !(await signUp.open(db))) throw new SignUpRefusedError("sign_up_closed");
+
+  const made = await db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(users)
+      .values({
+        email,
+        name: profile.name,
+        avatarUrl: profile.avatarUrl,
+        role: signUp.role,
+        [providerKey(provider)]: profile.providerId,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (user && invitation) {
+      await tx
+        .update(invitations)
+        .set({ redeemedAt: new Date(), redeemedUserId: user.id })
+        .where(and(eq(invitations.id, invitation.id), isNull(invitations.redeemedAt), isNull(invitations.revokedAt)));
+    }
+    return user;
+  });
+  return made ?? upsertOAuthUser(db, provider, profile);
+}
 
 /** Raised when a provider id still points at an account that is not active.
  *  Carries the account so the refusal's audit row can name it. */

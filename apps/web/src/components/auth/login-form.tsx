@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NAME, PRODUCT_NOUN, SIGN_UP_NOTE, WHO_HELPS } from "@/lib/product";
 import { useRef, useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { TOTP_DIGITS } from "@sr/shared";
@@ -110,7 +111,7 @@ export function LoginForm({
   /** The per-network limit, not the account's lockout — and not a wrong
    *  password, which is what "invalid" would tell somebody who typed it right. */
   const THROTTLED = "Too many sign-in attempts from this network. Wait a minute and try again.";
-  const UNAVAILABLE = "The dashboard could not check that just now. Try again in a moment.";
+  const UNAVAILABLE = `The ${PRODUCT_NOUN} could not check that just now. Try again in a moment.`;
 
   /** Back to the password step, and off the `?step=code` URL, so a reload does
    *  not reopen a code screen whose challenge is gone. */
@@ -205,7 +206,7 @@ export function LoginForm({
       }
       window.location.href = HOME_PATH;
     } catch {
-      setError("Could not reach the dashboard API.");
+      setError(`Could not reach the ${PRODUCT_NOUN} API.`);
       setBusy(false);
     }
   }
@@ -240,24 +241,63 @@ export function LoginForm({
     window.location.href = HOME_PATH;
   }
 
+  // Where a provider can make the account, its button is the way in for somebody
+  // new, so it comes first.
+  const providersFirst = SIGN_UP_NOTE !== null;
+  const providerButtons = stage.name === "credentials" && providerBadges.length > 0 && (
+    <>
+      {!providersFirst && <Divider>or continue with</Divider>}
+      <div style={{ display: "grid", gap: 8 }}>
+        {providerBadges.map((p) => (
+          <button data-track="auth.sign_in_provider"
+            key={p.id}
+            type="button"
+            className="gw-btn gw-btn--ghost"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+            }}
+            onClick={() => void signIn(p.id, { redirectTo: HOME_PATH })}
+          >
+            {p.icon}
+            Continue with {p.label}
+          </button>
+        ))}
+      </div>
+      {providersFirst && (
+        <>
+          <p style={{ fontSize: 12, color: "var(--text-3)", lineHeight: 1.5, margin: "10px 0 0", textAlign: "center" }}>
+            {SIGN_UP_NOTE}
+          </p>
+          <Divider>or sign in with a password</Divider>
+        </>
+      )}
+    </>
+  );
+
   return (
     <AuthScreen>
       <div className="gw-card" style={{ width: "100%", maxWidth: 380, padding: 32 }}>
         <AuthHeader
-          title="Smart Router Dashboard"
+          title={PRODUCT_NAME}
           subtitle={stage.name === "code" ? "Enter your authenticator code" : "Sign in to continue"}
         />
 
+        {stage.name === "credentials" && notice && (
+          <p
+            role="status"
+            style={{ fontSize: 12.5, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 12px" }}
+          >
+            {notice}
+          </p>
+        )}
+
+        {providersFirst && providerButtons}
+
         {stage.name === "credentials" ? (
           <form noValidate onSubmit={submitCredentials} style={{ display: "grid", gap: 12 }}>
-            {notice && (
-              <p
-                role="status"
-                style={{ fontSize: 12.5, color: "var(--text-2)", lineHeight: 1.6, margin: 0 }}
-              >
-                {notice}
-              </p>
-            )}
             <Field
               label="Email"
               type="email"
@@ -349,49 +389,32 @@ export function LoginForm({
               Back
             </button>
             <p style={{ fontSize: 11, color: "var(--text-4)", margin: 0, textAlign: "center" }}>
-              Lost your phone? An administrator can reset your 2FA.
+              Lost your phone? Ask {WHO_HELPS} to reset your 2FA.
             </p>
           </form>
         )}
 
-        {stage.name === "credentials" && providerBadges.length > 0 && (
-          <>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                margin: "20px 0",
-                color: "var(--text-3)",
-                fontSize: 11,
-              }}
-            >
-              <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
-              or continue with
-              <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
-            </div>
-            <div style={{ display: "grid", gap: 8 }}>
-              {providerBadges.map((p) => (
-                <button data-track="auth.sign_in_provider"
-                  key={p.id}
-                  type="button"
-                  className="gw-btn gw-btn--ghost"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 8,
-                  }}
-                  onClick={() => void signIn(p.id, { redirectTo: HOME_PATH })}
-                >
-                  {p.icon}
-                  Continue with {p.label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        {!providersFirst && providerButtons}
       </div>
     </AuthScreen>
+  );
+}
+
+function Divider({ children }: { children: string }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        margin: "20px 0",
+        color: "var(--text-3)",
+        fontSize: 11,
+      }}
+    >
+      <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
+      {children}
+      <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
+    </div>
   );
 }

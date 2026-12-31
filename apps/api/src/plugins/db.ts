@@ -1,6 +1,6 @@
 import fp from "fastify-plugin";
 import type { FastifyInstance } from "fastify";
-import { createDb, migrate, seedAdmin, type Database, type DbHandle } from "@sr/db";
+import { createDb, migrate, seedAdmin, type Database, type DbHandle, type PostgresDatabase } from "@sr/db";
 import { config, readDbPoolOptions } from "../config.js";
 
 declare module "fastify" {
@@ -85,7 +85,13 @@ const RETRY_DELAY_MAX_MS = 30_000;
  * health) never blocks on the database. The setup token is announced once
  * this settles, by `announceSetupToken` in `app.ts`.
  */
-export const dbPlugin = fp(async (app: FastifyInstance) => {
+export interface DbPluginOptions {
+  /** Runs after the migrations and before anything is served: where an app
+   *  built on this plugin adds tables of its own. */
+  afterMigrate?: (db: PostgresDatabase) => Promise<void>;
+}
+
+export const dbPlugin = fp(async (app: FastifyInstance, options: DbPluginOptions) => {
   // Live env first (config snapshots at module load, before tests set it).
   const url = process.env.DATABASE_URL ?? config.auth.databaseUrl;
   if (!url) {
@@ -106,6 +112,7 @@ export const dbPlugin = fp(async (app: FastifyInstance) => {
       try {
         candidate = createDb(url, pool);
         await migrate(candidate.db);
+        await options.afterMigrate?.(candidate.db);
         await maybeSeedAdmin(app, candidate.db);
         handle = candidate;
         app.db = candidate.db;

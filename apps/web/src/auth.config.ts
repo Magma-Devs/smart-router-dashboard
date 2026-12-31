@@ -11,6 +11,7 @@ import { HOME_PATH } from "@/lib/home-path";
 /** Re-exported: tests pin the address arithmetic through this module. */
 export { clientIpFrom } from "@/lib/forwarded-client";
 import { INVITE_HANDOFF_COOKIE } from "@/lib/invite-handoff";
+import { signInPathForRefusal } from "@/lib/sign-in-notice";
 import {
   TWO_FACTOR_HANDOFF_COOKIE,
   TWO_FACTOR_HANDOFF_MAX_AGE_SECONDS,
@@ -498,7 +499,10 @@ export const authConfig = {
           res = await post(`${apiBase}/auth/oauth/${provider}`, { token });
         }
 
-        if (!res.ok) return false;
+        if (!res.ok) {
+          const refusal = (await res.json().catch(() => null)) as { code?: unknown } | null;
+          return signInPathForRefusal(refusal?.code) ?? false;
+        }
         const body = (await res.json()) as SignInResponse;
 
         // An account with an authenticator: the provider was one factor, and

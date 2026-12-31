@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NAME, PRODUCT_NOUN, invitation, WHO_HELPS } from "@/lib/product";
 import { useState, type FormEvent } from "react";
 import { signIn, signOut } from "next-auth/react";
 import { apiUrl } from "@/lib/api-client";
@@ -28,7 +29,7 @@ const HANDOFF_ERRORS: Record<string, string> = {
   email_mismatch:
     "That Google account is not the address this invitation was sent to. Sign in with the invited account, or set a password instead.",
   invite_failed:
-    "That invitation could not be accepted. It may have expired or already been used. Ask an administrator for a new link.",
+    `That invitation could not be accepted. It may have expired or already been used. Ask ${WHO_HELPS} for a new link.`,
 };
 
 export function InviteForm({
@@ -50,6 +51,7 @@ export function InviteForm({
   turnstileSiteKey?: string | null;
 }) {
   const providerBadges = enabledProviders(providers);
+  const { title, namesRole } = invitation(role);
   const [botTokens] = useState(() => new BotCheckTokens());
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -138,7 +140,7 @@ export function InviteForm({
       });
       window.location.href = signedIn?.error ? "/login" : HOME_PATH;
     } catch {
-      setError("Could not reach the dashboard API.");
+      setError(`Could not reach the ${PRODUCT_NOUN} API.`);
       setBusy(false);
     }
   }
@@ -146,7 +148,7 @@ export function InviteForm({
   return (
     <AuthScreen>
       <div className="gw-card" style={{ width: "100%", maxWidth: 420, padding: 32 }}>
-        <AuthHeader title="Join this dashboard" subtitle="Smart Router Dashboard" />
+        <AuthHeader title={title} subtitle={PRODUCT_NAME} />
 
         {/* The invitation, restated. Not editable — the account is created with
             this address server-side, so an editable field could only lie. */}
@@ -165,13 +167,17 @@ export function InviteForm({
             <span style={{ fontSize: 11, color: "var(--text-3)" }}>Invitation for</span>
             <span className="gw-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>{email}</span>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-            <span style={{ fontSize: 11, color: "var(--text-3)" }}>Role</span>
-            <RoleBadge role={role} />
-          </div>
-          <div style={{ fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 }}>
-            {ROLE_DESCRIPTIONS[role]}
-          </div>
+          {namesRole && (
+            <>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
+                <span style={{ fontSize: 11, color: "var(--text-3)" }}>Role</span>
+                <RoleBadge role={role} />
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 }}>
+                {ROLE_DESCRIPTIONS[role]}
+              </div>
+            </>
+          )}
         </div>
 
         {providerBadges.length > 0 && (
@@ -285,18 +291,17 @@ export function InviteDead({ signedInAs }: { signedInAs?: string }) {
           <>
             <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>
               You are signed in as <strong style={{ color: "var(--text)" }}>{signedInAs}</strong>. If
-              the invitation was for another address, ask an administrator to send you a new one.
+              the invitation was for another address, ask {WHO_HELPS} to send you a new one.
             </p>
             <a data-track="auth.invite_go_to_dashboard" className="gw-btn" href={HOME_PATH} style={{ justifyContent: "center" }}>
-              Go to the dashboard
+              Go to the {PRODUCT_NOUN}
             </a>
           </>
         ) : (
           <>
             <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>
               <strong style={{ color: "var(--text)" }}>Already accepted it?</strong> Sign in the same
-              way you joined to finish setting up. Otherwise, ask an administrator to send you a new
-              one.
+              way you joined to finish setting up. Otherwise, ask {WHO_HELPS} to send you a new one.
             </p>
             <a data-track="auth.invite_go_to_sign_in" className="gw-btn" href="/login" style={{ justifyContent: "center" }}>
               Go to sign in

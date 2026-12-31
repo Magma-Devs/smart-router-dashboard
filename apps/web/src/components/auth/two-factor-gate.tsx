@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NOUN, TWO_FACTOR_REASON } from "@/lib/product";
 import { createContext, useContext, useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { useMe } from "@/hooks/use-me";
@@ -176,8 +177,8 @@ export function TwoFactorGate({ children }: { children: React.ReactNode }) {
             // actually happened is "an administrator cleared your phone" leaves
             // them wondering whether something is wrong.
             twoFactor?.graceEndsAt
-              ? "Your grace period has ended. Set up an authenticator app to get back into the dashboard."
-              : "Everyone who uses this dashboard signs in with an authenticator app. Set one up to continue. It takes about a minute."
+              ? `Your grace period has ended. Set up an authenticator app to get back into the ${PRODUCT_NOUN}.`
+              : `${TWO_FACTOR_REASON} Set one up to continue. It takes about a minute.`
           }
         />
         <SignOutInstead />
@@ -213,7 +214,7 @@ export function TwoFactorCountdown() {
         borderColor: urgent ? "var(--danger, #f43)" : undefined,
         whiteSpace: "nowrap",
       }}
-      title="Set up an authenticator app before the dashboard closes"
+      title={`Set up an authenticator app before the ${PRODUCT_NOUN} closes`}
     >
       Set up 2FA - {days} day{days === 1 ? "" : "s"} left
     </a>
