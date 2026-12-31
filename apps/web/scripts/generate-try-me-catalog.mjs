@@ -677,15 +677,24 @@ const REST_HINTS = [
   { m: "/cosmos/bank/v1beta1/denoms_metadata_by_query_string", needs: true, d: "Returns a denom's metadata — append ?denom=<denom>." },
   { m: "/cosmos/epochs/v1beta1/current_epoch", needs: true, d: "Returns an epoch's current number — append ?identifier=<identifier>, one that /cosmos/epochs/v1beta1/epochs lists." },
   { m: "/cosmos/nft/v1beta1/nfts", needs: true, d: "Returns the NFTs of a class or an owner — append ?class_id=<class id> or ?owner=<address>." },
+  // A contract address computed from its parts. Sent bare on 2026-12-31 and
+  // refused on Fetch.ai and Neutron; Fetch.ai answered it with the arguments.
+  { m: "/cosmwasm/wasm/v1/build_address", needs: true, d: "Returns the address a contract would get — append ?code_hash=<hex>&creator_address=<address>&salt=<hex>." },
+  // The older route of the same query. Refused on eight chains on 2026-12-31,
+  // with the arguments as without them.
+  { m: "/cosmwasm/wasm/v1/contract/build_address", unserved: true, d: "Returns the address a contract would get. Not served: nodes read build_address here as the address of /cosmwasm/wasm/v1/contract/{address}, and refuse it." },
+  // Fetch.ai's mainnet serves the module; its testnet, Dorado, answered 501 on
+  // 2026-12-31.
+  { m: "/fetchai/blacklist/v1/accounts", unserved: true, d: "Returns the blacklisted accounts. Not served here: the testnet's node answers 501.", only: ["FETCHAIT"] },
+  { m: "/fetchai/blacklist/v1/admins", unserved: true, d: "Returns the blacklist's admins. Not served here: the testnet's node answers 501.", only: ["FETCHAIT"] },
   // Declared through COSMOSSDK50, and 501 on two public nodes of each chain
   // on 2026-12-15: neither runs the module.
-  { m: "/cosmos/staking/v1beta1/last_tokenize_share_record_id", unserved: true, d: "Returns the id of the last tokenized share record. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
-  { m: "/cosmos/staking/v1beta1/tokenize_share_records", unserved: true, d: "Returns every tokenized share record. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
-  { m: "/cosmos/staking/v1beta1/total_liquid_staked", unserved: true, d: "Returns the total of liquid staked tokens. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
-  { m: "/cosmos/staking/v1beta1/total_tokenize_shared_assets", unserved: true, d: "Returns the total of tokenized staked assets. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
-  { m: "/ibc/apps/fee/v1/fee_enabled", unserved: true, d: "Returns the channels with relayer fees on. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
-  { m: "/ibc/apps/fee/v1/incentivized_packets", unserved: true, d: "Returns the packets that carry a relayer fee. Not served here: the chain's nodes answer 501.", only: ["CELESTIA", "JUN1", "JUNT1"] },
-  { m: "/ibc/apps/packetforward/v1/params", unserved: true, d: "Returns the packet forwarding parameters. Not served here: the chain's nodes answer 501.", only: ["JUN1", "JUNT1"] },
+  { m: "/cosmos/staking/v1beta1/last_tokenize_share_record_id", unserved: true, d: "Returns the id of the last tokenized share record. Not served here: the chain's nodes answer 501.", only: ["CELESTIA"] },
+  { m: "/cosmos/staking/v1beta1/tokenize_share_records", unserved: true, d: "Returns every tokenized share record. Not served here: the chain's nodes answer 501.", only: ["CELESTIA"] },
+  { m: "/cosmos/staking/v1beta1/total_liquid_staked", unserved: true, d: "Returns the total of liquid staked tokens. Not served here: the chain's nodes answer 501.", only: ["CELESTIA"] },
+  { m: "/cosmos/staking/v1beta1/total_tokenize_shared_assets", unserved: true, d: "Returns the total of tokenized staked assets. Not served here: the chain's nodes answer 501.", only: ["CELESTIA"] },
+  { m: "/ibc/apps/fee/v1/fee_enabled", unserved: true, d: "Returns the channels with relayer fees on. Not served here: the chain's nodes answer 501.", only: ["CELESTIA"] },
+  { m: "/ibc/apps/fee/v1/incentivized_packets", unserved: true, d: "Returns the packets that carry a relayer fee. Not served here: the chain's nodes answer 501.", only: ["CELESTIA"] },
   { m: "/ibc/core/channel/v1/params", unserved: true, d: "Returns the IBC channel parameters. Not served here: the chain's nodes answer 501.", only: ["JUN1", "JUNT1"] },
 ];
 

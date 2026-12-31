@@ -5,6 +5,27 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.10]
+
+### Changed
+
+- **The chain catalogs match lava-specs `3641301`.** In the Try it drawer:
+  - Sonic lists 21 more methods, among them the `abft_`, `dag_` and `sonic_`
+    ones, and no longer lists nine, `trace_replayBlockTransactions` among them.
+  - Fetch.ai lists 98 more REST paths and Juno 85, while Juno no longer lists
+    54. On mainnet, 13 of Fetch.ai's and 16 of Juno's are ready to send; each
+    was sent to three public nodes.
+  - Plasma lists 20 more methods, Celo 10, Monero 10 (`getblockcount` is ready
+    to send), Arbitrum 6, Neutron 3 and Aventus 1.
+  - 0G lists seven more and five fewer, XDC two more and six fewer.
+  - 295 chains, 253 with an explorer, 206 primaries linking a height.
+
+### Fixed
+
+- **Two CosmWasm paths are no longer offered as ready to send.**
+  `/cosmwasm/wasm/v1/build_address` says which arguments it needs, and
+  `/cosmwasm/wasm/v1/contract/build_address` says that nodes do not serve it.
+
 ## [0.109.9]
 
 ### Changed
