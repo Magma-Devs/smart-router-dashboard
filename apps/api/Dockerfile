@@ -2,7 +2,7 @@
 # architecture like the build stage that copies it. Its version matches
 # `packageManager` in package.json; Dependabot moves this line, so move the
 # pin with it.
-FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12.30.1-alpine@sha256:1443aab87df6cdd11036df204751e92238a136d08a82869b4dd27d5d4c675c13 AS pnpm
+FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12.31.0-alpine@sha256:36782692a866672fa06ee52f72512d2799ff35691f75e6b38449531f4b62514f AS pnpm
 
 # The build stage runs on the runner's own architecture whatever the image
 # targets: its output is plain JS and none of the api's runtime dependencies
