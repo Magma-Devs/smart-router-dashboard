@@ -18,12 +18,22 @@ import { createHash } from "node:crypto";
  *    list has no address outside the cluster.
  *  - `CONSOLE_CREDIT_INTERVAL_SECONDS` — how often finished hours are charged,
  *    60 by default.
+ *  - `CONSOLE_ENDPOINTS` — the addresses a customer calls, as a JSON list of
+ *    `{"chain":"ETH1","interface":"jsonrpc","url":"https://…"}`. None by default.
  */
 export interface ConsoleSettings {
   sealingKeys: SealingKey[];
   keyGateToken: string;
   internalPort: number;
   creditIntervalMs: number;
+  endpoints: Endpoint[];
+}
+
+/** One address of the service. `chain` is a spec index, as usage names it. */
+export interface Endpoint {
+  chain: string;
+  interface: string;
+  url: string;
 }
 
 export interface SealingKey {
@@ -51,6 +61,31 @@ function wholeNumber(name: string, raw: string | undefined, fallback: number, ma
   return value;
 }
 
+/** Read at boot and refused whole when one entry is wrong: a customer copies
+ *  these. An address with a user, password or query in it could carry a
+ *  secret, so it is refused too. */
+export function parseEndpoints(raw: string | undefined): Endpoint[] {
+  if (!raw?.trim()) return [];
+  const wrong = (why: string) => new Error(`CONSOLE_ENDPOINTS ${why}`);
+  let list: unknown;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    throw wrong("is not JSON");
+  }
+  if (!Array.isArray(list)) throw wrong("must be a list");
+  return list.map((entry: unknown, i) => {
+    const { chain, interface: iface, url } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof chain !== "string" || !chain || typeof iface !== "string" || !iface || typeof url !== "string") {
+      throw wrong(`entry ${i} needs a chain, an interface and a url`);
+    }
+    const at = URL.canParse(url) ? new URL(url) : null;
+    if (!at || !["http:", "https:", "ws:", "wss:", "grpc:", "grpcs:"].includes(at.protocol)) throw wrong(`entry ${i} has no usable url`);
+    if (at.username || at.password || at.search || at.hash) throw wrong(`entry ${i} has more than an address in its url`);
+    return { chain, interface: iface, url };
+  });
+}
+
 export function readConsoleSettings(source: NodeJS.ProcessEnv = process.env): ConsoleSettings {
   if (source.AUTH_MODE?.trim() !== "enabled") {
     throw new Error("the console needs AUTH_MODE=enabled: every page of it belongs to one signed-in customer");
@@ -71,5 +106,6 @@ export function readConsoleSettings(source: NodeJS.ProcessEnv = process.env): Co
     keyGateToken,
     internalPort: wholeNumber("CONSOLE_INTERNAL_PORT", source.CONSOLE_INTERNAL_PORT, 9100, 65535),
     creditIntervalMs: wholeNumber("CONSOLE_CREDIT_INTERVAL_SECONDS", source.CONSOLE_CREDIT_INTERVAL_SECONDS, 60, 3600) * 1000,
+    endpoints: parseEndpoints(source.CONSOLE_ENDPOINTS),
   };
 }

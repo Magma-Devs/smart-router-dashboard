@@ -43,6 +43,11 @@ export async function customerRoutes(app: FastifyInstance, { settings }: { setti
     };
   });
 
+  app.get("/api/console/endpoints", { schema: { tags, summary: "The addresses to call with a key" } }, async (request, reply) => {
+    if (!requireCustomer(request, reply)) return reply;
+    return { endpoints: settings.endpoints };
+  });
+
   app.get("/api/console/apps", { schema: { tags, summary: "The customer's apps" } }, async (request, reply) => {
     const me = requireCustomer(request, reply);
     if (!me) return reply;

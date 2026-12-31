@@ -27,21 +27,30 @@ ARG NEXT_PUBLIC_LOCAL_MODE=false
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/web/package.json apps/web/
+COPY apps/console/package.json apps/console/
 RUN pnpm install --frozen-lockfile
 
 COPY tsconfig.base.json ./
 COPY packages/shared/ packages/shared/
 COPY apps/web/ apps/web/
+COPY apps/console/ apps/console/
 
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_LOCAL_MODE=$NEXT_PUBLIC_LOCAL_MODE
 RUN pnpm --filter @sr/shared build && \
-    pnpm --filter @sr/web build
+    pnpm --filter @sr/web build && \
+    pnpm --filter @sr/console-web build
 
 # Next traces sharp into the standalone output for the build host's
 # architecture only, and `images.unoptimized` means nothing ever loads it,
 # so neither image carries it.
-RUN cd apps/web/.next/standalone/node_modules/.pnpm && \
+# The console (apps/console, docs/CONSOLE.md) is laid into the same tree: the
+# two share their packages, so it adds its own pages and little else. A
+# container runs one of them.
+RUN tar -C apps/console/.next/standalone -cf - . | tar -C apps/web/.next/standalone -xf - && \
+    cp -r apps/console/.next/static apps/web/.next/standalone/apps/console/.next/static && \
+    cp -r apps/web/public apps/web/.next/standalone/apps/console/public && \
+    cd apps/web/.next/standalone/node_modules/.pnpm && \
     rm -rf sharp@* @img+* node_modules/sharp node_modules/@img next@*/node_modules/sharp
 
 # Runtime stage, built once per target architecture. Keep it free of RUN:
@@ -88,4 +97,5 @@ EXPOSE 3000
 # /api/config always answers 200 regardless of AUTH_MODE (with auth enabled,
 # /metrics 307s to /login, which busybox wget handles inconsistently).
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3000/api/config || exit 1
+# The console instead: `node apps/console/server.js`.
 CMD ["node", "apps/web/server.js"]

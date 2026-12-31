@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import { redirect } from "next/navigation";
 import { HOME_PATH } from "@/lib/home-path";
 import { auth } from "@/auth";
@@ -7,7 +8,7 @@ import { fetchBootstrap, previewInvitation } from "@/lib/bootstrap";
 import { readEnrolmentVerdict } from "@/lib/enrolment-verdict";
 
 export const metadata = {
-  title: "Join · Smart Router Dashboard",
+  title: `Join · ${PRODUCT_NAME}`,
   // The token is in this URL. Without this it would ride along in the Referer
   // header of anything the page links to or loads.
   referrer: "no-referrer" as const,

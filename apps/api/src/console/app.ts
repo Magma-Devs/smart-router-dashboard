@@ -15,6 +15,7 @@ import { teamMemberRoutes, teamPasswordRoutes, teamRoutes } from "../routes/team
 import { versionRoutes } from "../routes/version.js";
 import { requestLogSerializers } from "../request-log.js";
 import { clientRateLimitKey } from "../services/forwarded-client.js";
+import { sendEmailsAs } from "../services/email-templates.js";
 import { announceSetupToken } from "../services/setup.js";
 import { seedAdminInvitesAtBoot } from "../services/seed-invites.js";
 import { readConsoleSettings } from "./config.js";
@@ -47,6 +48,7 @@ export interface ConsoleApps {
  */
 export async function buildConsoleApps(): Promise<ConsoleApps> {
   const settings = readConsoleSettings();
+  sendEmailsAs("console");
   const app = Fastify({
     trustProxy: trustProxyOption(config.server.trustProxy),
     logger: {

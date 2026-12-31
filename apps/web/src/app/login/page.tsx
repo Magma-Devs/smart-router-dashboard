@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { HOME_PATH } from "@/lib/home-path";
@@ -7,7 +8,7 @@ import { fetchBootstrap } from "@/lib/bootstrap";
 import { signInNotice } from "@/lib/sign-in-notice";
 import { TWO_FACTOR_HANDOFF_COOKIE, decodeHandoff } from "@/lib/two-factor-handoff";
 
-export const metadata = { title: "Sign in · Smart Router Dashboard" };
+export const metadata = { title: `Sign in · ${PRODUCT_NAME}` };
 export const dynamic = "force-dynamic";
 
 /**

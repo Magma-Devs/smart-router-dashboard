@@ -22,7 +22,7 @@ export default tseslint.config(
       "e2e/playwright-report/**",
       "**/node_modules/**",
       "**/*.d.ts",
-      "apps/web/next-env.d.ts",
+      "apps/{web,console}/next-env.d.ts",
       "pnpm-lock.yaml",
     ],
   },
@@ -51,9 +51,9 @@ export default tseslint.config(
     },
   },
 
-  // Browser + React surface (apps/web).
+  // Browser + React surface (apps/web, apps/console).
   {
-    files: ["apps/web/**/*.{ts,tsx}"],
+    files: ["apps/{web,console}/**/*.{ts,tsx}"],
     plugins: {
       "react-hooks": reactHooks,
       "@next/next": nextPlugin,

@@ -49,6 +49,29 @@ function customerName(): string {
   return process.env.CUSTOMER_NAME?.trim() || config.customerName;
 }
 
+/** Which product this process sends for. The console says so once, at boot. */
+let product: "dashboard" | "console" = "dashboard";
+
+export function sendEmailsAs(name: "dashboard" | "console"): void {
+  product = name;
+}
+
+/** The place an email is about. The console is one service for every customer,
+ *  so it is named without one. */
+function place(): string {
+  return product === "console"
+    ? "the Smart Router console"
+    : `the Smart Router dashboard for ${customerName()}`;
+}
+
+function whoToTell(): string {
+  return product === "console" ? "Magma Devs support" : "your administrator";
+}
+
+function whoToReportTo(): string {
+  return product === "console" ? "Magma Devs support" : "your security team or another administrator";
+}
+
 /** A person an email names: what the users row holds. */
 export interface NamedPerson {
   name: string | null;
@@ -140,20 +163,22 @@ export interface InvitationEmailInput {
  * creates the account for this one address, so it is not forwarded.
  */
 export function renderInvitationEmail(opts: InvitationEmailInput): RenderedEmail {
-  const customer = customerName();
-  const subject = EMAIL_SUBJECTS.invitation(
-    customer,
-    opts.invitedBy ? personName(opts.invitedBy) : null,
-  );
+  const inviter = opts.invitedBy ? personName(opts.invitedBy) : null;
+  const subject =
+    product === "console"
+      ? `${inviter ? `${inviter} invited you` : "You're invited"} to ${place()}`
+      : EMAIL_SUBJECTS.invitation(customerName(), inviter);
   const days = opts.expiresInDays === 1 ? "1 day" : `${opts.expiresInDays} days`;
+  // A customer of the console has an account, not a role in a team.
+  const as = product === "console" && opts.role === "read_only" ? "" : ` as ${ROLE_LABELS[opts.role]}`;
   const invitedBy = opts.invitedBy
-    ? `Invited by ${personLabel(opts.invitedBy)} as ${ROLE_LABELS[opts.role]}.`
-    : `Invited as ${ROLE_LABELS[opts.role]} when this dashboard was set up.`;
+    ? `Invited by ${personLabel(opts.invitedBy)}${as}.`
+    : `Invited${as} when this ${product} was set up.`;
   const forOnly = (to: string) => `It sets up the account for ${to}, so do not forward it.`;
 
   const text =
     `Hi,\n\n` +
-    `You've been given access to the Smart Router dashboard for ${customer}.\n\n` +
+    `You've been given access to ${place()}.\n\n` +
     `${invitedBy}\n\n` +
     `Set up your account:\n${opts.inviteUrl}\n\n` +
     `The link works once and expires in ${days}. ${forOnly(opts.to)}\n`;
@@ -163,7 +188,7 @@ export function renderInvitationEmail(opts: InvitationEmailInput): RenderedEmail
     body:
       heading("Set up your account") +
       paragraph(
-        `You've been given access to the Smart Router dashboard for ${escapeHtml(customer)}.`,
+        `You've been given access to ${escapeHtml(place())}.`,
       ) +
       paragraph(escapeHtml(invitedBy)) +
       ctaButton("Set up your account", opts.inviteUrl) +
@@ -258,22 +283,21 @@ export function renderTwoFactorResetEmail(opts: {
   const when = emailTime(opts.at);
 
   const text =
-    `2FA was reset on your account (${opts.to}) on the ` +
-    `Smart Router dashboard for ${customer}.\n\n` +
+    `2FA was reset on your account (${opts.to}) on ` +
+    `${place()}.\n\n` +
     `Reset by: ${opts.resetBy}\n` +
     `When: ${when}\n\n` +
     `You have been signed out on every device. The next time you sign in, you'll be ` +
     `asked to set up an authenticator app again.\n\n` +
-    `If you didn't ask for this, report it to your security team or another ` +
-    `administrator right away.\n`;
+    `If you didn't ask for this, report it to ${whoToReportTo()} right away.\n`;
 
   const html = renderEmailHtml({
     subject,
     body:
       heading("Your 2FA was reset") +
       paragraph(
-        `2FA was reset on your account (${escapeHtml(opts.to)}) on the ` +
-          `Smart Router dashboard for ${escapeHtml(customer)}.`,
+        `2FA was reset on your account (${escapeHtml(opts.to)}) on ` +
+          `${escapeHtml(place())}.`,
       ) +
       paragraph(
         `<strong>Reset by:</strong> ${escapeHtml(opts.resetBy)}<br>` +
@@ -283,7 +307,7 @@ export function renderTwoFactorResetEmail(opts: {
         "You have been signed out on every device. The next time you sign in, you'll be asked to set up an authenticator app again.",
       ) +
       paragraphSmall(
-        "If you didn't ask for this, report it to your security team or another administrator right away.",
+        `If you didn't ask for this, report it to ${whoToReportTo()} right away.`,
       ),
   });
 
@@ -316,12 +340,12 @@ export function renderPasswordChangedEmail(opts: { changedAt: Date }): RenderedE
   const noLink = "We never put a link in this notice. If a copy has one, don't click it.";
 
   const text =
-    `The password for your account on the Smart Router dashboard for ${customer} ` +
+    `The password for your account on ${place()} ` +
     `was changed on ${when}.\n\n` +
     `If you made this change, there is nothing else to do.\n\n` +
-    `If you didn't, someone else may have your password. Open the dashboard the way you ` +
+    `If you didn't, someone else may have your password. Open the ${product} the way you ` +
     `usually do, choose "Forgot your password?" on the sign-in page to set a new one, which ` +
-    `signs out every device, and tell your administrator.\n\n` +
+    `signs out every device, and tell ${whoToTell()}.\n\n` +
     `${noLink}\n`;
 
   const html = renderEmailHtml({
@@ -329,14 +353,14 @@ export function renderPasswordChangedEmail(opts: { changedAt: Date }): RenderedE
     body:
       heading("Your password was changed") +
       paragraph(
-        `The password for your account on the Smart Router dashboard for ${escapeHtml(customer)} ` +
+        `The password for your account on ${escapeHtml(place())} ` +
           `was changed on <strong>${when}</strong>.`,
       ) +
       paragraph("If you made this change, there is nothing else to do.") +
       paragraph(
-        "<strong>If you didn't</strong>, someone else may have your password. Open the dashboard " +
+        `<strong>If you didn't</strong>, someone else may have your password. Open the ${product} ` +
           "the way you usually do, choose <strong>Forgot your password?</strong> on the sign-in " +
-          "page to set a new one, which signs out every device, and tell your administrator.",
+          `page to set a new one, which signs out every device, and tell ${whoToTell()}.`,
       ) +
       paragraphSmall(noLink),
   });

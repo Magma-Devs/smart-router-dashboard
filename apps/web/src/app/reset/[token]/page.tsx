@@ -1,10 +1,11 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import { redirect } from "next/navigation";
 import { HOME_PATH } from "@/lib/home-path";
 import { ResetDead, ResetForm } from "@/components/auth/reset-form";
 import { previewReset } from "@/lib/bootstrap";
 
 export const metadata = {
-  title: "New password · Smart Router Dashboard",
+  title: `New password · ${PRODUCT_NAME}`,
   // The token is in this URL; keep it out of the Referer header.
   referrer: "no-referrer" as const,
 };

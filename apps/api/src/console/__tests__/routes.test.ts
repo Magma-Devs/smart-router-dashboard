@@ -18,7 +18,7 @@ const OWN_ACCOUNT = [
 ];
 const CUSTOMER = [
   "GET /api/console/me", "GET /api/console/apps", "POST /api/console/apps", "PATCH /api/console/apps/:id", "DELETE /api/console/apps/:id",
-  "GET /api/console/apps/:id/key", "POST /api/console/apps/:id/key/replace", "GET /api/console/usage",
+  "GET /api/console/apps/:id/key", "GET /api/console/endpoints", "POST /api/console/apps/:id/key/replace", "GET /api/console/usage",
 ];
 const STAFF = [
   "GET /api/admin/plans", "POST /api/admin/plans", "PATCH /api/admin/plans/:id",

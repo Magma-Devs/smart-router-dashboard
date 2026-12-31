@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NOUN } from "@/lib/product";
 import { useRouter } from "next/navigation";
 import { EnrolPanel } from "@/components/auth/enrol-panel";
 import { SignOutInstead } from "@/components/auth/two-factor-gate";
@@ -33,7 +34,7 @@ export default function TwoFactorSetupPage() {
             your phone? Ask an admin to reset your 2FA.
           </p>
           <button data-track="account.two_factor_back_to_dashboard" className="gw-btn gw-btn--primary" onClick={() => router.push(HOME_PATH)}>
-            Back to the dashboard
+            Back to the {PRODUCT_NOUN}
           </button>
         </div>
       </main>

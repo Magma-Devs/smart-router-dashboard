@@ -41,4 +41,15 @@ describe("the settings", () => {
     expect(() => read({ CONSOLE_INTERNAL_PORT: "0" })).toThrow("CONSOLE_INTERNAL_PORT");
     expect(read({}).internalPort).toBe(9100);
   });
+
+  it("take the addresses customers call, and none that could carry a secret", () => {
+    const endpoints = (list: unknown) => read({ CONSOLE_ENDPOINTS: typeof list === "string" ? list : JSON.stringify(list) }).endpoints;
+    const eth = { chain: "ETH1", interface: "jsonrpc", url: "https://eth.example.com" };
+    expect(read({}).endpoints).toEqual([]);
+    expect(endpoints([{ ...eth, note: "dropped" }])).toEqual([eth]);
+    for (const list of ["nope", {}, [null], [{ ...eth, url: "eth" }], [{ ...eth, url: "javascript:alert(1)" }],
+      [{ ...eth, url: "https://user:pass@eth.example.com" }], [{ ...eth, url: "https://eth.example.com?key=1" }]]) {
+      expect(() => endpoints(list), JSON.stringify(list)).toThrow("CONSOLE_ENDPOINTS");
+    }
+  });
 });

@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.111.0]
+
+### Added
+
+- **The console's pages** (MAG-6934): the web image has a second app,
+  `node apps/console/server.js`. A customer sees their own calls, failed calls,
+  response time and credits left, by hour, chain, method and app; makes apps and
+  reads, copies or replaces their keys; and manages their password, two-factor
+  and sessions. `CONSOLE_ENDPOINTS` lists the addresses to call. The console's
+  emails name the console. A dashboard changes in nothing. See
+  [docs/CONSOLE.md](docs/CONSOLE.md).
+
 ## [0.110.0]
 
 ### Added

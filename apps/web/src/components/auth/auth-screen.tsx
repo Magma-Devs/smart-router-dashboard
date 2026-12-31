@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 
 /** Where the top bar's theme toggle keeps the choice (`ThemeToggle` in
- *  `gateway/Shell.tsx`). */
+ *  `gateway/ThemeToggle.tsx`). */
 export const THEME_STORAGE_KEY = "sr:theme";
 
 /** The saved theme, or null when there is none or storage cannot be read. */

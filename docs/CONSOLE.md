@@ -1,11 +1,12 @@
 # The console
 
-The console is the api of the self-serve service: customers sign in, make apps,
+The console is the api and the pages of the self-serve service: customers sign in, make apps,
 read their keys and see their own usage. Magma's staff set plans, limits and
-credits. It runs from the dashboard's api image under another command:
+credits. It runs from the dashboard's two images under other commands:
 
 ```bash
-node apps/api/dist/console/main.js
+node apps/api/dist/console/main.js   # the api image
+node apps/console/server.js          # the web image
 ```
 
 It is an entry point of its own and not a setting of the dashboard. A dashboard
@@ -25,7 +26,8 @@ and no router configuration.
 
 Accounts, sessions, invitations and password resets are the dashboard's
 ([AUTH.md](AUTH.md)). Staff invite: to `read_only` makes a customer, to `admin`
-a colleague. The team routes are staff's alone. A second factor is required of
+a colleague. The emails say "the Smart Router console", and a customer's
+invitation names no role. The team routes are staff's alone. A second factor is required of
 staff and open to customers.
 
 The first visit of a customer makes their account: the default plan, that plan's
@@ -46,6 +48,7 @@ one is missing or wrong.
 | `KEY_GATE_TOKEN` | required | at least 32 characters. What the key gate presents to read the key list |
 | `CONSOLE_INTERNAL_PORT` | `9100` | the key list's port |
 | `CONSOLE_CREDIT_INTERVAL_SECONDS` | `60` | how often finished hours are charged |
+| `CONSOLE_ENDPOINTS` | none | the addresses customers call: a JSON list of `{"chain":"ETH1","interface":"jsonrpc","url":"https://…"}`. A url with a password or a query is refused |
 
 Losing `KEY_ENCRYPTION_KEY` does not stop a customer's key from working: the key
 gate compares digests. It stops the console from showing the key again.
@@ -58,6 +61,7 @@ gate compares digests. It stops the console from showing the key again.
 | `GET`, `POST /api/console/apps` · `PATCH`, `DELETE /api/console/apps/:id` | the customer's apps |
 | `GET /api/console/apps/:id/key` | the key in full |
 | `POST /api/console/apps/:id/key/replace` | a new key; the old one stops |
+| `GET /api/console/endpoints` | the addresses to call with a key |
 | `GET /api/console/usage?window=24h\|7d\|30d&app=&chain=` | the customer's usage |
 | `GET`, `POST /api/admin/plans` · `PATCH /api/admin/plans/:id` | plans |
 | `GET /api/admin/customers` · `GET`, `PATCH /api/admin/customers/:id` | customers: another plan, limits of their own, a suspension |
@@ -67,6 +71,33 @@ gate compares digests. It stops the console from showing the key again.
 
 An app of another customer answers 404, as one that does not exist does. Limits
 staff give a customer win over the plan's, and stay when the plan changes.
+
+## Pages
+
+`apps/console` is a Next app of its own, so a page added to the dashboard never
+appears here. It has three pages, and a test holds the list:
+
+| Page | |
+|---|---|
+| `/usage` | calls, failed calls, response time, credits left and the plan; calls by hour or day; chains, methods and apps |
+| `/apps` | apps and their keys, the addresses to call and a first request |
+| `/account` | password, two-factor and sessions |
+
+Sign-in, invitations, password resets and the look come from `apps/web/src`
+(`@/…`); the console's own files are `~/…`. `NEXT_PUBLIC_PRODUCT=console`, set by
+its `next.config.mjs`, makes the shared screens say "Smart Router Console" and
+open on `/usage`. It takes the web app's settings (`AUTH_SECRET`, `AUTH_URL`,
+`INTERNAL_AUTH_SECRET`, `DASHBOARD_API_URL`, `INTERNAL_API_BASE_URL`), with both
+addresses set to the console's api.
+
+Staff see a note in place of the customer pages: they have no apps of their own.
+
+To run both on a laptop, against a Postgres of your own:
+
+```bash
+pnpm --filter @sr/api build && node apps/api/dist/console/main.js
+pnpm --filter @sr/console-web dev    # http://localhost:3010
+```
 
 ## Keys
 
