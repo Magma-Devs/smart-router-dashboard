@@ -22,5 +22,12 @@ export function invitation(_role: Role): { title: string; namesRole: boolean } {
   return { title: "Join this dashboard", namesRole: true };
 }
 
+/** Who a person asks when they cannot get in on their own. */
+export const WHO_HELPS: string = "an administrator";
+
+/** Said beside the Google and GitHub buttons when a sign-in with one can make
+ *  an account; they then come before the password form. Null: it cannot. */
+export const SIGN_UP_NOTE: string | null = null;
+
 /** Why somebody without an authenticator is asked to set one up. */
 export const TWO_FACTOR_REASON: string = "Everyone who uses this dashboard signs in with an authenticator app.";

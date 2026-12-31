@@ -15,8 +15,12 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
   file of its own. The auth plugin takes `twoFactorOptionalFor`, the database
   plugin `afterMigrate`, the emails `sendEmailsAs`, and `createTestDb` extra
   migrations. The Try it drawer's `snippetsFor` takes headers to write into
-  each snippet. `/health/ready` answers without a metrics client. The dashboard
-  sets none of them, and its pages, emails and answers are the same.
+  each snippet. The sign-in routes take `signUp`, which lets somebody nobody
+  invited make an account of one fixed role with a verified Google or GitHub
+  address; a removed person stays out, and nobody joins before first-run setup.
+  They also take `providers`, for an app that offers one of the two.
+  `/health/ready` answers without a metrics client. The dashboard
+  sets none of them: an account here still comes from set-up or an invitation.
 
 ### Fixed
 

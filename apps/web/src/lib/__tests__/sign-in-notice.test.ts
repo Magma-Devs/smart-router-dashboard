@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SIGN_IN_NOTICES, signInNotice, signInPathAfter } from "../sign-in-notice";
+import { SIGN_IN_NOTICES, signInNotice, signInPathAfter, signInPathForRefusal } from "../sign-in-notice";
 
 /**
  * A removal, or an admin's two-factor reset, ends someone's open session. The
@@ -42,6 +42,13 @@ describe("signInPathAfter", () => {
   it("sends anything else to the bare sign-in page", () => {
     expect(signInPathAfter(undefined)).toBe("/login");
     expect(signInPathAfter("self")).toBe("/login");
+  });
+});
+
+describe("signInPathForRefusal", () => {
+  it("carries a refused sign-up to the sign-in page, and nothing it has no sentence for", () => {
+    expect(signInPathForRefusal("account_closed")).toBe("/login?reason=account_closed");
+    for (const code of [undefined, 7, "https://evil.example", "toString"]) expect(signInPathForRefusal(code)).toBeNull();
   });
 });
 

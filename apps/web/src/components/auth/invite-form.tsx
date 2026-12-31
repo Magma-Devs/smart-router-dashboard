@@ -1,6 +1,6 @@
 "use client";
 
-import { PRODUCT_NAME, PRODUCT_NOUN, invitation } from "@/lib/product";
+import { PRODUCT_NAME, PRODUCT_NOUN, invitation, WHO_HELPS } from "@/lib/product";
 import { useState, type FormEvent } from "react";
 import { signIn, signOut } from "next-auth/react";
 import { apiUrl } from "@/lib/api-client";
@@ -29,7 +29,7 @@ const HANDOFF_ERRORS: Record<string, string> = {
   email_mismatch:
     "That Google account is not the address this invitation was sent to. Sign in with the invited account, or set a password instead.",
   invite_failed:
-    "That invitation could not be accepted. It may have expired or already been used. Ask an administrator for a new link.",
+    `That invitation could not be accepted. It may have expired or already been used. Ask ${WHO_HELPS} for a new link.`,
 };
 
 export function InviteForm({
@@ -291,7 +291,7 @@ export function InviteDead({ signedInAs }: { signedInAs?: string }) {
           <>
             <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>
               You are signed in as <strong style={{ color: "var(--text)" }}>{signedInAs}</strong>. If
-              the invitation was for another address, ask an administrator to send you a new one.
+              the invitation was for another address, ask {WHO_HELPS} to send you a new one.
             </p>
             <a data-track="auth.invite_go_to_dashboard" className="gw-btn" href={HOME_PATH} style={{ justifyContent: "center" }}>
               Go to the {PRODUCT_NOUN}
@@ -301,8 +301,7 @@ export function InviteDead({ signedInAs }: { signedInAs?: string }) {
           <>
             <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 20px" }}>
               <strong style={{ color: "var(--text)" }}>Already accepted it?</strong> Sign in the same
-              way you joined to finish setting up. Otherwise, ask an administrator to send you a new
-              one.
+              way you joined to finish setting up. Otherwise, ask {WHO_HELPS} to send you a new one.
             </p>
             <a data-track="auth.invite_go_to_sign_in" className="gw-btn" href="/login" style={{ justifyContent: "center" }}>
               Go to sign in

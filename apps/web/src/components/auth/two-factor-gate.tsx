@@ -214,7 +214,7 @@ export function TwoFactorCountdown() {
         borderColor: urgent ? "var(--danger, #f43)" : undefined,
         whiteSpace: "nowrap",
       }}
-      title="Set up an authenticator app before the dashboard closes"
+      title={`Set up an authenticator app before the ${PRODUCT_NOUN} closes`}
     >
       Set up 2FA - {days} day{days === 1 ? "" : "s"} left
     </a>
