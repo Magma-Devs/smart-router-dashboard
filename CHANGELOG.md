@@ -5,6 +5,17 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.109.12]
+
+### Fixed
+
+- **The api takes a GitHub sign-in only from its own web tier** (MAG-6943).
+  `POST /auth/oauth/github`, and an invitation redeemed with GitHub, need the
+  `INTERNAL_AUTH_SECRET` the web sends with each call, and answer 401 without
+  it. Google sign-in is unchanged: its token names the client it was issued to,
+  and the api checks that. Nothing to configure: the api already refuses to
+  start without the secret when accounts are on.
+
 ## [0.109.10]
 
 ### Changed

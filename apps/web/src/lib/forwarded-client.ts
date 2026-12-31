@@ -66,10 +66,10 @@ export function clientIpFrom(headers: Headers | null, hops = trustedHops()): str
  * exists and keys on this same address, so a deployment's sign-ins do not all
  * share one bucket.
  *
- * The secret goes with every call made for a request, even one with nothing to
- * forward: it is what tells the api the call is a browser's, made from here, and
- * the api then counts it against that browser's session rather than this
- * container (`clientRateLimitKey` in the api).
+ * The secret goes with every call, even one with nothing to forward: it is what
+ * tells the api the call is a browser's, made from here. The api then counts it
+ * against that browser's session rather than this container
+ * (`clientRateLimitKey` in the api), and takes a GitHub sign-in only with it.
  */
 export function forwardedClientHeaders(headers: Headers | null): Record<string, string> {
   const secret = process.env.INTERNAL_AUTH_SECRET;
@@ -79,14 +79,13 @@ export function forwardedClientHeaders(headers: Headers | null): Record<string, 
     // nature: sign-in works, and every session and access event just records
     // the api's own address.
     console.error(
-      "INTERNAL_AUTH_SECRET is not set on the web tier. The browser's address and device cannot be forwarded, so the api will record its own on every sign-in. It must match the api's value.",
+      "INTERNAL_AUTH_SECRET is not set on the web tier. The browser's address and device cannot be forwarded, so the api will record its own on every sign-in, and it refuses GitHub sign-ins. It must match the api's value.",
     );
     return {};
   }
-  if (!headers) return {};
 
   const ip = clientIpFrom(headers);
-  const userAgent = headers.get("user-agent") ?? undefined;
+  const userAgent = headers?.get("user-agent") ?? undefined;
 
   return {
     "X-Internal-Auth": secret,

@@ -698,7 +698,7 @@ every sign-in, since no form could mint a token.
 | `POST /auth/password/forgot` | required, action `password_forgot` | it sends mail |
 | `POST /auth/2fa/verify` | none | it needs the challenge a passed password check returned |
 | `POST /auth/invite/*`, `POST /auth/password/reset*`, `POST /auth/setup` | none | each needs a link or a token a program cannot guess |
-| `POST /auth/oauth/:provider` | none | it needs a token the provider issued |
+| `POST /auth/oauth/:provider` | none | it needs a token the provider issued to this deployment |
 
 The token travels as `turnstileToken` in the request body. A request that
 fails the check is answered `403` with `code: "bot_check_failed"`, and it has
@@ -783,7 +783,8 @@ Three things to know here, because they change what `AUTH_MODE=enabled` means:
   set**. The web forwards the provider token to the api
   (`POST /auth/oauth/:provider`), which re-verifies it against the
   provider's own API (Google tokeninfo with `aud` pinning; GitHub
-  `/user` + `/user/emails`) and resolves an
+  `/user` + `/user/emails`, for a token the web sent beside
+  `INTERNAL_AUTH_SECRET` and no other) and resolves an
   existing account — by provider id, then by email, linking the provider.
   It never creates one; a new person redeems an invitation. Avatars are
   captured backfill-only — the first provider that supplies one wins.
@@ -906,7 +907,7 @@ exercising the real flow.
 | `DB_IDLE_TIMEOUT_S` | api | Seconds an idle pooled connection is kept before it is closed (default `30`); the next request pays for a new one. `0` keeps idle connections for the life of the process. Refused unless a whole number ≥ 0 |
 | `DB_TLS_SERVERNAME` | api | The name the server's TLS certificate must carry when `DATABASE_URL` names a local proxy instead of the database (the fleet's cloudflared sidecar on `127.0.0.1`, the TLS session ending on RDS). Set, TLS is on and the certificate must match this name whatever the URL's `sslmode` says; unset, the URL decides. Refused unless a DNS name — no scheme, port or IP address |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | api | **development-only** admin seed; ignored (with a warning) when `NODE_ENV=production` |
-| `INTERNAL_AUTH_SECRET` | api + web | Proves a caller is our own web tier, so the forwarded browser IP / User-Agent are honoured and the per-IP limit keys on the person. **Required under `AUTH_MODE=enabled`** — the api refuses to boot without it, because unset it fails silently: every session and access event records the api's own address |
+| `INTERNAL_AUTH_SECRET` | api + web | Proves a caller is our own web tier, so the forwarded browser IP / User-Agent are honoured and the per-IP limit keys on the person. A GitHub sign-in is taken only with it. **Required under `AUTH_MODE=enabled`** — the api refuses to boot without it, because unset it fails silently: every session and access event records the api's own address |
 | `TRUST_PROXY` | api | How far to believe `X-Forwarded-For`. Hop count (default `1`), a comma list of proxy IPs/CIDRs, or `false` |
 | `TRUST_PROXY_HOPS` | web | How many proxies sit in front of the web (default `1`; the compose files, which publish the web directly, set `0`). Picks the browser's entry out of `X-Forwarded-For`, counting from the right. `0` forwards no address at all |
 | `DEPLOYMENT_MODE` | api + web | `onprem` (default) / `managed` — forks invite and reset delivery |
