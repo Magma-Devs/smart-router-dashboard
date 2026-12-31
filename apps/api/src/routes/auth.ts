@@ -663,7 +663,9 @@ export async function authRoutes(app: FastifyInstance) {
 
       if (oauthProvider && body.oauthToken) {
         try {
-          const profile = await verifyOAuthToken(oauthProvider, body.oauthToken);
+          const profile = await verifyOAuthToken(oauthProvider, body.oauthToken, {
+            fromWeb: vouchedByWeb(request, internalSecret),
+          });
           if (!profile.email) throw new Error("no verified email");
           verifiedEmail = profile.email;
           provider = { column: providerKey(oauthProvider), id: profile.providerId };
@@ -1303,7 +1305,9 @@ export async function authRoutes(app: FastifyInstance) {
 
       let profile;
       try {
-        profile = await verifyOAuthToken(provider, token);
+        profile = await verifyOAuthToken(provider, token, {
+          fromWeb: vouchedByWeb(request, internalSecret),
+        });
       } catch (err) {
         request.log.warn({ provider, err: (err as Error).message }, "oauth verification failed");
         // Nothing verified, so nobody to name: the row says only where it came from.

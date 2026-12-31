@@ -4,8 +4,13 @@ import type { OAuthProfile, OAuthProvider } from "./users.js";
 /**
  * Server-side OAuth token verification.
  * The web's Auth.js signIn callback forwards the provider token here; we
- * verify it against the provider's own API so a forged token can never
- * mint a session. Each function returns the normalized profile or throws.
+ * verify it against the provider's own API, and that it was issued to this
+ * deployment. Each function returns the normalized profile or throws.
+ *
+ *  | Provider | What says the token is this deployment's          |
+ *  |----------|---------------------------------------------------|
+ *  | google   | the id token's `aud` is our own client id         |
+ *  | github   | our web tier sent it, from its own code exchange  |
  */
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -38,7 +43,8 @@ async function verifyGoogle(idToken: string): Promise<OAuthProfile> {
 }
 
 /** GitHub: exchange the access token for /user, and /user/emails for the
- *  verified primary address (the public profile email can be unset). */
+ *  verified primary address (the public profile email can be unset). An access
+ *  token names no audience, so `verifyOAuthToken` takes it from our web alone. */
 async function verifyGithub(accessToken: string): Promise<OAuthProfile> {
   const headers = {
     Authorization: `Bearer ${accessToken}`,
@@ -74,11 +80,14 @@ async function verifyGithub(accessToken: string): Promise<OAuthProfile> {
 export async function verifyOAuthToken(
   provider: OAuthProvider,
   token: string,
+  /** `fromWeb`: the caller proved it is our web tier (`vouchedByWeb`). */
+  caller: { fromWeb: boolean },
 ): Promise<OAuthProfile> {
   switch (provider) {
     case "google":
       return verifyGoogle(token);
     case "github":
+      if (!caller.fromWeb) throw new Error("github token not sent by the web tier");
       return verifyGithub(token);
   }
 }
