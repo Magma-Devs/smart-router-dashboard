@@ -16,3 +16,18 @@ export async function migrate(db: PostgresDatabase): Promise<void> {
   const migrationsFolder = resolve(here, "..", "migrations");
   await drizzleMigrate(db, { migrationsFolder });
 }
+
+/**
+ * The console's tables (`migrations-console/`), after the dashboard's own. They
+ * keep a bookkeeping table of their own, so neither folder's order depends on
+ * the other's.
+ */
+export async function migrateConsole(db: PostgresDatabase): Promise<void> {
+  const here = dirname(fileURLToPath(import.meta.url));
+  await drizzleMigrate(db, {
+    migrationsFolder: resolve(here, "..", "migrations-console"),
+    migrationsTable: CONSOLE_MIGRATIONS_TABLE,
+  });
+}
+
+export const CONSOLE_MIGRATIONS_TABLE = "__drizzle_migrations_console";

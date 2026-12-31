@@ -6,6 +6,7 @@ import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/pro
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CONSOLE_MIGRATIONS_TABLE } from "./migrate.js";
 import * as schema from "./schema.js";
 import type { Database } from "./client.js";
 
@@ -84,9 +85,15 @@ interface Shared {
 
 let shared: Promise<Shared> | undefined;
 
-async function openShared(): Promise<Shared> {
+async function openShared(withConsole = false): Promise<Shared> {
   const client = new PGlite({ loadDataDir: await template() });
   const db = drizzle(client, { schema });
+  if (withConsole) {
+    await migrate(db, {
+      migrationsFolder: resolve(MIGRATIONS, "..", "migrations-console"),
+      migrationsTable: CONSOLE_MIGRATIONS_TABLE,
+    });
+  }
   // Every table the migrations made, read once from the catalog, so a table
   // added later needs no edit here. drizzle's own bookkeeping lives in the
   // `drizzle` schema and is left alone.
@@ -100,10 +107,28 @@ async function openShared(): Promise<Shared> {
 /** Free the instance this process's tests shared. Each package's vitest setup
  *  file calls it in `afterAll`. */
 export async function closeSharedTestDb(): Promise<void> {
-  const open = shared;
-  shared = undefined;
-  if (open) await (await open).client.close();
+  const open = [shared, sharedConsole];
+  shared = sharedConsole = undefined;
+  for (const instance of open) if (instance) await (await instance).client.close();
 }
+
+/**
+ * The same, with the console's tables too. An instance of its own per file,
+ * wiped between tests like the shared one, so a dashboard's test never sees a
+ * table a dashboard does not have.
+ */
+export async function createConsoleTestDb(): Promise<TestDb> {
+  if (sharedConsole) {
+    const { client, db, truncate } = await sharedConsole;
+    await client.exec(truncate);
+    return { db, close: async () => undefined };
+  }
+  sharedConsole = openShared(true);
+  const { db } = await sharedConsole;
+  return { db, close: async () => undefined };
+}
+
+let sharedConsole: Promise<Shared> | undefined;
 
 const here = dirname(fileURLToPath(import.meta.url));
 // src/testing.ts -> ../migrations (dev, via vitest)

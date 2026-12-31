@@ -8,7 +8,7 @@ export {
   isTlsServername,
   type PostgresDatabase,
 } from "./client.js";
-export { migrate } from "./migrate.js";
+export { migrate, migrateConsole } from "./migrate.js";
 export { seedAdmin, type SeedAdminOptions, type SeedResult } from "./seed.js";
 export {
   createAuditWriter,

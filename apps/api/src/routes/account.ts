@@ -17,7 +17,6 @@ import {
   beginEnrolment,
   confirmEnrolment,
   isEnrolled,
-  twoFactorStatus,
 } from "../services/two-factor.js";
 
 interface ChangePasswordBody {
@@ -79,7 +78,7 @@ export async function accountRoutes(app: FastifyInstance) {
       // The api was always right, because it authorises from this same row.
       // This endpoint is what lets the UI be right as well.
       // The 2FA block is what the header countdown and the forced-enrolment
-      // screen both read, and it comes from `twoFactorStatus` rather than being
+      // screen both read, and it comes from `twoFactorStanding` rather than being
       // recomputed here — the api gate and the invite route consult the same
       // function, so the screen cannot say "12 days left" about an account the
       // gate has already shut.
@@ -87,7 +86,7 @@ export async function accountRoutes(app: FastifyInstance) {
       // Note what is absent: the secret. It is never returned by any API after
       // enrolment, which is a stated requirement of the ticket — this endpoint
       // says whether one exists, never what it is.
-      const twoFactor = twoFactorStatus(me.user);
+      const twoFactor = app.twoFactorStanding(me.user);
 
       return {
         id: me.user.id,

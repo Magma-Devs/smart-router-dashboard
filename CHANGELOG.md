@@ -5,6 +5,18 @@ driven by the root [`VERSION`](./VERSION) file (see README → Releases & images
 
 ## [Unreleased]
 
+## [0.110.0]
+
+### Added
+
+- **The console's api** (MAG-6933): the api image has a second entry point,
+  `node apps/api/dist/console/main.js`, for the self-serve service. Customers
+  make apps, read and replace their keys, and see their own usage. Staff set
+  plans, limits and credits. It charges one credit per call from the hourly
+  usage table and serves the key gate its key list on a port of its own. A
+  dashboard runs none of it and gets none of its tables. See
+  [docs/CONSOLE.md](docs/CONSOLE.md).
+
 ## [0.109.9]
 
 ### Changed

@@ -2,7 +2,7 @@
   "name": "@sr/db",
   "version": "0.0.0",
   "private": true,
-  "files": ["dist", "migrations"],
+  "files": ["dist", "migrations", "migrations-console"],
   "type": "module",
   "exports": {
     ".": {
@@ -12,6 +12,10 @@
     "./schema": {
       "types": "./src/schema.ts",
       "default": "./dist/schema.js"
+    },
+    "./console": {
+      "types": "./src/schema-console.ts",
+      "default": "./dist/schema-console.js"
     },
     "./testing": {
       "types": "./src/testing.ts",

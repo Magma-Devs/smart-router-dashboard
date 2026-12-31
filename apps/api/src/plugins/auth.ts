@@ -11,7 +11,7 @@ import {
 import { roleAtLeast, type Role } from "@sr/shared";
 import type { Session, User } from "@sr/db";
 import { checkSession, touchSession, type SessionRejection } from "../services/sessions.js";
-import { totpKeyConfigured, twoFactorStatus } from "../services/two-factor.js";
+import { totpKeyConfigured, twoFactorStatus, type TwoFactorStatus } from "../services/two-factor.js";
 import { clientRateLimitKey } from "../services/forwarded-client.js";
 
 /** Bind session JWTs to a known issuer/audience so another HS256 token
@@ -93,6 +93,12 @@ export function auditTokenMayReach(method: string, url: string): boolean {
 }
 
 declare module "fastify" {
+  interface FastifyInstance {
+    /** Where a person stands with two-factor in this app: `twoFactorStatus`,
+     *  with the people this app lets go without. The gate and the account
+     *  route both read it, so the screen says what the gate does. */
+    twoFactorStanding: (user: User) => TwoFactorStatus;
+  }
   interface FastifyRequest {
     /** Set by the auth plugin's onRequest hook; null when no/invalid Bearer. */
     authUser: AuthUser | null;
@@ -249,7 +255,21 @@ export function authSecretProblem(secret: string): string | null {
   return null;
 }
 
-export const authPlugin = fp(async (app: FastifyInstance) => {
+export interface AuthPluginOptions {
+  /** Whom the must-enrol gate lets through without an authenticator. Nobody,
+   *  unless the app says so: the console does, for its customers. */
+  twoFactorOptionalFor?: (user: User) => boolean;
+}
+
+export const authPlugin = fp(async (app: FastifyInstance, options: AuthPluginOptions) => {
+  const standing = (user: User): TwoFactorStatus => {
+    const status = twoFactorStatus(user);
+    return status.enrolmentRequired && options.twoFactorOptionalFor?.(user)
+      ? { ...status, enrolmentRequired: false }
+      : status;
+  };
+  app.decorate("twoFactorStanding", standing);
+
   // Read at register time, not module-load time — test setups inject
   // AUTH_SECRET dynamically and the config snapshot would miss it.
   const secret = process.env.AUTH_SECRET;
@@ -431,7 +451,7 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
      * read the enrolment screen needs to render itself. Nothing else — the
      * point of a blocked dashboard is that it is blocked.
      */
-    if (!isPublic && twoFactorStatus(check.user).enrolmentRequired) {
+    if (!isPublic && standing(check.user).enrolmentRequired) {
       const path = request.url.split("?")[0] ?? request.url;
       const escapeHatch =
         path === "/api/account/2fa/begin" ||

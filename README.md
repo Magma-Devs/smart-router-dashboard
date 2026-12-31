@@ -116,6 +116,7 @@ with no cache: every request goes to its upstreams.
 - The api is a **stateless Prometheus proxy** — no database on the metrics path, per-route caching, unbacked values returned as `null` (never invented).
 - The web is **runtime-configurable** — one published image points at any api host via `DASHBOARD_API_URL`.
 - `AUTH_MODE=enabled` adds a Postgres users store + HS256 JWT gate on `/api/*` — see [Authentication](#authentication).
+- The api image also holds the **console**, the api of the self-serve service, under a command of its own — see [docs/CONSOLE.md](docs/CONSOLE.md).
 
 ### Recording rules (optional)
 
